@@ -3,8 +3,10 @@ import Base from '../layouts/Base.astro';
 import PageHero from '../components/PageHero.astro';
 import Faq from '../components/Faq.astro';
 import { getContent } from '../lib/content';
+import ReviewWall from '../components/ReviewWall.astro';
+import { publishedReviews } from '../lib/reviews';
 export const prerender = false;
-const c = await getContent();
+const [c, reviews] = await Promise.all([getContent(), publishedReviews()]);
 const WA = c['site.booking_url'];
 const PRICES = c['site.prices_pdf'];
 const types = [
@@ -101,6 +103,15 @@ const steps = [
       </div>
     </div>
   </section>
+  {reviews.length > 0 && (
+    <section class="section" aria-labelledby="lr">
+      <div class="wrap">
+        <p class="kicker text-ink-muted">Students</p>
+        <h2 id="lr" class="h-display mt-3 text-[32px] lg:text-[44px]">What students say</h2>
+        <div class="mt-4"><ReviewWall reviews={reviews} limit={10} /></div>
+      </div>
+    </section>
+  )}
   <Faq />
 </Base>
 <script>

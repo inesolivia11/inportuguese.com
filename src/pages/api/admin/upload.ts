@@ -19,7 +19,7 @@ export const PUT: APIRoute = async ({ request, url }) => {
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 
   if (to === 'media') {
-    if (!/^image\/|^application\/pdf$/.test(type)) return json({ error: 'type' }, 415);
+    if (!/^image\/|^video\/(mp4|quicktime|webm)$|^application\/pdf$/.test(type)) return json({ error: 'type' }, 415);
     const safe = name.toLowerCase().replace(/[^a-z0-9.]+/g, '-');
     const key = `media/${id}-${safe}`;
     await E.FILES.put(key, request.body, { httpMetadata: { contentType: type } });

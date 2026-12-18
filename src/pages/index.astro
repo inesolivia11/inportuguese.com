@@ -6,8 +6,13 @@ import Faq from '../components/Faq.astro';
 import PackCard from '../components/PackCard.astro';
 import { getPacks } from '../lib/packs';
 import { getContent } from '../lib/content';
+import ReviewWall from '../components/ReviewWall.astro';
+import { publishedReviews } from '../lib/reviews';
 export const prerender = false;
-const [packs, c] = await Promise.all([getPacks().then((x) => x.slice(0, 3)), getContent()]);
+const [packs, c, reviews] = await Promise.all([getPacks().then((x) => x.slice(0, 3)), getContent(), publishedReviews()]);
+const reviewCount = reviews.length || Number(c['site.review_count']) || 0;
+c['site.review_count'] = String(reviewCount);
+const avg = reviews.length ? (reviews.reduce((a, r) => a + r.rating, 0) / reviews.length).toFixed(1) : '5.0';
 ---
 <Base intro>
   <!-- HERO: the 3D Lisbon street -->
@@ -37,14 +42,14 @@ const [packs, c] = await Promise.all([getPacks().then((x) => x.slice(0, 3)), get
       <p class="kicker text-ink-muted">Students</p>
       <h2 id="reviews-title" class="h-display mt-3 text-[32px] lg:text-[44px]">What students say</h2>
       <div class="mt-6 flex items-center gap-5">
-        <span class="font-display text-[64px] font-light leading-none lg:text-[80px]">5.0</span>
+        <span class="font-display text-[64px] font-light leading-none lg:text-[80px]">{avg}</span>
         <div>
           <span class="text-[22px] tracking-[2px] text-[#F5B700]" aria-hidden="true">★★★★★</span>
           <p class="text-[17px]">Based on <b>{c['site.review_count']} reviews</b></p>
         </div>
       </div>
-      <div id="review-wall" class="mt-10"><!-- curved review wall: filled from the reviews list --></div>
-      <a href="#review-wall" class="more-pill mx-auto mt-10 max-w-[460px]">
+      <div id="review-wall" class="mt-6"><ReviewWall reviews={reviews} /></div>
+      {reviews.length > 0 && <button type="button" class="more-pill open-all-reviews mx-auto mt-10 w-full max-w-[460px] text-left">
         <span class="stamps" aria-hidden="true">
           <span><svg viewBox="0 0 3 3" preserveAspectRatio="none"><rect width="3" height="1" fill="#000"/><rect y="1" width="3" height="1" fill="#DD0000"/><rect y="2" width="3" height="1" fill="#FFCE00"/></svg></span>
           <span><svg viewBox="0 0 2 2" preserveAspectRatio="none"><rect width="2" height="1" fill="#fff"/><rect y="1" width="2" height="1" fill="#DC143C"/></svg></span>
@@ -52,7 +57,7 @@ const [packs, c] = await Promise.all([getPacks().then((x) => x.slice(0, 3)), get
         </span>
         <span class="min-w-0 flex-1 text-[17px] font-semibold">Read all {c['site.review_count']} reviews</span>
         <span class="more-go" aria-hidden="true"><span class="lbl">Open</span>→</span>
-      </a>
+      </button>}
     </div>
   </section>
 
@@ -80,3 +85,7 @@ const [packs, c] = await Promise.all([getPacks().then((x) => x.slice(0, 3)), get
 
   <Faq />
 </Base>
+
+<script>
+  document.querySelector('.open-all-reviews')?.addEventListener('click', () => document.querySelector<HTMLDialogElement>('.rv-all')?.showModal());
+</script>

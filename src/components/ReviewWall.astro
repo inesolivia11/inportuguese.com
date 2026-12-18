@@ -1,0 +1,196 @@
+---
+// "What students say": Inês's curved review wall (her "A · Curved wall, In between" carousel),
+// with postage-stamp country codes, video reviews, and a "Read all reviews" list.
+import { countryEn } from '../lib/countries';
+import { reviewMonth, type Review } from '../lib/reviews';
+interface Props { reviews: Review[]; limit?: number }
+const { reviews, limit = 14 } = Astro.props;
+const wall = reviews.slice(0, limit);
+const stars = (n: number) => '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n);
+const meta = (r: Review) => [countryEn(r.country), r.level, reviewMonth(r.review_date)].filter(Boolean).join(' · ');
+---
+{reviews.length > 0 && (
+  <div class="rv">
+    <div class="rv-viewport">
+      <ul class="rv-track" aria-label="Student reviews">
+        {wall.map((r) => (
+          <li class="rv-card">
+            <article class="rv-inner">
+              <span class="rv-stamp" aria-hidden="true"><span>{r.country ?? 'in.'}</span></span>
+              {r.video ? (
+                <>
+                  <button type="button" class="rv-video" data-src={`/${r.video}`} aria-label={`Play ${r.name}'s video review`}>
+                    {r.poster && <img src={`/${r.poster}`} alt="" loading="lazy" />}
+                    <span class="rv-play" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M5 3.2v9.6L13 8z" fill="currentColor" /></svg></span>
+                    {r.duration && <span class="rv-dur">{r.duration}</span>}
+                  </button>
+                  <p class="rv-tag">Video review</p>
+                </>
+              ) : (
+                <>
+                  <p class="rv-stars" aria-label={`${r.rating} out of 5 stars`}>{stars(r.rating)}</p>
+                  {r.title && <h3 class="rv-title">{r.title}</h3>}
+                  <p class="rv-text">{r.text}</p>
+                  <button type="button" class="rv-more" hidden>Read more</button>
+                </>
+              )}
+              <footer class="rv-foot"><p class="rv-name">{r.name}</p><p class="rv-meta">{meta(r)}</p></footer>
+            </article>
+          </li>
+        ))}
+      </ul>
+    </div>
+    <div class="mt-6 flex items-center justify-between gap-4">
+      <div class="rv-dots flex gap-1.5" role="tablist" aria-label="Review pages"></div>
+      <div class="flex gap-2">
+        <button type="button" class="rv-prev rv-arrow" aria-label="Previous reviews">←</button>
+        <button type="button" class="rv-next rv-arrow" aria-label="Next reviews">→</button>
+      </div>
+    </div>
+
+    <dialog class="rv-all m-auto max-h-[88svh] w-[min(96vw,1100px)] rounded-[32px] bg-cream-50 p-0 text-green-900 backdrop:bg-green-950/60">
+      <div class="sticky top-0 z-10 flex items-center justify-between gap-4 bg-cream-50 px-6 py-5 sm:px-8">
+        <h2 class="h-display text-[24px] sm:text-[30px]">{reviews.length} reviews from students</h2>
+        <form method="dialog"><button class="grid h-11 w-11 place-items-center rounded-full border-[1.5px] border-green-900 text-[18px]" aria-label="Close">✕</button></form>
+      </div>
+      <ul class="columns-1 gap-4 px-6 pb-8 sm:columns-2 sm:px-8 lg:columns-3">
+        {reviews.map((r) => (
+          <li class="mb-4 break-inside-avoid rounded-[22px] bg-paper p-5">
+            {r.video ? (
+              <button type="button" class="rv-video !aspect-[4/5]" data-src={`/${r.video}`} aria-label={`Play ${r.name}'s video review`}>
+                {r.poster && <img src={`/${r.poster}`} alt="" loading="lazy" />}
+                <span class="rv-play" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M5 3.2v9.6L13 8z" fill="currentColor" /></svg></span>
+                {r.duration && <span class="rv-dur">{r.duration}</span>}
+              </button>
+            ) : (
+              <>
+                <p class="rv-stars">{stars(r.rating)}</p>
+                {r.title && <h3 class="rv-title">{r.title}</h3>}
+                <p class="mt-2 whitespace-pre-line text-[15px] leading-relaxed">{r.text}</p>
+              </>
+            )}
+            <p class="rv-name mt-4">{r.name}</p><p class="rv-meta">{meta(r)}</p>
+          </li>
+        ))}
+      </ul>
+    </dialog>
+  </div>
+)}
+
+<style is:global>
+  .rv-viewport { position: relative; margin-inline: -20px; perspective: 1400px; }
+  @media (min-width: 1024px) { .rv-viewport { margin-inline: -12px; } }
+  .rv-track { display: flex; gap: 22px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 20px; padding: 34px 20px 46px; scrollbar-width: none; cursor: grab; }
+  .rv-track::-webkit-scrollbar { display: none; }
+  .rv-track.dragging { cursor: grabbing; scroll-snap-type: none; }
+  .rv-card { position: relative; flex: 0 0 min(82vw, 330px); scroll-snap-align: start; transform-origin: center center; transition: transform .25s ease-out; }
+  @media (min-width: 1024px) { .rv-card { flex-basis: calc((100% - 44px) / 3 - 0px); max-width: none; } .rv-track { padding-inline: 12px; scroll-padding-inline: 12px; } }
+  /* flat shadow that follows each card's bottom edge */
+  .rv-card::after { content: ""; position: absolute; left: 8%; right: 8%; bottom: -14px; height: 22px; border-radius: 50%; background: radial-gradient(closest-side, rgb(26 71 52 / .16), transparent); z-index: -1; }
+  .rv-inner { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 300px; border-radius: 28px; background: #FFFCEB; padding: 30px 26px 24px; user-select: none; }
+  /* postage stamp: holes punched along the edges, the country code in the middle */
+  .rv-stamp { position: absolute; right: 18px; top: -16px; width: 56px; height: 64px; padding: 6px; transform: rotate(4deg);
+    background: radial-gradient(circle, transparent 3px, #F3F4EF 3.3px) -4px -4px / 8px 8px; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .14)); }
+  .rv-stamp span { position: relative; display: grid; place-items: center; height: 100%; border: 1.5px solid #9DA9AE; outline: 3px solid #F3F4EF; background: linear-gradient(#DDE3E3, #CBD4D5); font-family: var(--font-display); font-size: 16px; color: #3E5560; letter-spacing: .02em; }
+  .rv-stars { color: #F5B700; font-size: 17px; letter-spacing: 3px; }
+  .rv-title { margin-top: 12px; font-family: var(--font-display); font-weight: 400; font-size: 18px; line-height: 1.22; padding-right: 40px; }
+  .rv-text { margin-top: 12px; font-size: 15.5px; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+  .rv-card.open .rv-text { -webkit-line-clamp: unset; }
+  .rv-more { margin-top: 6px; align-self: flex-start; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+  .rv-foot { margin-top: auto; padding-top: 18px; }
+  .rv-foot::before { content: ""; display: block; border-top: 1.5px dashed rgb(26 71 52 / .22); margin-bottom: 14px; }
+  .rv-name { font-family: var(--font-display); font-size: 16px; }
+  .rv-meta { font-size: 13px; color: var(--color-ink-muted); margin-top: 2px; }
+  .rv-tag { margin-top: 12px; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--color-sage-600); }
+  .rv-video { position: relative; display: block; width: 100%; aspect-ratio: 4 / 4.2; overflow: hidden; border-radius: 20px; background: var(--color-green-900); }
+  .rv-video img, .rv-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .rv-play { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--color-yellow-300); color: var(--color-green-900); transition: transform .2s; }
+  .rv-play svg { width: 22px; height: 22px; margin-left: 3px; }
+  .rv-video:hover .rv-play { transform: scale(1.08); }
+  .rv-dur { position: absolute; right: 12px; bottom: 12px; border-radius: 999px; background: rgb(18 56 42 / .8); color: #fff; font-size: 12px; font-weight: 700; padding: 2px 9px; }
+  .rv-dots button { height: 8px; width: 8px; border-radius: 999px; background: rgb(26 71 52 / .22); transition: width .25s, background .25s; }
+  .rv-dots button[aria-selected="true"] { width: 26px; background: var(--color-green-900); }
+  .rv-arrow { display: grid; place-items: center; height: 46px; width: 46px; border-radius: 50%; background: rgb(26 71 52 / .08); font-size: 18px; }
+  .rv-arrow:hover { background: var(--color-green-900); color: var(--color-cream-50); }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('.rv').forEach((root) => {
+    const track = root.querySelector<HTMLElement>('.rv-track')!;
+    const cards = [...track.querySelectorAll<HTMLElement>('.rv-card')];
+    const dots = root.querySelector<HTMLElement>('.rv-dots')!;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Curved wall: cards turn slightly away from the centre ("In between" strength)
+    function curve() {
+      const vr = track.getBoundingClientRect(), mid = vr.left + vr.width / 2;
+      for (const c of cards) {
+        const r = c.getBoundingClientRect();
+        const d = Math.max(-1.4, Math.min(1.4, (r.left + r.width / 2 - mid) / (vr.width / 2)));
+        c.style.transform = reduce ? '' : `rotateY(${-d * 11}deg) translateZ(${-Math.abs(d) * 26}px) rotate(${d * 0.8}deg)`;
+      }
+      const per = perView(), page = Math.round(track.scrollLeft / (cards[0].offsetWidth + 22) / per);
+      dots.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-selected', String(i === page)));
+      const cnt = dots.querySelector('.rv-count'); if (cnt) cnt.textContent = `${Math.min(cards.length, index() + 1)} / ${cards.length}`;
+    }
+    const perView = () => Math.max(1, Math.round(track.clientWidth / (cards[0].offsetWidth + 22)));
+    function buildDots() {
+      const pages = Math.ceil(cards.length / perView());
+      dots.innerHTML = '';
+      if (pages > 8) { dots.innerHTML = '<span class="rv-count text-[14px] font-semibold text-ink-muted"></span>'; curve(); return; }
+      for (let i = 0; i < pages; i++) {
+        const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-label', `Reviews page ${i + 1}`);
+        b.addEventListener('click', () => go(i * perView())); dots.append(b);
+      }
+      curve();
+    }
+    const go = (i: number) => track.scrollTo({ left: Math.max(0, i) * (cards[0].offsetWidth + 22), behavior: reduce ? 'auto' : 'smooth' });
+    const index = () => Math.round(track.scrollLeft / (cards[0].offsetWidth + 22));
+    const step = (dir: number) => {
+      const per = perView(), last = cards.length - per;
+      let i = index() + dir * per;
+      if (i > last) i = dir > 0 && index() >= last ? 0 : last;
+      if (i < 0) i = dir < 0 && index() === 0 ? last : 0;
+      go(i);
+    };
+    root.querySelector('.rv-next')!.addEventListener('click', () => step(1));
+    root.querySelector('.rv-prev')!.addEventListener('click', () => step(-1));
+    track.addEventListener('scroll', () => requestAnimationFrame(curve), { passive: true });
+    addEventListener('resize', buildDots);
+    buildDots();
+
+    // Drag with the mouse (touch already scrolls natively)
+    let down = false, startX = 0, startLeft = 0, moved = false;
+    track.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') return; down = true; moved = false; startX = e.clientX; startLeft = track.scrollLeft; });
+    addEventListener('pointermove', (e) => { if (!down) return; const dx = e.clientX - startX; if (Math.abs(dx) > 4) { moved = true; track.classList.add('dragging'); } track.scrollLeft = startLeft - dx; });
+    addEventListener('pointerup', () => { if (!down) return; down = false; track.classList.remove('dragging'); if (moved) go(index()); });
+    track.addEventListener('click', (e) => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+
+    // Autoplay, paused while the mouse or keyboard focus is on the wall, or a video plays
+    let paused = false;
+    root.addEventListener('mouseenter', () => (paused = true));
+    root.addEventListener('mouseleave', () => (paused = false));
+    root.addEventListener('focusin', () => (paused = true));
+    root.addEventListener('focusout', () => (paused = false));
+    const playing = () => [...root.querySelectorAll('video')].some((v) => !v.paused);
+    if (!reduce) setInterval(() => { if (!paused && !document.hidden && !playing() && !root.querySelector<HTMLDialogElement>('.rv-all')?.open) step(1); }, 6500);
+
+    // "Read more" on long reviews
+    cards.forEach((c) => {
+      const t = c.querySelector<HTMLElement>('.rv-text'), b = c.querySelector<HTMLButtonElement>('.rv-more');
+      if (t && b && t.scrollHeight > t.clientHeight + 4) { b.hidden = false; b.addEventListener('click', () => { const open = c.classList.toggle('open'); b.textContent = open ? 'Read less' : 'Read more'; }); }
+    });
+
+    // Video reviews play in place, one at a time
+    root.querySelectorAll<HTMLButtonElement>('.rv-video').forEach((btn) => btn.addEventListener('click', () => {
+      root.querySelectorAll('video').forEach((v) => v.pause());
+      const holder = document.createElement('div');
+      holder.className = btn.className;
+      const v = document.createElement('video');
+      v.src = btn.dataset.src!; v.controls = true; v.playsInline = true; v.autoplay = true;
+      const poster = btn.querySelector('img'); if (poster) v.poster = poster.src;
+      holder.append(v); btn.replaceWith(holder);
+      v.play().catch(() => {});
+    }));
+  });
+</script>

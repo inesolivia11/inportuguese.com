@@ -2,9 +2,11 @@
 // Inês's dashboard frame: green bar with the logo + ADMIN, sections, "Ver o site" and "Sair".
 import '../styles/global.css';
 import Logo from '../components/Logo.astro';
-interface Props { title: string; active: 'Alunos' | 'Packs' | 'Textos' }
+import { E } from '../lib/server';
+interface Props { title: string; active: 'Alunos' | 'Avaliações' | 'Packs' | 'Textos' }
 const { title, active } = Astro.props;
-const nav = [['Alunos', '/admin/alunos/'], ['Packs', '/admin/packs/'], ['Textos', '/admin/textos/', 'Textos e imagens']];
+const pending = (await E.DB.prepare("SELECT COUNT(*) AS n FROM reviews WHERE status = 'pending'").first<{ n: number }>())?.n ?? 0;
+const nav: [string, string, string?][] = [['Alunos', '/admin/alunos/'], ['Avaliações', '/admin/avaliacoes/'], ['Packs', '/admin/packs/'], ['Textos', '/admin/textos/', 'Textos e imagens']];
 const flash = Astro.url.searchParams.get('ok');
 ---
 <!doctype html>
@@ -21,7 +23,7 @@ const flash = Astro.url.searchParams.get('ok');
       <div class="wrap flex min-h-[64px] flex-wrap items-center gap-x-8 gap-y-2 py-2">
         <a href="/admin/" class="flex items-center gap-2.5 text-yellow-300" aria-label="Painel in.portuguese"><Logo class="w-[130px]" /><span class="rounded-full bg-yellow-300 px-2 py-0.5 text-[11px] font-bold tracking-[.12em] text-green-900">ADMIN</span></a>
         <nav class="order-3 flex w-full gap-6 overflow-x-auto sm:order-none sm:w-auto" aria-label="Painel">
-          {nav.map(([k, h, l]) => <a href={h} aria-current={active === k ? 'page' : undefined} class:list={['shrink-0 border-b-2 py-2 text-[15px] font-semibold', active === k ? 'border-yellow-300 text-cream-50' : 'border-transparent text-cream-50/80 hover:text-cream-50']}>{l ?? k}</a>)}
+          {nav.map(([k, h, l]) => <a href={h} aria-current={active === k ? 'page' : undefined} class:list={['shrink-0 border-b-2 py-2 text-[15px] font-semibold', active === k ? 'border-yellow-300 text-cream-50' : 'border-transparent text-cream-50/80 hover:text-cream-50']}>{l ?? k}{k === 'Avaliações' && pending > 0 && <span class="ml-1.5 inline-grid h-5 min-w-5 place-items-center rounded-full bg-yellow-300 px-1 text-[12px] text-green-900">{pending}</span>}</a>)}
         </nav>
         <div class="ml-auto flex items-center gap-5 text-[14px]">
           <a href="/" target="_blank" rel="noopener" class="hover:text-yellow-300">Ver o site ↗</a>

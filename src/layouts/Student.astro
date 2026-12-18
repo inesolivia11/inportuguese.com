@@ -1,7 +1,7 @@
 ---
 import Base from './Base.astro';
 import { E, type User } from '../lib/server';
-interface Props { title: string; tab: 'My purchases' | 'Shared with me' | 'Account'; user: User }
+interface Props { title: string; tab?: 'My purchases' | 'Shared with me' | 'Account'; user: User }
 const { title, tab, user } = Astro.props;
 const [{ n: bought }, { n: fresh }] = await Promise.all([
   E.DB.prepare('SELECT COUNT(DISTINCT product_slug) AS n FROM purchases WHERE user_id = ?').bind(user.id).first<{ n: number }>().then((r) => r ?? { n: 0 }),

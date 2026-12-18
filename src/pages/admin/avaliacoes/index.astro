@@ -1,0 +1,144 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import Uploader from '../../../components/admin/Uploader.astro';
+import { E } from '../../../lib/server';
+import { requireAdmin, adminPost, ptDate } from '../../../lib/admin';
+import { COUNTRY_LIST, countryPt } from '../../../lib/countries';
+import type { Review } from '../../../lib/reviews';
+export const prerender = false;
+if (!(await requireAdmin(Astro.request))) return Astro.redirect('/sign-in/?next=/admin/avaliacoes/');
+const tab = Astro.url.searchParams.get('t') ?? 'pending';
+const editId = Number(Astro.url.searchParams.get('edit')) || 0;
+const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+const back = (t: string, msg: string) => Astro.redirect(`/admin/avaliacoes/?t=${t}&ok=${encodeURIComponent(msg)}`);
+
+if (await adminPost(Astro.request)) {
+  const fd = await Astro.request.formData();
+  const action = String(fd.get('action')), id = Number(fd.get('id'));
+  const s = (k: string, max = 200) => String(fd.get(k) ?? '').trim().slice(0, max);
+  const media = (k: string) => { try { return JSON.parse(String(fd.get(k) || '[]'))[0]?.key ?? null; } catch { return null; } };
+  if (action === 'approve') { await E.DB.prepare("UPDATE reviews SET status = 'published' WHERE id = ?").bind(id).run(); return back('pending', 'Avaliação publicada'); }
+  if (action === 'reject') { await E.DB.prepare("UPDATE reviews SET status = 'rejected', featured = 0 WHERE id = ?").bind(id).run(); return back('pending', 'Avaliação rejeitada'); }
+  if (action === 'unpublish') { await E.DB.prepare("UPDATE reviews SET status = 'pending', featured = 0 WHERE id = ?").bind(id).run(); return back('published', 'Avaliação tirada do site (está em "Por aprovar")'); }
+  if (action === 'feature') { await E.DB.prepare('UPDATE reviews SET featured = 1 - featured WHERE id = ?').bind(id).run(); return back('published', 'Destaque atualizado'); }
+  if (action === 'delete') {
+    const r = await E.DB.prepare('SELECT video, poster FROM reviews WHERE id = ?').bind(id).first<{ video: string | null; poster: string | null }>();
+    if (r?.video) await E.FILES.delete(r.video); if (r?.poster) await E.FILES.delete(r.poster);
+    await E.DB.prepare('DELETE FROM reviews WHERE id = ?').bind(id).run(); return back(s('t') || 'published', 'Avaliação apagada');
+  }
+  if (action === 'save' || action === 'add') {
+    const rating = Math.min(5, Math.max(1, Number(s('rating')) || 5));
+    const country = COUNTRY_LIST.some((c) => c[0] === s('country')) ? s('country') : null;
+    const level = LEVELS.includes(s('level')) ? s('level') : null;
+    const date = Math.floor(Date.parse(s('date')) / 1000) || Math.floor(Date.now() / 1000);
+    const name = s('name', 80);
+    if (!name) return back(action === 'add' ? 'add' : tab, 'A avaliação precisa de um nome');
+    const video = media('video'), poster = media('poster');
+    if (action === 'add') {
+      await E.DB.prepare("INSERT INTO reviews (name, country, level, rating, title, text, video, poster, duration, status, source, review_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', 'admin', ?)")
+        .bind(name, country, level, rating, s('title', 160) || null, s('text', 4000) || null, video, poster, s('duration', 8) || null, date).run();
+      return back('published', 'Avaliação adicionada e publicada');
+    }
+    const old = await E.DB.prepare('SELECT video, poster, status FROM reviews WHERE id = ?').bind(id).first<{ video: string | null; poster: string | null; status: string }>();
+    if (video && old?.video) await E.FILES.delete(old.video);
+    if (poster && old?.poster) await E.FILES.delete(old.poster);
+    await E.DB.prepare('UPDATE reviews SET name = ?, country = ?, level = ?, rating = ?, title = ?, text = ?, review_date = ?, video = COALESCE(?, video), poster = COALESCE(?, poster), duration = ? WHERE id = ?')
+      .bind(name, country, level, rating, s('title', 160) || null, s('text', 4000) || null, date, video, poster, s('duration', 8) || null, id).run();
+    return back(old?.status === 'published' ? 'published' : 'pending', 'Alterações guardadas');
+  }
+}
+
+const all = (await E.DB.prepare("SELECT * FROM reviews WHERE status != 'rejected' ORDER BY review_date DESC").all<Review>()).results;
+const pending = all.filter((r) => r.status === 'pending'), published = all.filter((r) => r.status === 'published');
+const featuredCount = published.filter((r) => r.featured).length;
+const stars = (n: number) => '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n);
+const iso = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
+---
+<Admin title="Avaliações" active="Avaliações">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <h1 class="h-display text-[34px] lg:text-[44px]">Avaliações</h1>
+    <a href="/admin/avaliacoes/?t=add" class="btn btn-green">+ Adicionar avaliação</a>
+  </div>
+  <nav class="mt-6 flex gap-2" aria-label="Avaliações">
+    <a href="/admin/avaliacoes/?t=pending" aria-current={tab === 'pending' ? 'page' : undefined} class:list={['rounded-full border-[1.5px] px-4 py-2 text-[15px] font-semibold', tab === 'pending' ? 'border-green-900 bg-green-900 text-yellow-300' : 'border-green-900/40']}>Por aprovar ({pending.length})</a>
+    <a href="/admin/avaliacoes/?t=published" aria-current={tab === 'published' ? 'page' : undefined} class:list={['rounded-full border-[1.5px] px-4 py-2 text-[15px] font-semibold', tab === 'published' ? 'border-green-900 bg-green-900 text-yellow-300' : 'border-green-900/40']}>Publicadas ({published.length})</a>
+  </nav>
+
+  {(tab === 'add' || editId > 0) && (() => {
+    const r = all.find((x) => x.id === editId);
+    return (
+      <form method="post" class="a-card mt-6 max-w-[760px] space-y-5 p-6 sm:p-8">
+        <h2 class="font-display text-[22px]">{r ? `Editar a avaliação de ${r.name}` : 'Nova avaliação'}</h2>
+        <input type="hidden" name="action" value={r ? 'save' : 'add'} /><input type="hidden" name="id" value={r?.id ?? ''} />
+        <div class="grid gap-5 sm:grid-cols-2">
+          <div><label class="a-label" for="rn">Nome</label><input id="rn" name="name" required value={r?.name ?? ''} class="a-field" /></div>
+          <div><label class="a-label" for="rd">Data</label><input id="rd" name="date" type="date" value={r ? iso(r.review_date) : iso(Date.now() / 1000)} class="a-field" /></div>
+          <div><label class="a-label" for="rc">País (aparece no selo)</label><select id="rc" name="country" class="a-field"><option value="">—</option>{COUNTRY_LIST.map(([code, pt]) => <option value={code} selected={code === r?.country}>{pt} ({code})</option>)}</select></div>
+          <div class="grid grid-cols-2 gap-3"><div><label class="a-label" for="rl">Nível</label><select id="rl" name="level" class="a-field"><option value="">—</option>{LEVELS.map((l) => <option selected={l === r?.level}>{l}</option>)}</select></div><div><label class="a-label" for="rr">Estrelas</label><select id="rr" name="rating" class="a-field">{[5, 4, 3, 2, 1].map((n) => <option value={n} selected={n === (r?.rating ?? 5)}>{n}</option>)}</select></div></div>
+        </div>
+        <div><label class="a-label" for="rt">Título</label><input id="rt" name="title" value={r?.title ?? ''} class="a-field" /></div>
+        <div><label class="a-label" for="rx">Texto <span class="font-normal text-ink-muted">(deixe vazio numa avaliação em vídeo)</span></label><textarea id="rx" name="text" rows="6" class="a-field">{r?.text ?? ''}</textarea></div>
+        <fieldset class="grid gap-5 border-t border-green-900/15 pt-5 sm:grid-cols-2">
+          <legend class="a-label">Avaliação em vídeo (opcional)</legend>
+          <div><Uploader to="media" name="video" accept="video/mp4,video/quicktime,video/webm" label={r?.video ? 'Trocar o vídeo' : 'Escolher vídeo (MP4)'} />{r?.video && <p class="a-help">Já tem vídeo.</p>}</div>
+          <div><Uploader to="media" name="poster" accept="image/*" label={r?.poster ? 'Trocar a imagem de capa' : 'Imagem de capa do vídeo'} /></div>
+          <div><label class="a-label" for="du">Duração</label><input id="du" name="duration" placeholder="1:24" value={r?.duration ?? ''} class="a-field" /></div>
+        </fieldset>
+        <div class="flex flex-wrap items-center gap-4"><button class="btn btn-green" type="submit">{r ? 'Guardar' : 'Adicionar e publicar'}</button><a href={`/admin/avaliacoes/?t=${r?.status === 'published' ? 'published' : 'pending'}`} class="font-semibold underline underline-offset-4">Cancelar</a></div>
+      </form>
+    );
+  })()}
+
+  {tab === 'pending' && !editId && (
+    pending.length === 0 ? (
+      <div class="a-card mt-6 grid place-items-center px-6 py-14 text-center"><h2 class="h-display text-[22px]">Nada por aprovar</h2><p class="mt-2 max-w-[440px] text-ink-muted">Quando um aluno escrever uma avaliação na Área do Aluno, aparece aqui antes de ir para o site.</p></div>
+    ) : (
+      <ul class="mt-6 max-w-[860px] space-y-5">
+        {pending.map((r) => (
+          <li class="a-card p-6 sm:p-7">
+            <p class="flex flex-wrap items-center gap-2"><b class="text-[17px]">{r.name}</b><span class="text-[14px] text-ink-muted">{[countryPt(r.country), r.level].filter(Boolean).join(' · ')}</span>{r.video && <span class="a-tag border border-green-900">▶ Vídeo</span>}</p>
+            <p class="mt-1 text-[18px] tracking-[2px] text-green-900">{stars(r.rating)}</p>
+            {r.title && <h3 class="mt-3 font-semibold">{r.title}</h3>}
+            {r.text && <p class="mt-1 whitespace-pre-line text-[15px]">{r.text}</p>}
+            {r.video && <video src={`/${r.video}`} poster={r.poster ? `/${r.poster}` : undefined} controls preload="none" class="mt-3 max-h-[360px] rounded-[18px] bg-green-900" />}
+            <p class="mt-3 text-[13px] text-ink-muted">Recebida a {ptDate(r.created_at)}{r.email && ` · ${r.email}`}</p>
+            <div class="mt-5 flex flex-wrap items-center gap-3 border-t border-green-900/15 pt-5">
+              <form method="post"><input type="hidden" name="action" value="approve" /><input type="hidden" name="id" value={r.id} /><button class="btn btn-green">✓ Aprovar e publicar</button></form>
+              <a href={`/admin/avaliacoes/?t=pending&edit=${r.id}`} class="btn a-btn-line">Editar</a>
+              <form method="post" class="ml-auto"><input type="hidden" name="action" value="reject" /><input type="hidden" name="id" value={r.id} /><button class="btn border-[1.5px] border-red-600 text-red-600">Rejeitar</button></form>
+            </div>
+          </li>
+        ))}
+      </ul>
+    )
+  )}
+
+  {tab === 'published' && !editId && (
+    <>
+      <p class="mt-5 max-w-[760px] text-[14px] text-ink-muted">ⓘ <b class="text-green-900">{featuredCount} em destaque</b>: aparecem primeiro na parede de avaliações da página inicial. As outras seguem por data, a mais recente primeiro.</p>
+      <ul class="a-card mt-4 max-w-[980px] divide-y divide-green-900/12 overflow-hidden">
+        {published.map((r) => (
+          <li class="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-4 sm:px-6">
+            <div class="min-w-0 flex-1 basis-[260px]">
+              <p class="flex flex-wrap items-center gap-2"><b>{r.name}</b><span class="text-[13px] text-ink-muted">{[countryPt(r.country) || 'sem país', ptDate(r.review_date)].join(' · ')}</span>{r.video && <span class="a-tag border border-green-900">▶ Vídeo {r.duration}</span>}</p>
+              <p class="truncate text-[14px] text-ink-muted">{r.video ? (r.title ?? 'Avaliação em vídeo') : `“${(r.title ? `${r.title}. ` : '') + (r.text ?? '')}”`}</p>
+            </div>
+            <form method="post"><input type="hidden" name="action" value="feature" /><input type="hidden" name="id" value={r.id} />
+              <button class={`flex items-center gap-2 text-[13px] font-semibold ${r.featured ? 'text-green-900' : 'text-ink-muted'}`} aria-pressed={r.featured ? 'true' : 'false'}>
+                <span class={`relative inline-block h-6 w-11 rounded-full transition ${r.featured ? 'bg-green-900' : 'bg-green-900/20'}`}><span class={`absolute top-0.5 h-5 w-5 rounded-full bg-yellow-300 transition-all ${r.featured ? 'left-[22px]' : 'left-0.5'}`}></span></span>Destaque
+              </button>
+            </form>
+            <details class="relative">
+              <summary class="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-full hover:bg-white" aria-label={`Mais opções para ${r.name}`}>⋯</summary>
+              <div class="absolute right-0 z-10 mt-1 w-44 rounded-[18px] border border-green-900/20 bg-paper p-1.5 text-[14px] shadow-lg">
+                <a href={`/admin/avaliacoes/?t=published&edit=${r.id}`} class="block rounded-[12px] px-3 py-2 font-semibold hover:bg-white">✎ Editar</a>
+                <form method="post"><input type="hidden" name="action" value="unpublish" /><input type="hidden" name="id" value={r.id} /><button class="w-full rounded-[12px] px-3 py-2 text-left font-semibold hover:bg-white">Despublicar</button></form>
+                <form method="post" onsubmit="return confirm('Apagar esta avaliação para sempre?')"><input type="hidden" name="action" value="delete" /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="t" value="published" /><button class="w-full rounded-[12px] px-3 py-2 text-left font-semibold text-red-600 hover:bg-white">Apagar</button></form>
+              </div>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </>
+  )}
+</Admin>
