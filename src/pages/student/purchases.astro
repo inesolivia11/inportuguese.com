@@ -1,0 +1,18 @@
+---
+import Student from '../../layouts/Student.astro';
+import FileIcon from '../../components/FileIcon.astro';
+import { purchases } from '../../data/student-sample';
+---
+<Student title="My purchases" tab="My purchases">
+  <ul class="space-y-6">
+    {purchases.map((p) => (
+      <li class="card p-7">
+        <div class="flex flex-wrap items-center justify-between gap-3"><div><p class="kicker text-[11px] text-sage-600">{p.level} · bought {p.date}</p><h2 class="mt-1 text-[20px] font-semibold">{p.title}</h2></div><a href={`/classroom/${p.slug}/`} class="text-[14px] font-semibold underline underline-offset-4">Pack page</a></div>
+        <ul class="mt-5 divide-y divide-green-900/10">
+          {p.files.map((f) => (<li class="flex items-center gap-4 py-3"><FileIcon type={f.type} /><div class="min-w-0 flex-1"><p class="truncate font-medium">{f.name}</p><p class="text-[13px] text-ink-muted">{f.size}</p></div><a href="#" class="btn btn-green !min-h-[40px] !px-4 text-[14px]">Download</a></li>))}
+        </ul>
+      </li>
+    ))}
+  </ul>
+  <p class="mt-6 text-[14px] text-ink-muted">Downloads are for your own personal use. Can't find a purchase? <a href="mailto:olivia@inportuguese.com" class="font-semibold text-green-900 underline underline-offset-4">Email me</a> with the address you paid with.</p>
+</Student>

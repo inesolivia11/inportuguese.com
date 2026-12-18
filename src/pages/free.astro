@@ -1,0 +1,27 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHero from '../components/PageHero.astro';
+import Newsletter from '../components/Newsletter.astro';
+const inside = [
+  ['Podcasts and music', 'Podcasts sorted by level, from beginner to advanced, plus Portuguese music.'],
+  ['TV, YouTube and cartoons', 'Free shows with subtitles, streaming picks, YouTube channels and news.'],
+  ['Apps and books', 'The apps every Portuguese person uses, learning apps and the books worth buying.'],
+  ['CAPLE exams', 'What you need to know about the official European Portuguese exams.'],
+];
+---
+<Base title="Free PDF: European Portuguese Resources · in.portuguese" active="Free PDF">
+  <PageHero kicker="Free PDF" title="European Portuguese Resources" contain img="/img/free-pdf-cover.png" alt="Cover of the European Portuguese Resources PDF" intro="19 pages of podcasts, music, TV, YouTube, apps, books and the CAPLE exams: everything you need to learn the Portuguese spoken in Portugal. Free when you join my weekly email.">
+    <a href="#nl-title" class="btn btn-yellow mt-8">Get the free PDF</a>
+  </PageHero>
+  <section class="section" aria-labelledby="inside">
+    <div class="wrap">
+      <h2 id="inside" class="h-display text-[30px] lg:text-[40px]">What's inside</h2>
+      <ul class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {inside.map(([h, t], i) => (
+          <li class="card p-6"><span class="font-display text-[15px] text-sage-600">0{i + 1}</span><h3 class="mt-2 font-semibold">{h}</h3><p class="mt-1 text-[15px] text-ink-muted">{t}</p></li>
+        ))}
+      </ul>
+    </div>
+  </section>
+  <div class="-mt-14 lg:-mt-20"><Newsletter /></div>
+</Base>

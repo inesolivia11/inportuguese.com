@@ -1,0 +1,14 @@
+---
+// Lisbon calçada: white limestone with black basalt waves (SVG, no photo needed)
+const { class: cls = '' } = Astro.props;
+---
+<svg class={cls} viewBox="0 0 400 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <pattern id="stones" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#f3f1ec"/><rect x="1" y="1" width="12" height="12" rx="3" fill="#ebe7df"/></pattern>
+    <pattern id="basalt" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#2a2c2a"/><rect x="1" y="1" width="12" height="12" rx="3" fill="#353835"/></pattern>
+  </defs>
+  <rect width="400" height="600" fill="url(#stones)"/>
+  {[0,1,2,3,4,5,6,7,8].map((i) => (
+    <path d={`M-40 ${i*78+30} C 60 ${i*78-10}, 140 ${i*78+70}, 220 ${i*78+30} S 380 ${i*78-10}, 460 ${i*78+30} L 460 ${i*78+52} C 380 ${i*78+12}, 300 ${i*78+92}, 220 ${i*78+52} S 60 ${i*78+12}, -40 ${i*78+52} Z`} fill="url(#basalt)"/>
+  ))}
+</svg>

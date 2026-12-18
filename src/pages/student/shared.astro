@@ -1,0 +1,19 @@
+---
+import Student from '../../layouts/Student.astro';
+import FileIcon from '../../components/FileIcon.astro';
+import { shared } from '../../data/student-sample';
+---
+<Student title="Shared with me" tab="Shared with me">
+  <div class="card p-7">
+    <p class="text-[15px] text-ink-muted">Files Inês shares with you: corrected homework, class notes, audio and class recordings.</p>
+    <ul class="mt-5 divide-y divide-green-900/10">
+      {shared.map((f) => (
+        <li class="flex flex-wrap items-center gap-4 py-4">
+          <FileIcon type={f.type} />
+          <div class="min-w-0 flex-1"><p class="flex flex-wrap items-center gap-2 font-medium"><span class="truncate">{f.name}</span>{f.isNew && <span class="rounded-full bg-coral-500 px-2.5 py-0.5 text-[11px] font-bold uppercase text-white">New</span>}</p><p class="text-[13px] text-ink-muted">{f.size} · {f.date}</p>{f.note && <p class="mt-1 text-[14px] italic">“{f.note}” – Inês</p>}</div>
+          <a href="#" class="btn btn-green !min-h-[40px] !px-4 text-[14px]">{f.type === 'video' ? 'Watch' : 'Download'}</a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</Student>

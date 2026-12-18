@@ -1,0 +1,24 @@
+---
+import Base from './Base.astro';
+import { student } from '../data/student-sample';
+const { title, tab } = Astro.props;
+const tabs = [['Overview', '/student/'], ['My purchases', '/student/purchases/'], ['Shared with me', '/student/shared/'], ['Account', '/student/account/']];
+---
+<Base title={`${title} · Student area · in.portuguese`}>
+  <section class="section pt-10 lg:pt-14">
+    <div class="wrap">
+      <p class="mb-6 rounded-full bg-yellow-300 px-5 py-2.5 text-center text-[13px]">Preview with sample data. Real purchases and files appear here once sign-in is live.</p>
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="kicker text-sage-600">Student area</p>
+          <h1 class="h-display mt-2 text-[30px] lg:text-[42px]">Olá, {student.name}!</h1>
+        </div>
+        <form method="post" action="/api/auth/sign-out"><button class="text-[14px] font-semibold underline underline-offset-4">Sign out</button></form>
+      </div>
+      <nav class="mt-8 flex gap-2 overflow-x-auto pb-1" aria-label="Student area">
+        {tabs.map(([l, h]) => <a href={h} class:list={['shrink-0 rounded-full px-5 py-2.5 text-[15px] font-medium', tab === l ? 'bg-green-900 text-yellow-300' : 'bg-paper hover:bg-white']} aria-current={tab === l ? 'page' : undefined}>{l}</a>)}
+      </nav>
+      <div class="mt-8"><slot /></div>
+    </div>
+  </section>
+</Base>

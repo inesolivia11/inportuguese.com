@@ -1,6 +1,6 @@
 ---
 import Waves from './Waves.astro';
-const { kicker, title, intro = '', img = '', alt = '' } = Astro.props;
+const { kicker, title, intro = '', img = '', alt = '', contain = false } = Astro.props;
 ---
 <section class="on-green relative overflow-hidden bg-green-900 text-cream-50">
   <div class:list={['wrap relative z-10 grid items-center gap-10 pb-24 pt-10 lg:pb-32 lg:pt-14', img && 'lg:grid-cols-[1.1fr_.9fr]']}>
@@ -10,7 +10,8 @@ const { kicker, title, intro = '', img = '', alt = '' } = Astro.props;
       {intro && <p class="mt-5 max-w-[560px] text-[17px] text-cream-50/90">{intro}</p>}
       <slot />
     </div>
-    {img && <img src={img} alt={alt} class="mx-auto aspect-[4/5] w-full max-w-[400px] rounded-[32px] object-cover object-[50%_30%]" />}
+    {img && !contain && <img src={img} alt={alt} class="mx-auto aspect-[4/5] w-full max-w-[400px] rounded-[32px] object-cover object-[50%_30%]" />}
+    {img && contain && <img src={img} alt={alt} class="mx-auto w-full max-w-[300px] rotate-2 rounded-[18px] shadow-[0_30px_60px_-25px_rgb(0_0_0/.55)]" />}
   </div>
   <Waves class="absolute inset-x-0 bottom-0" />
 </section>
