@@ -1,0 +1,70 @@
+---
+import Base from '../../layouts/Base.astro';
+import PackCard from '../../components/PackCard.astro';
+import { packs } from '../../data/packs';
+export function getStaticPaths() { return packs.map((p) => ({ params: { slug: p.slug }, props: { p: p } })); }
+const { p } = Astro.props;
+const related = packs.filter((x) => x.slug !== p.slug).slice(0, 2);
+---
+<Base title={`${p.title} · in.portuguese`} active="Classroom">
+  <section class="section pt-8">
+    <div class="wrap">
+      <nav class="text-[14px]" aria-label="Breadcrumb"><a href="/classroom" class="underline underline-offset-4">Classroom</a> / <a href={`/classroom?level=${p.level}`} class="underline underline-offset-4">{p.level}</a> / {p.short}</nav>
+      <div class="mt-6 grid gap-10 lg:grid-cols-[1.1fr_.9fr] lg:gap-14">
+        <div class={`relative aspect-[4/3] overflow-hidden rounded-[32px] ${p.cover}`}>
+          <span class="absolute left-6 top-6 rounded-full bg-yellow-300 px-3 py-1 text-[14px] font-semibold text-green-900">{p.level}</span>
+          <p class="h-display absolute left-10 top-1/2 -translate-y-1/2 text-[44px] leading-none text-yellow-300 lg:text-[64px]">{p.short}</p>
+          <span class="absolute -bottom-28 left-1/2 h-56 w-[62%] -translate-x-1/2 rounded-[50%] bg-leaf-500/70"></span>
+        </div>
+        <div>
+          <p class="kicker text-ink-muted">{p.kind} · {p.pages} pages</p>
+          <h1 class="h-display mt-3 text-[32px] lg:text-[42px]">{p.title}</h1>
+          <p class="mt-4 text-[17px]">{p.blurb}</p>
+          <div class="buybox card mt-6 p-6">
+            <div class="flex items-baseline gap-3"><span class="font-display text-[44px] leading-none">{p.price}</span><span class="text-[14px] text-ink-muted">taxes included</span></div>
+            <button class="buy btn btn-green mt-5 h-14 w-full text-[16px]">Buy now</button>
+          </div>
+          <ul class="mt-5 space-y-2 text-[15px]">
+            <li class="flex items-center gap-3"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Instant download to your Student area</li>
+            <li class="flex items-center gap-3"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Secure payment with Stripe</li>
+            <li class="flex items-center gap-3"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>Card, Apple Pay, Google Pay or MB WAY</li>
+          </ul>
+          <p class="mt-5 border-t border-green-900/20 pt-4 text-[13px] text-ink-muted">Digital download: at checkout you'll be asked to agree that delivery starts straight away, which ends the 14-day right of withdrawal. <a href="/legal/terms" class="font-semibold text-green-900 underline">Terms of sale</a></p>
+        </div>
+      </div>
+      <div class="mt-16 grid gap-10 lg:grid-cols-2">
+        <div>
+          <h2 class="h-display text-[26px]">What's inside</h2>
+          <ul class="mt-5 space-y-3">{p.inside.map((i) => <li class="flex gap-3 text-[16px]"><span class="text-sage-600">✓</span>{i}</li>)}</ul>
+        </div>
+        <div>
+          <h2 class="h-display text-[26px]">Good to know</h2>
+          <details class="card mt-5 px-6 py-4" open><summary class="cursor-pointer font-semibold">How do I get it?</summary><p class="mt-2 text-ink-muted">Right after paying, the pack appears in your Student area. Sign in with the same email, no password needed.</p></details>
+          <details class="card mt-3 px-6 py-4"><summary class="cursor-pointer font-semibold">Can I print it?</summary><p class="mt-2 text-ink-muted">Yes, print it as often as you like for your own study.</p></details>
+          <details class="card mt-3 px-6 py-4"><summary class="cursor-pointer font-semibold">Is this the right level for me?</summary><p class="mt-2 text-ink-muted">Not sure? Book a free intro call and I'll tell you where to start.</p></details>
+        </div>
+      </div>
+      <h2 class="h-display mt-16 text-[26px]">You might also like</h2>
+      <ul class="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{related.map((r) => <li><PackCard p={r} /></li>)}</ul>
+    </div>
+  </section>
+  <!-- mobile sticky buy bar: shows once the main Buy button scrolls away -->
+  <div class="sticky-buy fixed inset-x-0 bottom-0 z-40 translate-y-full border-t border-green-900/15 bg-paper/95 backdrop-blur transition-transform lg:hidden">
+    <div class="wrap flex items-center justify-between gap-4 py-3"><span class="font-display text-[22px]">{p.price}</span><button class="buy btn btn-green flex-1">Buy now</button></div>
+  </div>
+  <dialog class="ask w-[min(92vw,460px)] rounded-[28px] bg-cream-50 p-0 backdrop:bg-green-950/50">
+    <div class="p-8">
+      <h2 class="font-display text-[22px] font-normal leading-tight">Have you bought from Inês or had lessons with her before?</h2>
+      <p class="mt-3 text-[15px] text-ink-muted">Sign in first, so this pack joins your Student area and you never pay twice for the same thing.</p>
+      <a href="/sign-in" class="btn btn-green mt-6 w-full">Yes, sign me in</a>
+      <a href={`/checkout?pack=${p.slug}`} class="btn mt-3 w-full border-[1.5px] border-green-900">No, I'm new here</a>
+      <form method="dialog" class="mt-4 text-right"><button class="text-[14px] underline">Cancel</button></form>
+    </div>
+  </dialog>
+</Base>
+<script>
+  const bar = document.querySelector('.sticky-buy')!, box = document.querySelector('.buybox')!;
+  new IntersectionObserver(([e]) => bar.classList.toggle('translate-y-full', e.isIntersecting || e.boundingClientRect.top > 0)).observe(box);
+  const dlg = document.querySelector<HTMLDialogElement>('.ask')!;
+  document.querySelectorAll('.buy').forEach((b) => b.addEventListener('click', () => dlg.showModal()));
+</script>

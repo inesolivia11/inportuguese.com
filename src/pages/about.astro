@@ -1,0 +1,69 @@
+---
+import Base from '../layouts/Base.astro';
+const notes = [
+  ['alfacinha', 'a nickname for people born in Lisbon (literally “little lettuce”).'],
+  ['desenrascar', 'our very Portuguese talent for figuring things out with whatever you have.'],
+  ['pois', 'a tiny word that can mean a surprising number of things.'],
+  ['aos poucos', 'little by little.'],
+  ['beijinhos', 'little kisses: how friends sign off in Portugal, in texts and emails too.'],
+];
+const n = (w: string) => notes.findIndex(([k]) => k === w) + 1;
+---
+<Base title="About Inês · in.portuguese" active="About">
+  <section class="section">
+    <div class="wrap">
+      <article class="card mx-auto max-w-[1080px] p-7 sm:p-12">
+        <h1 class="h-display text-[32px] lg:text-[48px]">Senta-te, vamos conversar.</h1>
+        <p class="mt-2 text-[17px] italic text-ink-muted">Sit down, let's talk. Here's my story, the way I'd tell it over a coffee.</p>
+        <div class="story mt-10 grid gap-x-12 gap-y-6 lg:grid-cols-[1fr_300px]">
+          <div class="space-y-5 text-[17px] leading-relaxed">
+            <p>I grew up in Portugal, more specifically in Lisbon (yes, I'm an <mark>alfacinha</mark><sup>{n('alfacinha')}</sup> eheh) surrounded by the language, the culture, and all the little things that make this country feel like home. I never really thought about how special my language was. It was simply part of everyday life.</p>
+            <p><b>Until I moved abroad.</b></p>
+            <p>In 2019, I moved to Warsaw, Poland, to study Medicine. Suddenly, I was thousands of kilometres away from home, surrounded by different languages, cultures, and ways of communicating. And, as you can probably imagine, I started missing Portugal. A lot.</p>
+            <p>I missed the food, the people, the little expressions that don't quite translate, and especially the sound of European Portuguese.</p>
+          </div>
+          <aside class="hidden lg:block"><img src="/img/9415.webp" alt="Inês in a green blazer among leaves" class="aspect-[4/5] w-full rounded-[24px] object-cover" /></aside>
+        </div>
+        <div class="mt-10 grid gap-4 sm:grid-cols-2">
+          <figure><img src="/img/9696.webp" alt="Inês in front of an old building" class="aspect-[4/3] w-full rounded-[24px] object-cover" loading="lazy" /></figure>
+          <figure><img src="/img/9465.webp" alt="Inês sitting on stone steps" class="aspect-[4/3] w-full rounded-[24px] object-cover object-[50%_30%]" loading="lazy" /></figure>
+        </div>
+        <div class="mt-10 grid gap-x-12 gap-y-6 lg:grid-cols-[1fr_300px]">
+          <div class="space-y-5 text-[17px] leading-relaxed">
+            <p>But something unexpected happened. Some of my university colleagues were hoping to move to Portugal and pursue their medical careers there. They wanted to learn Portuguese, understand how we communicate, and eventually feel confident working with Portuguese patients.</p>
+            <p><b>So I started helping them.</b></p>
+            <p>What began as informal lessons with friends and fellow medical students quickly sparked something bigger. I discovered how much I enjoyed sharing my language and helping others connect with Portugal.</p>
+            <p>I decided to take that passion a step further and completed a training course in teaching Portuguese as a foreign language through <b>Instituto Camões</b>. That was the turning point: I went from casually helping friends to teaching Portuguese professionally and building something of my own.</p>
+            <p>In 2019, what had started as a little idea gradually became an online teaching project. No big business plan, no fancy studio, just a Portuguese medical student abroad who wanted to share her language with the world.</p>
+            <p>Along the way, I discovered that teaching a language is about so much more than grammar and vocabulary. It's about culture, connection, confidence, and all the little details you won't necessarily find in a textbook.</p>
+            <p>Like <mark>desenrascar</mark><sup>{n('desenrascar')}</sup>, our very Portuguese talent for figuring things out. Or <mark>pois</mark><sup>{n('pois')}</sup>, a tiny word that can mean a surprising number of things depending on the conversation.</p>
+            <p>After graduating in Medicine, I continued growing what had started as a little project between friends. Today, more than 75,000 people follow me on Instagram and TikTok, and I'm lucky enough to help people from all over the world discover European Portuguese.</p>
+            <p>My approach? Real Portuguese, the kind you hear at the supermarket, around the dinner table, at the doctor's office, or chatting with your Portuguese friends. Less memorising endless grammar rules, more understanding how people actually speak.</p>
+            <p>Whether you're moving to Portugal, planning to build a life here, hoping to communicate with your Portuguese family, or simply in love with our language, I'd love to help you along the way.</p>
+            <p>After all, I know what it's like to miss a language so much that you end up building a little community around it.</p>
+            <p><mark>Aos poucos</mark><sup>{n('aos poucos')}</sup>, we'll get there.</p>
+            <p class="pt-2"><mark>Beijinhos</mark><sup>{n('beijinhos')}</sup>,</p>
+            <p class="font-display text-[56px] font-light leading-none">Inês</p>
+          </div>
+          <ol class="space-y-3 self-start lg:sticky lg:top-24">
+            {notes.map(([w, t], i) => (
+              <li class="flex gap-3 rounded-2xl bg-[#E9EDCF] p-4 text-[14px]"><span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-sage-600 text-[12px] font-semibold text-cream-50">{i + 1}</span><span><b>{w}</b>: {t}</span></li>
+            ))}
+          </ol>
+        </div>
+      </article>
+    </div>
+  </section>
+  <section class="section pt-0" aria-labelledby="contact">
+    <div class="wrap grid gap-6 md:grid-cols-3">
+      <h2 id="contact" class="h-display text-[30px] md:col-span-3">Get in touch</h2>
+      <a href="https://wa.me/351936398373" class="card p-6 hover:bg-white" target="_blank" rel="noopener"><b class="block">WhatsApp</b><span class="text-ink-muted">+351 936 398 373</span></a>
+      <a href="mailto:olivia@inportuguese.com" class="card p-6 hover:bg-white"><b class="block">Email</b><span class="text-ink-muted">olivia@inportuguese.com</span></a>
+      <a href="https://www.instagram.com/in.portuguese/" class="card p-6 hover:bg-white" target="_blank" rel="noopener"><b class="block">Instagram</b><span class="text-ink-muted">@in.portuguese</span></a>
+    </div>
+  </section>
+</Base>
+<style>
+  .story mark, article mark { background: linear-gradient(transparent 55%, #F7E89C 55%, #F7E89C 95%, transparent 95%); color: inherit; padding: 0 .1em; }
+  article sup { color: var(--color-sage-600); font-weight: 600; margin-left: 1px; }
+</style>

@@ -1,0 +1,18 @@
+---
+import type { Pack } from '../data/packs';
+const { p } = Astro.props as { p: Pack };
+---
+<a href={`/classroom/${p.slug}`} class="group card block h-full overflow-hidden transition-transform hover:-translate-y-1">
+  <div class={`relative aspect-[4/3] overflow-hidden ${p.cover}`}>
+    <span class="absolute left-4 top-4 rounded-full bg-yellow-300 px-3 py-0.5 text-[13px] font-semibold text-green-900">{p.level}</span>
+    {p.audio && <span class="absolute right-4 top-4 rounded-full bg-cream-50/90 px-3 py-0.5 text-[12px] font-semibold text-green-900">Audio included</span>}
+    <p class="h-display absolute left-6 right-6 top-1/2 -translate-y-1/2 text-[30px] leading-none text-yellow-300">{p.short}</p>
+    <span class="absolute -bottom-24 left-1/2 h-36 w-[85%] -translate-x-1/2 rounded-[50%] bg-leaf-500/60"></span>
+  </div>
+  <div class="p-6">
+    <p class="kicker text-[11px] text-ink-muted">{p.kind} · {p.pages} pages</p>
+    <h3 class="mt-2 text-[19px] font-semibold leading-snug">{p.title}</h3>
+    <p class="mt-2 text-[15px] text-ink-muted">{p.blurb}</p>
+    <p class="mt-4 font-display text-[22px]">{p.price}</p>
+  </div>
+</a>

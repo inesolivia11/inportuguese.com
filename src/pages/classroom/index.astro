@@ -1,0 +1,51 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import PackCard from '../../components/PackCard.astro';
+import Newsletter from '../../components/Newsletter.astro';
+import { packs, levels } from '../../data/packs';
+---
+<Base title="Classroom · in.portuguese" active="Classroom">
+  <PageHero kicker="The Classroom" title="Packs to learn at your own pace" intro="Worksheets, flashcards and audio made from real lessons. Pay once, keep them forever in your Student area." />
+  <section class="section pt-10">
+    <div class="wrap">
+      <div class="filters -mx-5 flex gap-2 overflow-x-auto px-5 pb-2" role="group" aria-label="Filter by level">
+        <button class="chip" data-f="all" aria-pressed="true">All</button>
+        {levels.map((l) => <button class="chip" data-f={l} aria-pressed="false">{l}</button>)}
+        <button class="chip" data-f="free" aria-pressed="false">Free</button>
+      </div>
+      <ul class="packs mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {packs.map((p) => <li data-level={p.level} data-free={p.free ? '1' : '0'}><PackCard p={p} /></li>)}
+        <li data-level="all" data-free="1">
+          <a href="/free" class="card flex h-full flex-col justify-between bg-yellow-300 p-7 shadow-none">
+            <div><p class="kicker text-[11px]">Free</p><h3 class="h-display mt-3 text-[26px]">European Portuguese Resources</h3><p class="mt-3 text-[15px]">My favourite books, podcasts and channels, in one free PDF.</p></div>
+            <span class="btn btn-green mt-6 self-start">Get it free</span>
+          </a>
+        </li>
+      </ul>
+      <p class="empty mt-10 hidden rounded-[var(--radius-card)] bg-paper p-8 text-center"><b class="block text-[18px]">No packs at this level yet</b><span class="text-ink-muted">New packs are on the way. Join the weekly email to hear first.</span></p>
+    </div>
+  </section>
+  <Newsletter />
+</Base>
+<style>
+  .chip { min-height: 44px; padding: 0 1.25rem; border-radius: 999px; border: 1.5px solid rgb(26 71 52 / .3); font-weight: 600; font-size: 15px; white-space: nowrap; }
+  .chip:hover { border-color: var(--color-green-900); }
+  .chip[aria-pressed="true"] { background: var(--color-green-900); color: var(--color-yellow-300); border-color: var(--color-green-900); }
+</style>
+<script>
+  const chips = document.querySelectorAll<HTMLButtonElement>('.chip');
+  const items = document.querySelectorAll<HTMLElement>('.packs > li');
+  const empty = document.querySelector('.empty')!;
+  function apply(f: string) {
+    let n = 0;
+    items.forEach((li) => {
+      const show = f === 'all' || (f === 'free' ? li.dataset.free === '1' : li.dataset.level === f);
+      li.hidden = !show; if (show) n++;
+    });
+    empty.classList.toggle('hidden', n > 0);
+    chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.f === f)));
+  }
+  chips.forEach((c) => c.addEventListener('click', () => { apply(c.dataset.f!); history.replaceState(null, '', c.dataset.f === 'all' ? location.pathname : `?level=${c.dataset.f}`); }));
+  const q = new URLSearchParams(location.search).get('level'); if (q) apply(q);
+</script>

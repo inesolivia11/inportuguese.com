@@ -1,0 +1,16 @@
+---
+import Waves from './Waves.astro';
+const { kicker, title, intro = '', img = '', alt = '' } = Astro.props;
+---
+<section class="on-green relative overflow-hidden bg-green-900 text-cream-50">
+  <div class:list={['wrap relative z-10 grid items-center gap-10 pb-24 pt-10 lg:pb-32 lg:pt-14', img && 'lg:grid-cols-[1.1fr_.9fr]']}>
+    <div>
+      <p class="kicker text-cream-50/80">{kicker}</p>
+      <h1 class="h-display mt-4 text-[36px] text-yellow-300 sm:text-[48px] lg:text-[58px]">{title}</h1>
+      {intro && <p class="mt-5 max-w-[560px] text-[17px] text-cream-50/90">{intro}</p>}
+      <slot />
+    </div>
+    {img && <img src={img} alt={alt} class="mx-auto aspect-[4/5] w-full max-w-[400px] rounded-[32px] object-cover object-[50%_30%]" />}
+  </div>
+  <Waves class="absolute inset-x-0 bottom-0" />
+</section>
