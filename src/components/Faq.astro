@@ -1,0 +1,43 @@
+---
+const faqs = [
+  ['Is this European or Brazilian Portuguese?', 'European Portuguese, the Portuguese of Portugal. Pronunciation, vocabulary and grammar follow how people speak here, not in Brazil.'],
+  ['How do I get my PDFs after buying?', 'Straight after paying, your pack appears in your Student area. Sign in with the email you bought with and download it on any device, as often as you like.'],
+  ['How do I know my level?', 'Each pack shows its level (A1 to C1). Not sure? Start with the free PDF or book a free intro call and I’ll tell you where to begin.'],
+  ['How can I pay?', 'Packs are paid securely with Stripe: card, Apple Pay, Google Pay or MB WAY.'],
+  ['How do I book?', 'Message me and we’ll find a time that suits you. Once it’s booked, I’ll send you a calendar invite with the link to join.'],
+];
+---
+<section class="section" aria-labelledby="faq-title">
+  <div class="wrap grid gap-10 lg:grid-cols-[.8fr_1.2fr] lg:gap-16">
+    <div>
+      <p class="kicker text-ink-muted">Before you start</p>
+      <h2 id="faq-title" class="h-display mt-3 text-[32px] lg:text-[48px]">Frequently asked questions</h2>
+      <p class="mt-4 text-[17px] text-ink-muted">Quick answers about packs, lessons, payments and getting your PDFs.</p>
+      <div class="card mt-8 bg-[#E9EDCF] p-6 shadow-none">
+        <p><span class="h-display text-[26px]">Dúvidas?</span> <span class="text-[14px] text-ink-muted">Questions?</span></p>
+        <p class="mt-1 text-[15px]">Can't see your question here? Message me.</p>
+        <div class="mt-4 grid gap-3">
+          <a href="#whatsapp" class="flex items-center justify-between rounded-2xl bg-paper px-4 py-3 hover:bg-white"><span><b class="block text-[15px]">WhatsApp</b><span class="text-[14px] text-ink-muted">Message me</span></span><span aria-hidden="true">↗</span></a>
+          <a href="mailto:olivia@inportuguese.com" class="flex items-center justify-between rounded-2xl bg-paper px-4 py-3 hover:bg-white"><span><b class="block text-[15px]">Email</b><span class="text-[14px] text-ink-muted">olivia@inportuguese.com</span></span><span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </div>
+    <div class="space-y-3">
+      {faqs.map(([q, a], i) => (
+        <details class="faq card group px-6 py-5" open={i === 0}>
+          <summary class="flex cursor-pointer list-none items-center gap-4 text-[17px] font-semibold">
+            <span class="font-display text-[15px] font-light text-ink-muted">{String(i + 1).padStart(2, '0')}</span>
+            <span class="flex-1">{q}</span>
+            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#E9EDCF] text-[20px] transition group-open:rotate-45 group-open:bg-green-900 group-open:text-cream-50" aria-hidden="true">+</span>
+          </summary>
+          <p class="mt-3 pl-9 text-[16px] text-ink-muted">{a}</p>
+        </details>
+      ))}
+      <a href="/faq" class="card flex items-center gap-4 px-6 py-5 hover:bg-white">
+        <span class="grid h-12 w-12 place-items-center rounded-2xl bg-[#E9EDCF] font-display">+7</span>
+        <span class="flex-1"><b class="block text-[17px]">See all 12 questions</b><span class="text-[14px] text-ink-muted">Packs, payments, lessons and your Student area</span></span>
+        <span class="grid h-11 w-11 place-items-center rounded-full bg-green-900 text-cream-50" aria-hidden="true">→</span>
+      </a>
+    </div>
+  </div>
+</section>

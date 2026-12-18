@@ -1,0 +1,58 @@
+---
+import Logo from './Logo.astro';
+const { active = '' } = Astro.props;
+const links = [
+  { href: '/classroom', label: 'Classroom' },
+  { href: '/lessons', label: 'Lessons' },
+  { href: '/#reviews', label: 'Reviews' },
+  { href: '/about', label: 'About' },
+];
+---
+<header class="site-header on-green fixed inset-x-0 top-0 z-50 text-cream-50">
+  <div class="wrap flex h-[68px] items-center justify-between gap-6 lg:h-[76px]">
+    <a href="/" class="shrink-0 text-yellow-300" aria-label="in.portuguese by Inês, home">
+      <Logo class="w-[150px] lg:w-[168px]" />
+    </a>
+    <nav class="hidden items-center gap-8 lg:flex" aria-label="Main">
+      {links.map((l) => (
+        <a href={l.href} class:list={['text-[15px] transition-colors hover:text-yellow-300', active === l.label && 'text-yellow-300']} aria-current={active === l.label ? 'page' : undefined}>{l.label}</a>
+      ))}
+    </nav>
+    <div class="hidden items-center gap-5 lg:flex">
+      <a href="/sign-in" class="flex items-center gap-2 text-[15px] hover:text-yellow-300">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+        Student area
+      </a>
+      <a href="/free" class="btn btn-yellow !min-h-[40px] !px-5 text-[14px]">Free PDF</a>
+    </div>
+    <button class="menu-btn grid h-11 w-11 place-items-center lg:hidden" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">
+      <svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true"><path d="M2 3h26M10 13h18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div id="mobile-menu" class="mobile-menu hidden lg:hidden" hidden>
+    <nav class="wrap flex flex-col gap-1 pb-8 pt-2" aria-label="Mobile">
+      {links.map((l) => <a href={l.href} class="h-display border-b border-cream-50/15 py-4 text-[26px]">{l.label}</a>)}
+      <a href="/sign-in" class="py-4 text-[17px]">Student area</a>
+      <a href="/free" class="btn btn-yellow mt-2 w-full">Get the free PDF</a>
+    </nav>
+  </div>
+</header>
+<div class="h-[68px] bg-green-900 lg:h-[76px]" aria-hidden="true"></div>
+
+<style>
+  /* Glassy bar: content shows through, blurred, like iOS */
+  .site-header { background: rgb(26 71 52 / .72); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); border-bottom: 1px solid rgb(254 245 203 / .10); }
+  .mobile-menu { max-height: calc(100dvh - 68px); overflow-y: auto; }
+</style>
+
+<script>
+  const btn = document.querySelector<HTMLButtonElement>('.menu-btn');
+  const menu = document.getElementById('mobile-menu');
+  btn?.addEventListener('click', () => {
+    const open = btn.getAttribute('aria-expanded') === 'true';
+    btn.setAttribute('aria-expanded', String(!open));
+    btn.setAttribute('aria-label', open ? 'Open menu' : 'Close menu');
+    if (menu) { menu.hidden = open; menu.classList.toggle('hidden', open); }
+    document.documentElement.style.overflow = open ? '' : 'hidden';
+  });
+</script>

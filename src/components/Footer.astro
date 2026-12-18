@@ -1,0 +1,42 @@
+---
+import Logo from './Logo.astro';
+const cols = [
+  { title: 'Learn', links: [['Classroom', '/classroom'], ['Free PDF', '/free'], ['Private lessons', '/lessons']] },
+  { title: 'in.portuguese', links: [['About and contact', '/about'], ['Reviews', '/#reviews'], ['FAQ', '/faq'], ['Student area', '/sign-in']] },
+  { title: 'Legal', links: [['Terms of sale', '/legal/terms'], ['Privacy', '/legal/privacy'], ['Cookies', '/legal/cookies'], ['Livro de Reclamações', 'https://www.livroreclamacoes.pt/']] },
+];
+const social = [
+  { label: 'Instagram', href: 'https://www.instagram.com/in.portuguese/', path: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/>' },
+  { label: 'TikTok', href: 'https://www.tiktok.com/@in.portuguese', path: '<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.5 2.8 2.4 4.6 5 4.8"/>' },
+  { label: 'YouTube', href: 'https://www.youtube.com/@in.portuguese', path: '<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/>' },
+  { label: 'WhatsApp', href: '#whatsapp', path: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c.3 2 2.5 4.3 4.6 4.6l1.2-1.1 1.7.8-.4 1.3c-3.8.5-7.6-3.3-7.1-7.1l1.3-.4.8 1.7z" fill="currentColor" stroke="none"/>' },
+];
+---
+<footer class="on-green bg-green-900 text-cream-50">
+  <div class="wrap grid gap-10 py-14 lg:grid-cols-[1.6fr_1fr_1fr_1fr] lg:py-20">
+    <div>
+      <a href="/" aria-label="in.portuguese home" class="text-yellow-300"><Logo class="w-[170px]" /></a>
+      <p class="mt-5 max-w-[300px] text-[15px] text-cream-50/90">European Portuguese, the way it's spoken in Portugal.</p>
+      <ul class="mt-6 flex gap-6">
+        {social.map((s) => (
+          <li><a href={s.href} aria-label={s.label} class="block text-cream-50 hover:text-yellow-300" target={s.href.startsWith('http') ? '_blank' : undefined} rel="noopener">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={s.path} />
+          </a></li>
+        ))}
+      </ul>
+    </div>
+    <div class="grid grid-cols-2 gap-10 sm:grid-cols-3 lg:contents">
+      {cols.map((c) => (
+        <div>
+          <h2 class="text-[15px] font-semibold text-yellow-300">{c.title}</h2>
+          <ul class="mt-4 space-y-3 text-[15px]">
+            {c.links.map(([label, href]) => <li><a href={href} class="hover:text-yellow-300">{label}</a></li>)}
+          </ul>
+        </div>
+      ))}
+    </div>
+  </div>
+  <div class="wrap">
+    <p class="border-t border-cream-50/20 py-6 text-[14px] text-cream-50/80">© {new Date().getFullYear()} in.portuguese · Inês Olívia · <a href="mailto:olivia@inportuguese.com" class="hover:text-yellow-300">olivia@inportuguese.com</a></p>
+  </div>
+</footer>

@@ -1,0 +1,31 @@
+---
+import Logo from './Logo.astro';
+---
+<!-- First visit per tab: "in·" draws in, "portuguese" follows, then the page opens in a growing circle. -->
+<div id="intro" class="intro" aria-hidden="true">
+  <div class="intro-logo text-yellow-300"><Logo variant="stacked" class="w-[min(62vw,340px)]" /></div>
+</div>
+<script is:inline>
+  (function () {
+    var el = document.getElementById('intro');
+    var skip = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    try { if (sessionStorage.getItem('ip-intro')) skip = true; sessionStorage.setItem('ip-intro', '1'); } catch (e) {}
+    if (skip) { el.remove(); return; }
+    document.documentElement.classList.add('intro-on');
+    setTimeout(function () { el.classList.add('open'); }, 1900);
+    setTimeout(function () { el.remove(); document.documentElement.classList.remove('intro-on'); }, 2700);
+  })();
+</script>
+<style is:global>
+  .intro { position: fixed; inset: 0; z-index: 200; background: #1A4734; display: grid; place-items: center; clip-path: circle(150% at 50% 50%); transition: clip-path .8s cubic-bezier(.7,0,.3,1); }
+  .intro.open { clip-path: circle(0% at 50% 50%); }
+  html.intro-on { overflow: hidden; }
+  /* the stacked logo: top row ("in·") wipes in left→right, the rest rises in */
+  .intro-logo { animation: intro-wipe 1.1s .15s cubic-bezier(.6,0,.2,1) both; }
+  .intro-logo svg path { animation: intro-fade .5s both; }
+  .intro-logo svg path:nth-child(n+4) { animation-delay: .9s; }
+  .intro-logo svg path:nth-child(n+8) { animation-delay: 1.05s; }
+  .intro-logo svg path:nth-child(n+12) { animation-delay: 1.2s; }
+  @keyframes intro-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @keyframes intro-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+</style>

@@ -1,0 +1,107 @@
+---
+import Base from '../layouts/Base.astro';
+import Waves from '../components/Waves.astro';
+import Newsletter from '../components/Newsletter.astro';
+import Faq from '../components/Faq.astro';
+import { packs } from '../data/packs';
+---
+<Base intro>
+  <!-- HERO -->
+  <section class="on-green relative overflow-hidden bg-green-900 text-cream-50">
+    <div class="wrap relative z-10 grid items-center gap-10 pb-28 pt-10 lg:grid-cols-[1.05fr_.95fr] lg:gap-14 lg:pb-40 lg:pt-16">
+      <div>
+        <p class="kicker text-cream-50/80">European Portuguese, with Inês</p>
+        <h1 class="h-display mt-5 text-[40px] text-yellow-300 sm:text-[56px] lg:text-[64px]">Speak the Portuguese of Portugal</h1>
+        <p class="mt-6 max-w-[480px] text-[17px] text-cream-50/90">Worksheets, flashcards and private lessons for learners who want Portugal's Portuguese. From the teacher you already know on Instagram and TikTok.</p>
+        <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+          <a href="/free" class="btn btn-yellow">Get the free PDF</a>
+          <a href="/classroom" class="btn btn-outline-light">Browse the Classroom</a>
+        </div>
+        <ul class="mt-7 space-y-1 text-[15px] text-cream-50/80">
+          <li><b class="font-semibold text-yellow-300">75K+</b> follow on Instagram &amp; TikTok</li>
+          <li><b class="font-semibold text-yellow-300">38</b> five-star reviews</li>
+        </ul>
+      </div>
+      <div class="relative mx-auto w-full max-w-[480px]">
+        <img src="/img/9468.webp" alt="Inês sitting on old stone steps, smiling" width="1000" height="1250"
+             class="aspect-[4/5] w-full rounded-[32px] object-cover object-[50%_30%] shadow-[0_30px_60px_-30px_rgb(0_0_0/.6)]" fetchpriority="high" />
+        <span class="absolute -bottom-4 right-5 rounded-full bg-yellow-300 px-5 py-2 font-display text-[18px] font-medium text-green-900 shadow-lg">olá!</span>
+      </div>
+    </div>
+    <Waves class="absolute inset-x-0 bottom-0" />
+  </section>
+
+  <!-- PACKS -->
+  <section class="section" aria-labelledby="packs-title">
+    <div class="wrap">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="kicker text-ink-muted">The Classroom</p>
+          <h2 id="packs-title" class="h-display mt-3 text-[32px] lg:text-[44px]">Start with a pack</h2>
+        </div>
+        <a href="/classroom" class="font-semibold underline decoration-sage-600 underline-offset-4 hover:decoration-green-900">See all packs →</a>
+      </div>
+      <ul class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {packs.map((p) => (
+          <li>
+            <a href={`/classroom/${p.slug}`} class="group card block overflow-hidden transition-transform hover:-translate-y-1">
+              <div class={`relative aspect-[4/3] overflow-hidden ${p.cover}`}>
+                <span class="absolute left-4 top-4 rounded-full bg-yellow-300 px-3 py-0.5 text-[13px] font-semibold text-green-900">{p.level}</span>
+                <p class="h-display absolute left-6 right-6 top-1/2 -translate-y-1/2 text-[30px] leading-none text-yellow-300">{p.short}</p>
+                <span class="absolute -bottom-24 left-1/2 h-36 w-[85%] -translate-x-1/2 rounded-[50%] bg-leaf-500/60 blur-[2px]"></span>
+              </div>
+              <div class="p-6">
+                <p class="kicker text-[11px] text-ink-muted">{p.kind}</p>
+                <h3 class="mt-2 text-[19px] font-semibold leading-snug">{p.title}</h3>
+                <p class="mt-2 text-[15px] text-ink-muted">{p.blurb}</p>
+                <p class="mt-4 font-display text-[22px]">{p.price}</p>
+              </div>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <Newsletter />
+
+  <!-- REVIEWS -->
+  <section id="reviews" class="section" aria-labelledby="reviews-title">
+    <div class="wrap">
+      <p class="kicker text-ink-muted">Students</p>
+      <h2 id="reviews-title" class="h-display mt-3 text-[32px] lg:text-[44px]">What students say</h2>
+      <div class="mt-6 flex items-center gap-5">
+        <span class="font-display text-[64px] font-light leading-none lg:text-[80px]">5.0</span>
+        <div>
+          <span class="text-[22px] tracking-[2px] text-[#F5B700]" aria-hidden="true">★★★★★</span>
+          <p class="text-[17px]">Based on <b>38 reviews</b></p>
+        </div>
+      </div>
+      <div id="review-wall" class="mt-10"><!-- curved review wall: filled from the reviews list --></div>
+    </div>
+  </section>
+
+  <!-- PRIVATE LESSONS -->
+  <section class="on-green relative overflow-hidden bg-green-900 text-cream-50">
+    <svg class="pointer-events-none absolute -right-20 top-10 h-[260px] w-[1100px] opacity-90" viewBox="0 0 1100 260" aria-hidden="true">
+      <path d="M0 210 C 280 80, 560 60, 1100 30" stroke="#6D874B" stroke-width="70" fill="none"/>
+      <path d="M0 210 C 280 80, 560 60, 1100 30" stroke="#7EA357" stroke-width="26" fill="none"/>
+    </svg>
+    <div class="wrap section relative grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+      <img src="/img/9651.webp" alt="Inês smiling on a stone balcony" class="aspect-[4/3] w-full rounded-[32px] object-cover object-[50%_35%]" loading="eager" />
+      <div>
+        <p class="kicker text-cream-50/80">Private lessons</p>
+        <h2 class="h-display mt-4 text-[34px] text-yellow-300 lg:text-[52px]">Prefer to learn one-to-one?</h2>
+        <p class="mt-5 text-[17px] text-cream-50/90">Online lessons built around your goal: moving to Portugal, talking with family, or finally following what people say on the street.</p>
+        <ul class="mt-6 space-y-3 text-[16px]">
+          <li class="flex gap-3"><span class="text-yellow-300" aria-hidden="true">✓</span>One-to-one lessons online, on Google Meet</li>
+          <li class="flex gap-3"><span class="text-yellow-300" aria-hidden="true">✓</span>Your own worksheets and homework after each lesson</li>
+          <li class="flex gap-3"><span class="text-yellow-300" aria-hidden="true">✓</span>Start with a free intro call</li>
+        </ul>
+        <a href="/lessons" class="btn btn-yellow mt-8">See lessons and availability</a>
+      </div>
+    </div>
+  </section>
+
+  <Faq />
+</Base>

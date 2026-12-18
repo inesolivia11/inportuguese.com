@@ -1,0 +1,50 @@
+---
+// Free PDF sign-up. Posts to /api/subscribe (Kit), wired up in the server step.
+---
+<section class="section" aria-labelledby="nl-title">
+  <div class="wrap">
+    <div class="grid items-center gap-10 rounded-[var(--radius-panel)] bg-yellow-300 px-6 py-10 sm:px-10 lg:grid-cols-[.8fr_1.2fr] lg:gap-16 lg:px-16 lg:py-14">
+      <img src="/img/free-pdf-cover.png" alt="Cover of the free PDF: European Portuguese Resources" width="420" height="594"
+           class="mx-auto w-[220px] -rotate-2 rounded-[18px] shadow-[0_30px_50px_-25px_rgb(26_71_52/.55)] sm:w-[260px]" loading="lazy" />
+      <div>
+        <p class="kicker text-green-900/80">Weekly email + free PDF</p>
+        <h2 id="nl-title" class="h-display mt-3 text-[30px] lg:text-[44px]">Join my weekly email, get the PDF free</h2>
+        <p class="mt-4 text-[17px]">Every week: one short Portuguese lesson or story. Sign up and I'll send you <b>European Portuguese Resources</b> as a welcome gift.</p>
+        <form class="nl-form mt-6" novalidate>
+          <label for="nl-email" class="text-[15px] font-semibold">Your email</label>
+          <div class="mt-2 flex flex-col gap-3 sm:flex-row">
+            <input id="nl-email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"
+                   class="h-12 flex-1 rounded-full border border-green-900 bg-cream-50 px-5 text-[16px] outline-none placeholder:text-ink-muted/70 focus:ring-2 focus:ring-sage-600" />
+            <button class="btn btn-green">Sign up and get the PDF</button>
+          </div>
+          <label class="mt-4 flex items-start gap-3 text-[14px]">
+            <input type="checkbox" name="consent" class="mt-1 h-4 w-4 accent-green-900" />
+            <span>Send me the weekly email with lessons and new packs. Unsubscribe any time.</span>
+          </label>
+          <p class="nl-msg mt-3 text-[15px] font-medium" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+  document.querySelectorAll<HTMLFormElement>('.nl-form').forEach((form) => {
+    const msg = form.querySelector<HTMLElement>('.nl-msg')!;
+    const input = form.querySelector<HTMLInputElement>('input[type=email]')!;
+    const btn = form.querySelector('button')!;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!input.checkValidity()) { msg.textContent = 'Please check your email address.'; msg.className = 'nl-msg mt-3 text-[15px] font-medium text-red-600'; input.focus(); return; }
+      btn.disabled = true; btn.textContent = 'Sending…';
+      try {
+        const r = await fetch('/api/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: input.value, consent: (form.elements.namedItem('consent') as HTMLInputElement).checked }) });
+        if (!r.ok) throw new Error();
+        form.innerHTML = `<p class="text-[18px] font-semibold">Check your inbox ✓</p><p class="mt-1">The PDF is on its way to <b></b>.</p>`;
+        form.querySelector('b')!.textContent = input.value;
+      } catch {
+        msg.textContent = "That didn't go through. Try again, or email me and I'll send it."; msg.className = 'nl-msg mt-3 text-[15px] font-medium text-red-600';
+        btn.disabled = false; btn.textContent = 'Sign up and get the PDF';
+      }
+    });
+  });
+</script>

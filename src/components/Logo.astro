@@ -1,0 +1,6 @@
+---
+import horizontal from '../assets/logo.svg?raw';
+import stacked from '../assets/logo-stacked.svg?raw';
+const { variant = 'horizontal', class: cls = '' } = Astro.props;
+---
+<span class:list={['block [&>svg]:block [&>svg]:h-auto [&>svg]:w-full', cls]} set:html={variant === 'stacked' ? stacked : horizontal} />
