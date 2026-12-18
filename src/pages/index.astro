@@ -1,35 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
-import Waves from '../components/Waves.astro';
+import Diorama from '../components/Diorama.astro';
 import Newsletter from '../components/Newsletter.astro';
 import Faq from '../components/Faq.astro';
 import { packs } from '../data/packs';
 ---
 <Base intro>
-  <!-- HERO -->
-  <section class="on-green relative overflow-hidden bg-green-900 text-cream-50">
-    <div class="wrap relative z-10 grid items-center gap-10 pb-28 pt-10 lg:grid-cols-[1.05fr_.95fr] lg:gap-14 lg:pb-40 lg:pt-16">
-      <div>
-        <p class="kicker text-cream-50/80">European Portuguese, with Inês</p>
-        <h1 class="h-display mt-5 text-[40px] text-yellow-300 sm:text-[56px] lg:text-[64px]">Speak the Portuguese of Portugal</h1>
-        <p class="mt-6 max-w-[480px] text-[17px] text-cream-50/90">Worksheets, flashcards and private lessons for learners who want Portugal's Portuguese. From the teacher you already know on Instagram and TikTok.</p>
-        <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-          <a href="/free" class="btn btn-yellow">Get the free PDF</a>
-          <a href="/classroom" class="btn btn-outline-light">Browse the Classroom</a>
-        </div>
-        <ul class="mt-7 space-y-1 text-[15px] text-cream-50/80">
-          <li><b class="font-semibold text-yellow-300">75K+</b> follow on Instagram &amp; TikTok</li>
-          <li><b class="font-semibold text-yellow-300">38</b> five-star reviews</li>
-        </ul>
-      </div>
-      <div class="relative mx-auto w-full max-w-[480px]">
-        <img src="/img/9468.webp" alt="Inês sitting on old stone steps, smiling" width="1000" height="1250"
-             class="aspect-[4/5] w-full rounded-[32px] object-cover object-[50%_30%] shadow-[0_30px_60px_-30px_rgb(0_0_0/.6)]" fetchpriority="high" />
-        <span class="absolute -bottom-4 right-5 rounded-full bg-yellow-300 px-5 py-2 font-display text-[18px] font-medium text-green-900 shadow-lg">olá!</span>
-      </div>
-    </div>
-    <Waves class="absolute inset-x-0 bottom-0" />
-  </section>
+  <!-- HERO: the 3D Lisbon street -->
+  <Diorama />
 
   <!-- PACKS -->
   <section class="section" aria-labelledby="packs-title">

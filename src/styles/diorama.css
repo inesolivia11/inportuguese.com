@@ -1,0 +1,152 @@
+/* The 3D Lisbon street hero, from Inês's approved test page (cream hero, Placa card, Scene After) */
+.h-3d {
+  --green: #1a4734; --green-deep: #12382a; --sage: #6d874b; --leaf: #7ea357;
+  --yellow: #f7e89c; --yellow-2: #efd97a;
+  --cream: #fef5cb; --cream-25: #fff6d6; --paper: #fffdf2; --muted: #4a5f55;
+  --red-800: #870903;
+  --line: rgb(26 71 52 / 0.22);
+  --display: "Unbounded", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  background: var(--cream); color: var(--green);
+}
+.h-3d h1 { margin: 0; text-wrap: balance; font-weight: 300; letter-spacing: 0; }
+.h-3d p { margin: 0; text-wrap: pretty; }
+.h-3d .btn-green { background: var(--green); color: var(--cream-25); } .h-3d .btn-green:hover { background: var(--green-deep); }
+.h-3d .btn-line { background: transparent; color: var(--green); border: 1.5px solid var(--green); } .h-3d .btn-line:hover { background: rgb(26 71 52 / .07); }
+.h-3d .btn { height: 52px; padding: 0 26px; font-size: 16px; }
+.h-3d .hero-copy h1 { font: 300 clamp(40px, 5.2vw, 58px)/1.08 var(--display); text-transform: uppercase; }
+/* two-column desktop: the title scales with its column so "DO DIA A DIA." stays on one line; 58px from ~1240px */
+/* site content width is 1200px (her test page used 1240px), so the cap is 55px to keep "DO DIA A DIA." on one line */
+@media (min-width: 1061px) { .h-3d .hero-copy h1 { font-size: clamp(40px, calc(5vw - 6px), 55px); } }
+.h-3d .hero-copy h1 b { font-weight: 500; }
+.h-3d .hero-en { margin-top: 14px; display: flex; align-items: center; gap: 12px; font: italic 400 19px/1.3 var(--sans); color: var(--muted); }
+.h-3d .hero-en::before { content: ""; width: 34px; height: 1.5px; background: currentColor; flex: none; }
+.h-3d .hero-lede { margin-top: 18px; font-size: 19px; max-width: 44ch; }
+.h-3d .hero-ctas { margin-top: 30px; display: flex; gap: 12px; flex-wrap: wrap; }
+.arrow { display: inline-block; transition: transform .2s var(--ease); }
+a:hover .arrow { transform: translateX(3px); }
+.h-3d { padding-block: 16px 96px; position: relative; overflow: hidden; }
+.h-3d .wrap { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); gap: 24px; align-items: center; }
+.h-3d .hero-proof { margin-top: 28px; display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+.h-3d .hero-proof b { color: var(--green); font-weight: 600; }
+.scene-col { position: relative; min-width: 0; }
+.stage3d { position: relative; aspect-ratio: 1.12; width: 100%; max-width: 100%; cursor: default; }
+.h-3d .hero-copy { position: relative; z-index: 5; }
+.stage3d::before { content: ""; position: absolute; inset: 4% 2% 0; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 253 242 / .95), rgb(247 232 156 / .55) 55%, rgb(247 232 156 / 0)); }
+.stage3d canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+/* Current look: the original rectangular edge fade. The new look fades its edges in the shader instead. */
+.stage3d:not(.look-new) canvas { --m: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent), linear-gradient(to bottom, transparent, #000 5%, #000 95%, transparent); -webkit-mask-image: var(--m); mask-image: var(--m); -webkit-mask-composite: source-in; mask-composite: intersect; }
+.stage3d .fallback { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 14px; text-align: center; padding: 24px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* speech bubbles: positioned every frame from the speaker's head */
+.say { display: block; width: max-content; position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; --tx: 24px; --glass: rgb(255 253 242 / .58); }
+.say.b { --glass: rgb(247 232 156 / .6); }
+.say-in { display: block; position: relative; z-index: 1; background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.7); backdrop-filter: blur(18px) saturate(1.7); border-radius: 16px; padding: 9px 13px 8px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .75), inset 0 0 0 1px rgb(255 255 255 / .45), 0 0 0 1px rgb(26 71 52 / .1), 0 16px 32px -18px rgb(18 56 42 / .55); max-width: 236px; width: max-content; opacity: 0; transform-origin: var(--tx) 100%; transform: scale(.9) translateY(6px); transition: opacity .35s var(--ease), transform .45s cubic-bezier(.2, 1.4, .4, 1); }
+.say.on .say-in { opacity: 1; transform: none; }
+.say-in b { display: block; font: 400 14.5px/1.28 var(--display); color: var(--green-deep); }
+.say-in span { display: block; margin-top: 3px; font: italic 400 12.5px/1.3 var(--sans); color: var(--muted); }
+.say-in::after { content: ""; position: absolute; left: var(--tx); top: 100%; width: 16px; height: 8px; margin-left: -8px; background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.7); backdrop-filter: blur(18px) saturate(1.7); clip-path: polygon(0 0, 100% 0, 54% 92%, 46% 92%); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .say { --glass: rgb(255 253 242 / .97); } .say.b { --glass: rgb(247 232 156 / .97); }
+}
+/* After: the phrase the note explains is marked in the bubble, with the same marker on the note below */
+.say-in mark { color: inherit; background: none; }
+body.clear .say-in mark { background: linear-gradient(transparent 54%, rgb(247 232 156 / .95) 54%, rgb(247 232 156 / .95) 94%, transparent 94%); border-radius: 2px; padding: 0 .06em; margin: 0 -.06em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+body.clear .say.b .say-in mark { background: linear-gradient(transparent 54%, rgb(255 253 242 / .98) 54%, rgb(255 253 242 / .98) 94%, transparent 94%); }
+body.clear .m-note b { background: linear-gradient(transparent 58%, rgb(247 232 156 / .95) 58%, rgb(247 232 156 / .95) 96%, transparent 96%); padding: 0 .08em; margin: 0 -.08em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+/* After: a thin leader from each bubble's tail to the speaker's head, ending in a dot */
+.leads { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 2; display: none; }
+body.clear .leads { display: block; }
+.leads g { opacity: 0; transition: opacity .3s var(--ease); }
+.leads g.on { opacity: 1; }
+.leads line { stroke: var(--green-deep); stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 2 4; }
+.leads circle { fill: var(--green-deep); stroke: var(--paper); stroke-width: 2; }
+
+/* conversation panel */
+.moments { position: relative; z-index: 4; margin: -6px auto 0; max-width: 560px; background: var(--paper); border-radius: 22px; padding: 16px 18px 12px; box-shadow: 0 0 0 1px var(--line), 0 24px 40px -30px rgb(18 56 42 / .45); }
+.m-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.m-where { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 0; min-width: 0; }
+.m-num { font: 600 11px/1 var(--sans); letter-spacing: .08em; color: var(--sage); font-variant-numeric: tabular-nums; }
+.m-where b { font: 400 15px/1.2 var(--display); text-transform: uppercase; color: var(--green); }
+.m-en { font: italic 400 14px/1.2 var(--sans); color: var(--muted); }
+.m-listen { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 15px 0 12px; border: 0; border-radius: 99px; background: var(--green); color: var(--cream-25); font: 600 14px/1 var(--sans); cursor: pointer; transition: background-color .18s var(--ease); }
+.m-listen:hover { background: var(--green-deep); }
+.m-listen svg { width: 14px; height: 14px; }
+.m-note { margin: 9px 0 0; font: 400 15px/1.5 var(--sans); color: var(--muted); min-height: 3em; transition: opacity .3s var(--ease); }
+.m-note b { color: var(--green); font-weight: 600; }
+.m-note.out { opacity: 0; }
+.m-tip { margin: 8px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--cream); font-size: 13px; color: var(--green); }
+.m-nav { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.m-btn { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 99px; background: transparent; color: var(--green); cursor: pointer; transition: background-color .18s var(--ease); }
+.m-btn:hover { background: rgb(26 71 52 / .08); }
+.m-btn svg { width: 16px; height: 16px; }
+.m-btn .i-play, .m-btn[aria-pressed="true"] .i-pause { display: none; }
+.m-btn[aria-pressed="true"] .i-play { display: block; }
+.m-dots { display: flex; align-items: center; gap: 2px; }
+.m-dot { position: relative; width: 24px; height: 36px; border: 0; padding: 0; background: transparent; cursor: pointer; }
+.m-dot::before { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 99px; background: rgb(26 71 52 / .22); transition: width .35s var(--ease), margin .35s var(--ease), background-color .2s; }
+.m-dot:hover::before { background: rgb(26 71 52 / .45); }
+.m-dot[aria-current="true"] { width: 40px; }
+.m-dot[aria-current="true"]::before { width: 30px; margin-left: -15px; background: rgb(26 71 52 / .18); }
+.m-dot[aria-current="true"]::after { content: ""; position: absolute; left: 5px; top: 50%; height: 8px; margin-top: -4px; width: calc(30px * var(--p, 0)); border-radius: 99px; background: var(--green); }
+.m-btn:focus-visible, .m-dot:focus-visible, .m-listen:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
+/* ---------- Option A: green header + green hero, like the live site ---------- */
+/* a warm pool of light on the green where the model stands */
+
+
+/* ---------- Card variants (Card switch): Placa = the model's exhibit label, Legenda = a figure caption ---------- */
+.m-more { display: none; align-items: center; gap: 6px; margin-left: auto; padding: 8px 2px; font: 600 14px/1.2 var(--sans); color: var(--green); text-decoration: none; transition: color .15s var(--ease); }
+.m-more-t { text-decoration: underline; text-underline-offset: 4px; }
+.m-more:hover { color: var(--muted); }
+.m-more:hover .arrow { transform: translateX(3px); }
+.m-more:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+body.card-placa .m-more, body.card-legenda .m-more { display: inline-flex; }
+body.card-placa .m-num, body.card-legenda .m-num { display: none; }
+body.card-placa .m-listen, body.card-legenda .m-listen { height: 36px; background: rgb(26 71 52 / .06); color: var(--green); box-shadow: none; }
+body.card-placa .m-listen:hover, body.card-legenda .m-listen:hover { background: rgb(26 71 52 / .12); }
+body.card-placa .m-listen:active, body.card-legenda .m-listen:active { background: rgb(26 71 52 / .16); }
+body.card-placa .m-nav, body.card-legenda .m-nav { flex-wrap: wrap; gap: 2px; margin-top: 8px; padding-top: 6px; }
+body.card-placa .m-btn, body.card-legenda .m-btn { width: 32px; height: 32px; }
+/* the dots take whatever room the row has left: their full spacing (24 px, 40 px for the current one) when it fits,
+   shrinking towards 15 / 34 px before anything wraps. Desktop keeps one row (no wrap); phones put the link on its own line */
+body.card-placa .m-nav, body.card-legenda .m-nav { flex-wrap: nowrap; }
+body.card-placa .m-btn, body.card-legenda .m-btn, .m-more { flex-shrink: 0; }
+.m-more { white-space: nowrap; padding-left: 20px; }
+body.card-placa .m-dots, body.card-legenda .m-dots { gap: 0; flex: 0 1 184px; min-width: 124px; }
+body.card-placa .m-dot, body.card-legenda .m-dot { width: auto; flex: 0 1 24px; min-width: 15px; }
+body.card-placa .m-dot[aria-current="true"], body.card-legenda .m-dot[aria-current="true"] { width: auto; flex: 0 1 40px; min-width: 34px; }
+body.card-placa .m-dot[aria-current="true"]::before, body.card-legenda .m-dot[aria-current="true"]::before { width: calc(100% - 10px); margin-left: 0; left: 5px; }
+body.card-placa .m-dot[aria-current="true"]::after, body.card-legenda .m-dot[aria-current="true"]::after { left: 5px; width: calc((100% - 10px) * var(--p, 0)); }
+/* Placa: the site's paper card (card-paper in app/globals.css: 28 px corners, glazed light edge, soft green shadow,
+   no border), tucked up under the model's front corner. The label idea comes from where it sits, not from extra trim */
+body.card-placa .moments {
+  margin-top: -72px; max-width: 590px; border-radius: 28px; padding: 18px 22px 10px; background: var(--paper);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .8), inset 0 0 0 1px rgb(255 255 255 / .45), 0 18px 40px -26px rgb(26 71 52 / .3);
+}
+/* Legenda: no box, a caption under the figure with a hairline above it */
+body.card-legenda .moments { margin: 6px 0 0; max-width: none; padding: 12px 0 0; background: none; border-radius: 0; box-shadow: none; border-top: 1px solid var(--line); }
+body.card-legenda .m-nav { border-top: 0; padding-top: 2px; }
+@media (max-width: 760px) {
+  body.card-placa .moments { margin-top: -40px; padding: 16px 18px 8px; border-radius: 24px; }
+  body.card-placa .m-nav, body.card-legenda .m-nav { justify-content: flex-start; }
+  body.card-placa .m-nav, body.card-legenda .m-nav { flex-wrap: wrap; }
+  body.card-placa .m-dots, body.card-legenda .m-dots { flex: 1 1 auto; justify-content: center; }
+  .m-more { flex-basis: 100%; margin-left: 0; padding: 8px 0 6px; order: 9; }
+  body.card-legenda .moments { margin-inline: 4px; }
+}
+@media (max-width: 1060px) { .h-3d .wrap { grid-template-columns: minmax(0, 1fr); } .scene-col { width: 100%; max-width: 720px; justify-self: center; } }
+@media (max-width: 760px) {
+  .h-3d .hero-copy h1 { font-size: 32px; }
+  .h-3d .hero-lede { font-size: 17px; }
+  .h-3d .hero-ctas .btn { flex: 1 1 100%; }
+  .h-3d { padding-block: 28px 140px; }
+  .stage3d { aspect-ratio: .95; margin-inline: -12px; width: calc(100% + 24px); max-width: none; }
+  .say-in { max-width: 168px; padding: 7px 10px 6px; } .say-in b { font-size: 12.5px; } .say-in span { font-size: 11px; }
+  .moments { padding: 14px 14px 8px; }
+  .m-note { font-size: 14.5px; min-height: 4.5em; }
+  .m-en { flex-basis: 100%; }
+  .m-nav { justify-content: space-between; }
+}

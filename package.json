@@ -3,13 +3,19 @@
   "type": "module",
   "version": "0.1.0",
   "private": true,
-  "scripts": { "dev": "astro dev", "build": "astro build", "preview": "astro preview" },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
   "dependencies": {
     "@astrojs/cloudflare": "*",
     "@fontsource-variable/inter": "*",
     "@tailwindcss/vite": "*",
     "astro": "*",
+    "n8ao": "2.0.1",
+    "postprocessing": "6.39.5",
     "tailwindcss": "*",
-    "three": "*"
+    "three": "0.170.0"
   }
 }

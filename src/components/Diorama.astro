@@ -1,0 +1,51 @@
+---
+// Homepage hero: Inês's 3D Lisbon street ("O diorama"), built from her approved test page.
+import '../styles/diorama.css';
+---
+<section class="h-3d hero" aria-labelledby="h1-3d">
+  <div class="wrap">
+    <div class="hero-copy">
+      <h1 id="h1-3d">Português <b>do dia a dia.</b></h1>
+      <p class="hero-en">Everyday Portuguese, the way Portugal speaks it.</p>
+      <p class="hero-lede">Not textbook Portuguese. What people actually say at the café, on the tram and from the window next door. Learn it with courses, audio and flashcards made by Inês.</p>
+      <div class="hero-ctas">
+        <a class="btn btn-green" href="/classroom">Explore the Classroom <span class="arrow" aria-hidden="true">→</span></a>
+        <a class="btn btn-line" href="/free">Get the free PDF</a>
+      </div>
+      <div class="hero-proof"><span><b>75K+</b> follow on Instagram &amp; TikTok</span><span><b>38</b> five-star reviews</span></div>
+    </div>
+    <div class="scene-col">
+      <div class="stage3d look-new" id="stage3d" role="img" aria-label="A miniature Lisbon street in 3D where people chat in everyday Portuguese. Each conversation is written out in the panel below.">
+        <div id="says" aria-hidden="true"></div>
+      </div>
+      <div class="moments" id="moments">
+        <div class="m-head">
+          <p class="m-where"><span class="m-num" id="mNum">1/7</span><b id="mWhere">Na pastelaria</b><span class="m-en" id="mWhereEn">At the pastry shop</span></p>
+          <button class="m-listen" id="mListen" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.8v10.4L13 8z" fill="currentColor"/></svg>Ouvir</button>
+        </div>
+        <p class="m-note" id="mNote"></p>
+        <p class="m-tip" id="mTip" hidden>Inês's own recording of this conversation is coming soon.</p>
+        <p class="sr-only" id="mSr" aria-live="polite"></p>
+        <div class="m-nav">
+          <button class="m-btn" id="mPrev" type="button" aria-label="Previous conversation"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <div class="m-dots" id="mDots"></div>
+          <button class="m-btn" id="mNext" type="button" aria-label="Next conversation"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="m-btn" id="mPause" type="button" aria-label="Pause conversations" aria-pressed="false"><svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9M11 3.5v9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10l8-5z" fill="currentColor"/></svg></button>
+          <a class="m-more" href="/classroom"><span class="m-more-t">Learn more like this in the Classroom</span> <span class="arrow" aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+  document.body.classList.add('clear', 'card-placa');
+  // load the 3D street only when the browser can show it; otherwise say so instead of leaving an empty stage
+  const stage = document.getElementById('stage3d');
+  const fallback = () => {
+    if ((window as any).__diorama || !stage || stage.querySelector('.fallback')) return;
+    const p = document.createElement('p'); p.className = 'fallback'; p.textContent = 'The 3D street needs WebGL 2 to show.'; stage.appendChild(p);
+  };
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) fallback();
+  else import('../scripts/diorama.js').then((m) => m.startDiorama()).catch(fallback).finally(() => setTimeout(fallback, 6000));
+</script>
