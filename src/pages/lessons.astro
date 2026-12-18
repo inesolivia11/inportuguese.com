@@ -6,7 +6,7 @@ const WA = 'https://wa.me/351936398373';
 const types = [
   { name: 'Regular class', tag: 'Private · Google Meet', text: 'Consistent lessons once or twice a week, structured to help you progress steadily with grammar, vocabulary and communication.' },
   { name: 'Conversational class', tag: 'Private · Google Meet', text: 'Mainly speaking practice, to build confidence and sound more natural in everyday situations. For learners who can already hold a basic conversation.' },
-  { name: 'Self-study lessons', tag: 'Flexible · Google Classroom', text: 'All the materials I use in live classes, two lessons a week, with personalised feedback on your homework. No live session: study whenever it suits you.' },
+  { name: 'Self-study lessons', tag: 'Flexible · Google Classroom', text: 'All the materials I use in live classes, I upload two classes a week to Google Classroom and give you personalised feedback on your homework. No live session: study whenever it suits you.' },
   { name: 'Group classes', tag: 'Small groups · 3–5 people', text: 'Study with others at your level. I open a group as soon as three students of the same level are ready.', wait: true },
 ];
 const steps = [
@@ -34,7 +34,7 @@ const steps = [
             <p class="kicker text-[11px] text-sage-600">{t.tag}</p>
             <h3 class="h-display mt-3 text-[24px]">{t.name}</h3>
             <p class="mt-3 flex-1 text-[16px] text-ink-muted">{t.text}</p>
-            {t.wait && <a href={WA} class="mt-5 self-start font-semibold underline underline-offset-4" target="_blank" rel="noopener">Join the waiting list →</a>}
+            {t.wait && <a href="#waitlist" class="mt-5 self-start font-semibold underline underline-offset-4">Join the waiting list →</a>}
           </li>
         ))}
       </ul>
@@ -77,5 +77,42 @@ const steps = [
       <p class="mt-6 text-[15px] text-ink-muted">Free rescheduling up to 24 hours before class.</p>
     </div>
   </section>
+
+  <section id="waitlist" class="section pt-0" aria-labelledby="wl">
+    <div class="wrap">
+      <div class="card grid gap-6 p-7 md:grid-cols-[1fr_1.1fr] md:items-center md:p-10">
+        <div>
+          <p class="kicker text-sage-600">Group classes</p>
+          <h2 id="wl" class="h-display mt-3 text-[28px] lg:text-[36px]">Join the waiting list</h2>
+          <p class="mt-3 text-[16px] text-ink-muted">Leave your email and level. As soon as three students of your level are ready, I'll reach out to open the group.</p>
+        </div>
+        <form class="wl-form grid gap-3 sm:grid-cols-[1fr_140px]" novalidate>
+          <label class="sr-only" for="wl-email">Email</label>
+          <input id="wl-email" name="email" type="email" required placeholder="Your email" class="h-[52px] rounded-full border border-green-900/20 bg-white px-5" />
+          <label class="sr-only" for="wl-level">Level</label>
+          <select id="wl-level" name="level" class="h-[52px] rounded-full border border-green-900/20 bg-white px-4"><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option></select>
+          <button class="btn btn-green sm:col-span-2" type="submit">Join the waiting list</button>
+          <p class="wl-msg text-[14px] text-ink-muted sm:col-span-2" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </div>
+  </section>
   <Faq />
 </Base>
+<script>
+  document.querySelectorAll<HTMLFormElement>('.wl-form').forEach((f) => {
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = f.querySelector('.wl-msg')!, btn = f.querySelector('button')!;
+      const email = (f.elements.namedItem('email') as HTMLInputElement).value.trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.textContent = 'Please enter a valid email.'; return; }
+      btn.disabled = true; btn.textContent = 'Sending…';
+      try {
+        const r = await fetch('/api/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, tag: 'lessons-waitlist', level: (f.elements.namedItem('level') as HTMLSelectElement).value }) });
+        if (!r.ok) throw 0;
+        f.reset(); msg.textContent = "You're on the list. I'll email you when your group opens.";
+      } catch { msg.textContent = 'Something went wrong. Please try again or message me on WhatsApp.'; }
+      btn.disabled = false; btn.textContent = 'Join the waiting list';
+    });
+  });
+</script>
