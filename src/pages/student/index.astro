@@ -1,23 +1,30 @@
 ---
 import Student from '../../layouts/Student.astro';
 import FileIcon from '../../components/FileIcon.astro';
-import { purchases, shared } from '../../data/student-sample';
-const fresh = shared.filter((f) => f.isNew);
+import { currentUser } from '../../lib/server';
+import { purchasesFor, sharesFor, fmtDate } from '../../lib/student';
+export const prerender = false;
+const user = await currentUser(Astro.request);
+if (!user) return Astro.redirect('/sign-in/?next=/student/');
+const purchases = await purchasesFor(user);
+const fresh = (await sharesFor(user)).filter((f) => !f.downloaded_at).slice(0, 4);
 ---
-<Student title="Overview" tab="Overview">
+<Student title="Overview" tab="Overview" user={user}>
   <div class="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
     <div class="card min-w-0 p-7">
       <div class="flex items-center justify-between"><h2 class="font-display text-[18px] uppercase">My packs</h2><a href="/student/purchases/" class="text-[14px] font-semibold underline underline-offset-4">See all</a></div>
+      {purchases.length === 0 && <p class="mt-5 text-ink-muted">No packs yet. <a href="/classroom/" class="font-semibold text-green-900 underline underline-offset-4">Browse the Classroom</a></p>}
       <ul class="mt-5 space-y-3">
         {purchases.map((p) => (
-          <li class="relative flex items-center gap-4 rounded-[18px] bg-cream-50/70 p-4"><span class="grid h-12 w-12 shrink-0 place-items-center rounded-[14px] bg-green-900 font-display text-[14px] text-yellow-300">{p.level}</span><div class="min-w-0 flex-1"><p class="font-semibold leading-snug">{p.title}</p><p class="text-[13px] text-ink-muted">{p.files.length} file{p.files.length > 1 ? 's' : ''} · bought {p.date}</p></div><a href="/student/purchases/" class="btn btn-green !min-h-[40px] !px-4 text-[14px] after:absolute after:inset-0 max-sm:!h-10 max-sm:!w-10 max-sm:!px-0" aria-label={`Open ${p.title}`}><span class="max-sm:hidden">Open</span><svg class="sm:hidden" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
+          <li class="relative flex items-center gap-4 rounded-[18px] bg-cream-50/70 p-4"><span class="grid h-12 w-12 shrink-0 place-items-center rounded-[14px] bg-green-900 font-display text-[14px] text-yellow-300">{p.level ?? '★'}</span><div class="min-w-0 flex-1"><p class="font-semibold leading-snug">{p.title}</p><p class="text-[13px] text-ink-muted">{p.files.length} file{p.files.length === 1 ? '' : 's'} · bought {fmtDate(p.created_at)}</p></div><a href="/student/purchases/" class="btn btn-green !min-h-[40px] !px-4 text-[14px] after:absolute after:inset-0 max-sm:!h-10 max-sm:!w-10 max-sm:!px-0" aria-label={`Open ${p.title}`}><span class="max-sm:hidden">Open</span><svg class="sm:hidden" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
         ))}
       </ul>
     </div>
     <div class="card min-w-0 p-7">
       <div class="flex items-center justify-between"><h2 class="font-display text-[18px] uppercase">New from Inês</h2><a href="/student/shared/" class="text-[14px] font-semibold underline underline-offset-4">See all</a></div>
+      {fresh.length === 0 && <p class="mt-5 text-ink-muted">Nothing new right now.</p>}
       <ul class="mt-5 space-y-3">
-        {fresh.map((f) => (<li class="flex items-center gap-3"><FileIcon type={f.type} /><div class="min-w-0"><p class="truncate font-semibold">{f.name}</p><p class="text-[13px] text-ink-muted">{f.date}</p></div><span class="ml-auto rounded-full bg-coral-500 px-2.5 py-1 text-[11px] font-bold uppercase text-white">New</span></li>))}
+        {fresh.map((f) => (<li class="flex items-center gap-3"><FileIcon type={f.kind} /><div class="min-w-0"><p class="truncate font-semibold">{f.name}</p><p class="text-[13px] text-ink-muted">{fmtDate(f.shared_at)}</p></div><span class="ml-auto rounded-full bg-coral-500 px-2.5 py-1 text-[11px] font-bold uppercase text-white">New</span></li>))}
       </ul>
     </div>
   </div>

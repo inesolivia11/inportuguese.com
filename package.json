@@ -9,13 +9,17 @@
     "preview": "astro preview"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "*",
+    "@astrojs/cloudflare": "^15.0.0",
     "@fontsource-variable/inter": "*",
     "@tailwindcss/vite": "*",
-    "astro": "*",
+    "astro": "7.5.2",
     "n8ao": "2.0.1",
     "postprocessing": "6.39.5",
     "tailwindcss": "*",
-    "three": "0.170.0"
+    "three": "0.170.0",
+    "wrangler": "^4.176.0"
+  },
+  "devDependencies": {
+    "cf": "^1.2.0"
   }
 }

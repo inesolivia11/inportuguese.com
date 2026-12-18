@@ -1,20 +1,31 @@
 ---
 import Student from '../../layouts/Student.astro';
-import { student } from '../../data/student-sample';
+import { E, currentUser, sameOrigin } from '../../lib/server';
+export const prerender = false;
+const user = await currentUser(Astro.request);
+if (!user) return Astro.redirect('/sign-in/?next=/student/account/');
+let saved = false;
+if (Astro.request.method === 'POST' && sameOrigin(Astro.request)) {
+  const fd = await Astro.request.formData();
+  const name = String(fd.get('name') ?? '').trim().slice(0, 80);
+  await E.DB.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name || null, user.id).run();
+  user.name = name || null; saved = true;
+}
 ---
-<Student title="Account" tab="Account">
+<Student title="Account" tab="Account" user={user}>
   <div class="grid gap-6 lg:grid-cols-2">
     <div class="card p-7">
       <h2 class="font-display text-[18px] uppercase">Your details</h2>
-      <form class="mt-5 space-y-4">
-        <div><label for="ac-name" class="text-[14px] font-semibold">Name</label><input id="ac-name" value={student.name} class="mt-1.5 h-[50px] w-full rounded-full border border-green-900/20 bg-white px-5" /></div>
-        <div><label for="ac-email" class="text-[14px] font-semibold">Email</label><input id="ac-email" value={student.email} disabled class="mt-1.5 h-[50px] w-full rounded-full border border-green-900/10 bg-cream-50 px-5 text-ink-muted" /><p class="mt-1.5 text-[13px] text-ink-muted">This is the email you sign in with. To change it, email me.</p></div>
+      <form method="post" class="mt-5 space-y-4">
+        <div><label for="ac-name" class="text-[14px] font-semibold">Name</label><input id="ac-name" name="name" value={user.name ?? ''} maxlength="80" class="mt-1.5 h-[50px] w-full rounded-full border border-green-900/20 bg-white px-5" /></div>
+        <div><label for="ac-email" class="text-[14px] font-semibold">Email</label><input id="ac-email" value={user.email} disabled class="mt-1.5 h-[50px] w-full rounded-full border border-green-900/10 bg-cream-50 px-5 text-ink-muted" /><p class="mt-1.5 text-[13px] text-ink-muted">This is the email you sign in with. To change it, email me.</p></div>
         <button class="btn btn-green" type="submit">Save</button>
+        {saved && <p class="text-[14px] text-sage-600" role="status">Saved.</p>}
       </form>
     </div>
     <div class="card p-7">
       <h2 class="font-display text-[18px] uppercase">Weekly email</h2>
-      <label class="mt-5 flex items-start gap-3 text-[15px]"><input type="checkbox" checked class="mt-1 h-4 w-4 accent-green-900" /><span>Send me the weekly lesson email and news about new packs.</span></label>
+      <p class="mt-3 text-[15px] text-ink-muted">Every weekly email has an unsubscribe link at the bottom. To join, get the <a href="/free/" class="font-semibold text-green-900 underline underline-offset-4">free PDF</a>.</p>
       <h2 class="mt-10 font-display text-[18px] uppercase">Receipts</h2>
       <p class="mt-3 text-[15px] text-ink-muted">Stripe emails a receipt after every purchase. Need an invoice with your tax number? <a href="mailto:olivia@inportuguese.com" class="font-semibold text-green-900 underline underline-offset-4">Email me</a>.</p>
     </div>

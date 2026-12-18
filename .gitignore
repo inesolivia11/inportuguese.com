@@ -5,3 +5,6 @@ dist/
 .env.*
 .dev.vars
 .wrangler/
+.cloudflare
+.secrets
+.secrets.*

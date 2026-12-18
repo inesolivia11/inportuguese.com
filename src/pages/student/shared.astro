@@ -1,17 +1,23 @@
 ---
 import Student from '../../layouts/Student.astro';
 import FileIcon from '../../components/FileIcon.astro';
-import { shared } from '../../data/student-sample';
+import { currentUser } from '../../lib/server';
+import { sharesFor, fmtDate, fmtSize } from '../../lib/student';
+export const prerender = false;
+const user = await currentUser(Astro.request);
+if (!user) return Astro.redirect('/sign-in/?next=/student/shared/');
+const shared = await sharesFor(user);
 ---
-<Student title="Shared with me" tab="Shared with me">
+<Student title="Shared with me" tab="Shared with me" user={user}>
   <div class="card p-7">
     <p class="text-[15px] text-ink-muted">Files Inês shares with you: corrected homework, class notes, audio and class recordings.</p>
+    {shared.length === 0 && <p class="mt-5">Nothing shared yet.</p>}
     <ul class="mt-5 divide-y divide-green-900/10">
       {shared.map((f) => (
         <li class="flex flex-wrap items-center gap-4 py-4">
-          <FileIcon type={f.type} />
-          <div class="min-w-0 flex-1"><p class="flex flex-wrap items-center gap-2 font-medium"><span class="truncate">{f.name}</span>{f.isNew && <span class="rounded-full bg-coral-500 px-2.5 py-0.5 text-[11px] font-bold uppercase text-white">New</span>}</p><p class="text-[13px] text-ink-muted">{f.size} · {f.date}</p>{f.note && <p class="mt-1 text-[14px] italic">“{f.note}” – Inês</p>}</div>
-          <a href="#" class="btn btn-green !min-h-[40px] !px-4 text-[14px]">{f.type === 'video' ? 'Watch' : 'Download'}</a>
+          <FileIcon type={f.kind} />
+          <div class="min-w-0 flex-1"><p class="flex flex-wrap items-center gap-2 font-medium"><span class="truncate">{f.name}</span>{!f.downloaded_at && <span class="rounded-full bg-coral-500 px-2.5 py-0.5 text-[11px] font-bold uppercase text-white">New</span>}</p><p class="text-[13px] text-ink-muted">{fmtSize(f.size)} · {fmtDate(f.shared_at)}</p>{f.note && <p class="mt-1 text-[14px] italic">“{f.note}” – Inês</p>}</div>
+          <a href={f.kind === 'video' ? `/api/files/${f.id}?view` : `/api/files/${f.id}`} class="btn btn-green !min-h-[40px] !px-4 text-[14px]">{f.kind === 'video' ? 'Watch' : 'Download'}</a>
         </li>
       ))}
     </ul>

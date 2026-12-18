@@ -1,6 +1,6 @@
 ---
 const { type = 'pdf' } = Astro.props;
-const c: Record<string, [string, string]> = { pdf: ['#B7201C', 'PDF'], audio: ['#6D874B', 'MP3'], video: ['#1A4734', 'VID'], zip: ['#4A5F55', 'ZIP'] };
+const c: Record<string, [string, string]> = { pdf: ['#B7201C', 'PDF'], audio: ['#6D874B', 'MP3'], video: ['#1A4734', 'VID'], zip: ['#4A5F55', 'ZIP'], doc: ['#3A5683', 'DOC'], image: ['#E04B3F', 'IMG'] };
 const [bg, label] = c[type] ?? c.pdf;
 ---
 <span class="relative grid h-12 w-10 shrink-0 place-items-end rounded-[8px] pb-1.5 text-[10px] font-bold tracking-wide text-white" style={`background:${bg};clip-path:polygon(0 0,70% 0,100% 22%,100% 100%,0 100%)`} aria-hidden="true">

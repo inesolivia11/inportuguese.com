@@ -75,7 +75,7 @@ import Calcada from '../components/Calcada.astro';
     if (!/^\d{6}$/.test(codeIn.value)) { msg.textContent = 'The code has 6 digits.'; codeIn.focus(); return; }
     btn.disabled = true; btn.textContent = 'Checking…';
     const r = await fetch('/api/auth/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: emailIn.value.trim(), code: codeIn.value }) }).catch(() => null);
-    if (r && r.ok) { location.href = new URLSearchParams(location.search).get('next') || '/student/'; return; }
+    if (r && r.ok) { const n = new URLSearchParams(location.search).get("next") || ""; location.href = n.startsWith("/") && !n.startsWith("//") ? n : "/student/"; return; }
     btn.disabled = false; btn.textContent = 'Sign in'; msg.textContent = 'That code didn’t work or has expired. Check it, or ask for a new one.';
   });
   resend.addEventListener('click', async () => { await send(); countdown(); });
