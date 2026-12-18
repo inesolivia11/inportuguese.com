@@ -1,25 +1,63 @@
 ---
 import Student from '../../layouts/Student.astro';
+import StudentAside from '../../components/StudentAside.astro';
 import FileIcon from '../../components/FileIcon.astro';
 import { currentUser } from '../../lib/server';
-import { sharesFor, fmtDate, fmtSize } from '../../lib/student';
+import { sharesFor, fmtDate, fmtSize, type Share } from '../../lib/student';
 export const prerender = false;
 const user = await currentUser(Astro.request);
 if (!user) return Astro.redirect('/sign-in/?next=/student/shared/');
 const shared = await sharesFor(user);
+const failed = Number(Astro.url.searchParams.get('failed')) || 0;
+const groups: [string, Share[]][] = [];
+for (const f of shared) {
+  const m = new Date(f.shared_at * 1000).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const g = groups.at(-1);
+  if (g && g[0] === m) g[1].push(f); else groups.push([m, [f]]);
+}
 ---
 <Student title="Shared with me" tab="Shared with me" user={user}>
-  <div class="card p-7">
-    <p class="text-[15px] text-ink-muted">Files Inês shares with you: corrected homework, class notes, audio and class recordings.</p>
-    {shared.length === 0 && <p class="mt-5">Nothing shared yet.</p>}
-    <ul class="mt-5 divide-y divide-green-900/10">
-      {shared.map((f) => (
-        <li class="flex flex-wrap items-center gap-4 py-4">
-          <FileIcon type={f.kind} />
-          <div class="min-w-0 flex-1"><p class="flex flex-wrap items-center gap-2 font-medium"><span class="truncate">{f.name}</span>{!f.downloaded_at && <span class="rounded-full bg-coral-500 px-2.5 py-0.5 text-[11px] font-bold uppercase text-white">New</span>}</p><p class="text-[13px] text-ink-muted">{fmtSize(f.size)} · {fmtDate(f.shared_at)}</p>{f.note && <p class="mt-1 text-[14px] italic">“{f.note}” – Inês</p>}</div>
-          <a href={f.kind === 'video' ? `/api/files/${f.id}?view` : `/api/files/${f.id}`} class="btn btn-green !min-h-[40px] !px-4 text-[14px]">{f.kind === 'video' ? 'Watch' : 'Download'}</a>
-        </li>
+  <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_330px] lg:gap-12">
+    <div class="min-w-0">
+      <p class="max-w-[620px] text-[17px]">Lesson notes, homework and corrections I've prepared just for you. Only you can see these files.</p>
+      {shared.length === 0 && (
+        <div class="mt-8 grid place-items-center rounded-[var(--radius-card)] border border-dashed border-green-900/30 px-6 py-16 text-center">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>
+          <h2 class="h-display mt-4 text-[24px]">No files from Inês yet</h2>
+          <p class="mt-2 max-w-[360px] text-[15px] text-ink-muted">When I share lesson notes, homework or corrections with you, they'll appear here, and I'll email you.</p>
+          <a href="/lessons/" class="mt-5 font-semibold underline underline-offset-4">About private lessons&nbsp;→</a>
+        </div>
+      )}
+      {groups.map(([month, files]) => (
+        <section class="mt-8">
+          <h2 class="kicker font-semibold text-ink-muted">{month}</h2>
+          <ul class="mt-4 space-y-4">
+            {files.map((f) => {
+              const isNew = !f.downloaded_at;
+              const watch = f.kind === 'video';
+              return (
+                <li data-new={isNew ? '' : undefined} class:list={['rounded-[24px] border p-5', isNew ? 'border-green-900 bg-paper' : 'border-green-900/20']}>
+                  <div class="flex flex-wrap items-start gap-4 sm:items-center">
+                    <FileIcon type={f.kind} name={f.name} faded={!isNew} />
+                    <div class="min-w-0 flex-1 basis-[200px]">
+                      <p class="flex flex-wrap items-center gap-2 text-[17px] font-semibold leading-snug"><span class="break-words">{f.name}</span>{isNew && <span class="badge-new rounded-full bg-red-600 px-2 py-0.5 text-[12px] font-bold text-white">New</span>}</p>
+                      {f.note && <p class="mt-1 text-[15px]">“{f.note}”</p>}
+                      <p class="mt-1 text-[14px] text-ink-muted">Shared {fmtDate(f.shared_at)} · {isNew ? fmtSize(f.size) : 'Downloaded'}</p>
+                    </div>
+                    <a href={watch ? `/api/files/${f.id}?view` : `/api/files/${f.id}`} data-dl target={watch ? '_blank' : undefined} rel={watch ? 'noopener' : undefined}
+                      class:list={['btn !min-h-[46px] shrink-0 max-sm:w-full', isNew ? 'btn-green' : 'border-[1.5px] border-green-900 hover:bg-paper']}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>
+                      {watch ? 'Watch' : isNew ? 'Download' : 'Download again'}
+                    </a>
+                  </div>
+                  {failed === f.id && <p class="mt-4 rounded-[14px] bg-yellow-300 px-4 py-2.5 text-[14px]" role="alert"><b class="text-red-600">The download didn't start.</b> Try again. If it keeps failing, write to <a href="mailto:olivia@inportuguese.com" class="underline">olivia@inportuguese.com</a>.</p>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </div>
+    <StudentAside />
   </div>
 </Student>

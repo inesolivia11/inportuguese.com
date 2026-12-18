@@ -7,10 +7,18 @@ export const prerender = false;
 
 export const GET: APIRoute = async ({ request, params }) => {
   const user = await currentUser(request);
-  if (!user) return new Response('Please sign in', { status: 401 });
+  const url = new URL(request.url);
+  if (!user) return Response.redirect(new URL(`/sign-in/?next=${encodeURIComponent(url.pathname)}`, url), 303);
+  // A download that can't start sends the student back to the page they were on, with a retry message.
+  const back = () => {
+    const ref = request.headers.get('referer');
+    let path = '/student/purchases/';
+    try { const r = new URL(ref ?? ''); if (r.origin === url.origin && r.pathname.startsWith('/student/')) path = r.pathname; } catch {}
+    return Response.redirect(new URL(`${path}?failed=${encodeURIComponent(params.id ?? '')}`, url), 303);
+  };
   const id = Number(params.id);
   const file = await E.DB.prepare('SELECT id, r2_key, name FROM files WHERE id = ?').bind(id).first<{ id: number; r2_key: string; name: string }>();
-  if (!file) return new Response('Not found', { status: 404 });
+  if (!file) return back();
 
   let share: { id: number } | null = null;
   if (!user.is_admin) {
@@ -18,13 +26,13 @@ export const GET: APIRoute = async ({ request, params }) => {
       'SELECT 1 FROM purchases p JOIN product_files pf ON pf.product_slug = p.product_slug WHERE p.user_id = ? AND pf.file_id = ? LIMIT 1'
     ).bind(user.id, id).first();
     share = await E.DB.prepare('SELECT id FROM shares WHERE user_id = ? AND file_id = ? LIMIT 1').bind(user.id, id).first<{ id: number }>();
-    if (!bought && !share) return new Response('Not found', { status: 404 });
+    if (!bought && !share) return back();
   }
   const obj = await E.FILES.get(file.r2_key);
-  if (!obj) return new Response('File missing', { status: 404 });
+  if (!obj) return back();
   if (share) await E.DB.prepare('UPDATE shares SET downloaded_at = COALESCE(downloaded_at, ?) WHERE id = ?').bind(now(), share.id).run();
 
-  const inline = new URL(request.url).searchParams.has('view');
+  const inline = url.searchParams.has('view');
   const headers = new Headers();
   obj.writeHttpMetadata(headers);
   headers.set('content-disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(file.name)}`);

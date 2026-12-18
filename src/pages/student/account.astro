@@ -13,21 +13,38 @@ if (Astro.request.method === 'POST' && sameOrigin(Astro.request)) {
 }
 ---
 <Student title="Account" tab="Account" user={user}>
-  <div class="grid gap-6 lg:grid-cols-2">
-    <div class="card p-7">
-      <h2 class="font-display text-[18px] uppercase">Your details</h2>
-      <form method="post" class="mt-5 space-y-4">
-        <div><label for="ac-name" class="text-[14px] font-semibold">Name</label><input id="ac-name" name="name" value={user.name ?? ''} maxlength="80" class="mt-1.5 h-[50px] w-full rounded-full border border-green-900/20 bg-white px-5" /></div>
-        <div><label for="ac-email" class="text-[14px] font-semibold">Email</label><input id="ac-email" value={user.email} disabled class="mt-1.5 h-[50px] w-full rounded-full border border-green-900/10 bg-cream-50 px-5 text-ink-muted" /><p class="mt-1.5 text-[13px] text-ink-muted">This is the email you sign in with. To change it, email me.</p></div>
-        <button class="btn btn-green" type="submit">Save</button>
-        {saved && <p class="text-[14px] text-sage-600" role="status">Saved.</p>}
-      </form>
+  <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_330px] lg:gap-12">
+    <div class="min-w-0 max-w-[620px] space-y-6">
+      <div class="rounded-[var(--radius-card)] border border-green-900/20 bg-paper/60 p-6 sm:p-8">
+        <h2 class="h-display text-[22px]">Your details</h2>
+        <form method="post" class="mt-6 space-y-5">
+          <div>
+            <label for="ac-name" class="text-[15px] font-semibold">Name</label>
+            <input id="ac-name" name="name" value={user.name ?? ''} maxlength="80" autocomplete="name" class="mt-2 h-[52px] w-full rounded-full border-[1.5px] border-green-900 bg-paper px-5" />
+            <p class="mt-1.5 text-[14px] text-ink-muted">I use your first name to greet you here and in emails.</p>
+          </div>
+          <div>
+            <label for="ac-email" class="text-[15px] font-semibold">Email</label>
+            <input id="ac-email" value={user.email} disabled class="mt-2 h-[52px] w-full rounded-full border border-green-900/20 bg-cream-50 px-5 text-ink-muted" />
+            <p class="mt-1.5 text-[14px] text-ink-muted">This is the email you sign in with. To change it, <a href="mailto:olivia@inportuguese.com" class="underline underline-offset-4">email me</a>.</p>
+          </div>
+          <div class="flex items-center gap-4"><button class="btn btn-green" type="submit">Save</button>{saved && <p class="text-[15px] font-medium text-sage-600" role="status">Saved.</p>}</div>
+        </form>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-card)] border border-green-900/20 p-6 sm:px-8">
+        <p class="text-[15px]">Signed in as <b>{user.email}</b></p>
+        <form method="post" action="/api/auth/sign-out"><button class="btn border-[1.5px] border-green-900 !min-h-[44px] hover:bg-paper">Sign out</button></form>
+      </div>
     </div>
-    <div class="card p-7">
-      <h2 class="font-display text-[18px] uppercase">Weekly email</h2>
-      <p class="mt-3 text-[15px] text-ink-muted">Every weekly email has an unsubscribe link at the bottom. To join, get the <a href="/free/" class="font-semibold text-green-900 underline underline-offset-4">free PDF</a>.</p>
-      <h2 class="mt-10 font-display text-[18px] uppercase">Receipts</h2>
-      <p class="mt-3 text-[15px] text-ink-muted">Stripe emails a receipt after every purchase. Need an invoice with your tax number? <a href="mailto:olivia@inportuguese.com" class="font-semibold text-green-900 underline underline-offset-4">Email me</a>.</p>
-    </div>
+    <aside class="space-y-5">
+      <div class="rounded-[var(--radius-card)] bg-yellow-300 p-7">
+        <p class="font-semibold">Receipts</p>
+        <p class="mt-2 text-[15px]">Each pack in My purchases has a Receipt link. Stripe also emails one after every payment.</p>
+      </div>
+      <div class="rounded-[var(--radius-card)] border border-green-900/20 p-7">
+        <p class="font-semibold">Weekly email</p>
+        <p class="mt-2 text-[15px]">Every weekly email has an unsubscribe link at the bottom. To join, get the <a href="/free/" class="underline underline-offset-4">free PDF</a>.</p>
+      </div>
+    </aside>
   </div>
 </Student>

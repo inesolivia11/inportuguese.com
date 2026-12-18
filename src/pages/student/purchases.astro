@@ -1,24 +1,58 @@
 ---
 import Student from '../../layouts/Student.astro';
-import FileIcon from '../../components/FileIcon.astro';
+import StudentAside from '../../components/StudentAside.astro';
 import { currentUser } from '../../lib/server';
 import { purchasesFor, fmtDate, fmtSize } from '../../lib/student';
+import { coverFor } from '../../data/packs';
 export const prerender = false;
 const user = await currentUser(Astro.request);
 if (!user) return Astro.redirect('/sign-in/?next=/student/purchases/');
 const purchases = await purchasesFor(user);
+const failed = Number(Astro.url.searchParams.get('failed')) || 0;
+const noReceipt = Astro.url.searchParams.get('receipt') === 'missing';
 ---
 <Student title="My purchases" tab="My purchases" user={user}>
-  {purchases.length === 0 && <div class="card p-7"><p class="text-ink-muted">You haven't bought a pack yet. <a href="/classroom/" class="font-semibold text-green-900 underline underline-offset-4">Browse the Classroom</a></p></div>}
-  <ul class="space-y-6">
-    {purchases.map((p) => (
-      <li class="card p-7">
-        <div class="flex flex-wrap items-center justify-between gap-3"><div><p class="kicker text-[11px] text-sage-600">{p.level ? `${p.level} · ` : ''}bought {fmtDate(p.created_at)}</p><h2 class="mt-1 text-[20px] font-semibold">{p.title}</h2></div><a href={`/classroom/${p.slug}/`} class="text-[14px] font-semibold underline underline-offset-4">Pack page</a></div>
-        <ul class="mt-5 divide-y divide-green-900/10">
-          {p.files.map((f) => (<li class="flex items-center gap-4 py-3"><FileIcon type={f.kind} /><div class="min-w-0 flex-1"><p class="truncate font-medium">{f.name}</p><p class="text-[13px] text-ink-muted">{fmtSize(f.size)}</p></div><a href={`/api/files/${f.id}`} class="btn btn-green !min-h-[40px] !px-4 text-[14px]">Download</a></li>))}
-        </ul>
-      </li>
-    ))}
-  </ul>
-  <p class="mt-6 text-[14px] text-ink-muted">Downloads are for your own personal use. Can't find a purchase? <a href="mailto:olivia@inportuguese.com" class="font-semibold text-green-900 underline underline-offset-4">Email me</a> with the address you paid with.</p>
+  <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_330px] lg:gap-12">
+    <div class="min-w-0">
+      {noReceipt && <p class="mb-5 rounded-[18px] bg-yellow-300 px-5 py-3 text-[15px]" role="status">I couldn't open that receipt right now. Stripe also emailed it to you after the payment, or <a href="mailto:olivia@inportuguese.com" class="font-semibold underline">ask me for a copy</a>.</p>}
+      {purchases.length === 0 && (
+        <div class="grid place-items-center rounded-[var(--radius-card)] border border-dashed border-green-900/30 px-6 py-16 text-center">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v16H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M4 20.5A1.5 1.5 0 0 0 5.5 22H20v-3"/></svg>
+          <h2 class="h-display mt-4 text-[24px]">Nothing here yet</h2>
+          <p class="mt-2 max-w-[340px] text-[15px] text-ink-muted">Packs you buy appear here straight away, ready to download.</p>
+          <a href="/classroom/" class="btn btn-green mt-6">Browse the Classroom</a>
+          <p class="mt-4 text-[14px] text-ink-muted">Bought with another email? <a href="/sign-in/" class="underline underline-offset-4">Sign in with that one.</a></p>
+        </div>
+      )}
+      <ul class="space-y-5">
+        {purchases.map((p) => (
+          <li class="overflow-hidden rounded-[var(--radius-card)] border border-green-900/20 bg-paper/60">
+            <div class="flex items-center gap-4 p-5 sm:p-6">
+              <span class={`relative h-[72px] w-[60px] shrink-0 rounded-[12px] ${coverFor(p.level)}`}>{p.level && <span class="absolute left-2 top-2 rounded-full bg-yellow-300 px-1.5 text-[11px] font-bold">{p.level}</span>}</span>
+              <div class="min-w-0">
+                <h2 class="text-[18px] font-semibold leading-snug">{p.title}</h2>
+                <p class="text-[14px] text-ink-muted">Bought {fmtDate(p.created_at)} · <a href={`/api/receipt?pack=${encodeURIComponent(p.slug)}`} class="underline underline-offset-4 hover:text-green-900">Receipt</a></p>
+              </div>
+            </div>
+            <ul class="divide-y divide-green-900/15 border-t border-green-900/15">
+              {p.files.length === 0 && <li class="px-6 py-4 text-[15px] text-ink-muted">Files are being prepared. You'll get an email when they're ready.</li>}
+              {p.files.map((f) => (
+                <li class="px-5 py-3.5 sm:px-6">
+                  <div class="flex items-center gap-4">
+                    <p class="min-w-0 flex-1 text-[15px]"><span class="break-words">{f.name}</span> <span class="text-[13px] text-ink-muted">· {fmtSize(f.size)}</span></p>
+                    <a href={`/api/files/${f.id}`} data-dl class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-green-900 text-yellow-300 hover:bg-green-950" aria-label={`Download ${f.name}`}>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>
+                    </a>
+                  </div>
+                  {failed === f.id && <p class="mt-3 rounded-[14px] bg-yellow-300 px-4 py-2.5 text-[14px]" role="alert"><b class="text-red-600">The download didn't start.</b> Try again. If it keeps failing, write to <a href="mailto:olivia@inportuguese.com" class="underline">olivia@inportuguese.com</a>.</p>}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      {purchases.length > 0 && <p class="mt-6 text-[14px] text-ink-muted">Downloads are for your own personal use.</p>}
+    </div>
+    <StudentAside next />
+  </div>
 </Student>

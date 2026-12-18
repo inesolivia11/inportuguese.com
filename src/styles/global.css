@@ -60,3 +60,29 @@ body { font-family: var(--font-sans); font-size: 16px; line-height: 1.6; -webkit
 .card { background: var(--color-paper); border-radius: var(--radius-card); box-shadow: 0 18px 40px -24px rgb(26 71 52 / .35); }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* "More" pills (FAQ "See all 12 questions", "Read all reviews"): a small stack of cards behind,
+   which spreads on hover, and an arrow button that opens into "Open →". */
+.more-pill { position: relative; isolation: isolate; display: flex; align-items: center; gap: 1rem; border-radius: var(--radius-card); background: var(--color-paper); padding: 1rem 1rem 1rem 1.25rem; transition: transform .25s cubic-bezier(.3,.7,.3,1); }
+.more-pill::before, .more-pill::after { content: ""; position: absolute; inset-inline: 14px; z-index: -1; height: 100%; border-radius: inherit; background: var(--color-paper); opacity: .7; transition: transform .3s cubic-bezier(.3,.7,.3,1); }
+.more-pill::before { bottom: -7px; transform: scaleX(.97); }
+.more-pill::after { bottom: -13px; inset-inline: 30px; opacity: .45; transform: scaleX(.94); }
+.more-pill:hover { transform: translateY(-2px); }
+.more-pill:hover::before { transform: translateY(3px) scaleX(.97); }
+.more-pill:hover::after { transform: translateY(6px) scaleX(.94); }
+.more-go { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; height: 44px; min-width: 44px; border-radius: 999px; background: var(--color-green-900); color: var(--color-cream-50); font-weight: 600; font-size: 15px; padding: 0 12px; transition: padding .25s, background .2s; }
+.more-go .lbl { display: inline-block; max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; transition: max-width .3s cubic-bezier(.3,.7,.3,1), opacity .2s, margin .3s; }
+.more-pill:hover .more-go, .more-pill:focus-visible .more-go { padding: 0 18px; }
+.more-pill:hover .more-go .lbl, .more-pill:focus-visible .more-go .lbl { max-width: 60px; opacity: 1; margin-right: 8px; }
+/* flag stamps fan out on hover */
+.stamps { position: relative; display: block; width: 74px; height: 40px; flex-shrink: 0; }
+.stamps > * { position: absolute; top: 3px; left: 16px; width: 30px; height: 34px; padding: 3px; background: #fff; border-radius: 3px; box-shadow: 0 1px 3px rgb(0 0 0 / .18); transition: transform .3s cubic-bezier(.3,.7,.3,1); }
+.stamps > * svg { display: block; width: 100%; height: 100%; }
+.stamps > :nth-child(1) { transform: translateX(-9px) rotate(-6deg); }
+.stamps > :nth-child(2) { transform: rotate(3deg); }
+.stamps > :nth-child(3) { transform: translateX(9px) rotate(-1deg); }
+.more-pill:hover .stamps > :nth-child(1) { transform: translateX(-18px) rotate(-10deg); }
+.more-pill:hover .stamps > :nth-child(3) { transform: translateX(18px) rotate(6deg); }
+
+/* links inside FAQ answers and legal text */
+.faq-a a, .prose-ip a { font-weight: 600; color: var(--color-green-900); text-decoration: underline; text-underline-offset: 4px; }

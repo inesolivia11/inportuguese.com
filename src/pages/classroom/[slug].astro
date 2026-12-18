@@ -1,7 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import PackCard from '../../components/PackCard.astro';
-import { packs } from '../../data/packs';
+import { packs, coverText } from '../../data/packs';
 export function getStaticPaths() { return packs.map((p) => ({ params: { slug: p.slug }, props: { p: p } })); }
 const { p } = Astro.props;
 const related = packs.filter((x) => x.slug !== p.slug).slice(0, 2);
@@ -13,17 +13,22 @@ const related = packs.filter((x) => x.slug !== p.slug).slice(0, 2);
       <div class="mt-6 grid gap-10 lg:grid-cols-[1.1fr_.9fr] lg:gap-14">
         <div class={`relative aspect-[4/3] overflow-hidden rounded-[32px] ${p.cover}`}>
           <span class="absolute left-6 top-6 rounded-full bg-yellow-300 px-3 py-1 text-[14px] font-semibold text-green-900">{p.level}</span>
-          <p class="h-display absolute left-10 top-1/2 -translate-y-1/2 text-[44px] leading-none text-yellow-300 lg:text-[64px]">{p.short}</p>
+          <p class={`h-display absolute left-10 top-1/2 -translate-y-1/2 text-[44px] leading-none lg:text-[64px] ${coverText(p.cover)}`}>{p.short}</p>
           <span class="absolute -bottom-28 left-1/2 h-56 w-[62%] -translate-x-1/2 rounded-[50%] bg-leaf-500/70"></span>
         </div>
         <div>
           <p class="kicker text-ink-muted">{p.kind} · {p.pages} pages</p>
           <h1 class="h-display mt-3 text-[32px] lg:text-[42px]">{p.title}</h1>
           <p class="mt-4 text-[17px]">{p.blurb}</p>
-          <div class="buybox card mt-6 p-6">
+          <div class="buybox card mt-6 border-[1.5px] border-transparent p-6">
+            <div class="who mb-4 flex items-start gap-3" hidden>
+              <span class="who-initial grid h-9 w-9 shrink-0 place-items-center rounded-full bg-yellow-300 text-[15px] font-semibold"></span>
+              <div class="min-w-0 flex-1 leading-tight"><p class="who-name font-semibold"></p><p class="who-email truncate text-[14px] text-ink-muted"></p></div>
+              <svg class="mt-1 shrink-0" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m8 12.5 2.7 2.7L16 9.8"/></svg>
+            </div>
             <div class="flex items-baseline gap-3"><span class="font-display text-[44px] leading-none">{p.price}</span><span class="text-[14px] text-ink-muted">taxes included</span></div>
             <button class="buy btn btn-green mt-5 h-14 w-full text-[16px]">Buy now</button>
-            <p class="buying-as mt-3 text-center text-[14px] text-ink-muted" hidden></p>
+            <p class="not-you mt-3 text-center text-[14px] text-ink-muted" hidden>It goes to <span class="nu-name"></span>'s Student area. <button type="button" class="font-semibold text-green-900 underline underline-offset-4">Not you?</button></p>
             <p class="buy-msg mt-3 text-center text-[14px] text-red-600" role="status" aria-live="polite"></p>
           </div>
           <ul class="mt-5 space-y-2 text-[15px]">
@@ -76,8 +81,20 @@ const related = packs.filter((x) => x.slug !== p.slug).slice(0, 2);
   let me: { signedIn: boolean; name?: string; email?: string } = { signedIn: false };
   fetch('/api/me').then((r) => r.json()).then((d) => {
     me = d;
-    if (d.signedIn) { const el = document.querySelector<HTMLElement>('.buying-as')!; el.hidden = false; el.textContent = `Buying as ${d.name || d.email}`; }
+    if (!d.signedIn) return;
+    const first = (d.name || '').trim().split(/\s+/)[0] || d.email.split('@')[0];
+    const q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+    q('.who').hidden = false; q('.not-you').hidden = false;
+    q('.buybox').classList.replace('border-transparent', 'border-green-900');
+    q('.who-initial').textContent = first.charAt(0).toUpperCase();
+    q('.who-name').textContent = `Signed in as ${first}`;
+    q('.who-email').textContent = d.email;
+    q('.nu-name').textContent = first;
   }).catch(() => {});
+  document.querySelector('.not-you button')!.addEventListener('click', async () => {
+    await fetch('/api/auth/sign-out', { method: 'POST' }).catch(() => {});
+    location.reload();
+  });
   async function checkout() {
     const btns = document.querySelectorAll<HTMLButtonElement>('.buy, .go-checkout');
     btns.forEach((b) => { b.disabled = true; b.dataset.label ??= b.textContent ?? ''; b.textContent = 'Opening secure checkout…'; });

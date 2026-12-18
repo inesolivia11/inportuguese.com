@@ -1,0 +1,40 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHero from '../components/PageHero.astro';
+import { faqGroups, allFaqs } from '../data/faq';
+const ld = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: allFaqs.map((x) => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a.replace(/<[^>]+>/g, '') } })) };
+---
+<Base title="FAQ · in.portuguese" description="Answers about packs, downloads, payments, refunds and private lessons with Inês.">
+  <PageHero kicker="FAQ" title="Questions" intro="Quick answers about packs, payments, lessons and your Student area." />
+  <section class="section !pt-10 lg:!pt-14">
+    <div class="mx-auto w-full max-w-[860px] px-5 lg:px-10">
+      <nav class="-mx-5 mb-10 flex gap-2 overflow-x-auto px-5 pb-1" aria-label="FAQ topics">
+        {faqGroups.map((g, gi) => <a href={`#g${gi}`} class="shrink-0 rounded-full border-[1.5px] border-green-900/40 px-4 py-2 text-[15px] font-semibold hover:border-green-900">{g.title.split(' ')[0]}</a>)}
+      </nav>
+      {faqGroups.map((g, gi) => (
+        <div id={`g${gi}`} class:list={['scroll-mt-28', gi > 0 && 'mt-14']}>
+          <h2 class="h-display text-[26px] lg:text-[32px]">{g.title}</h2>
+          <div class="mt-5 border-t-[1.5px] border-green-900">
+            {g.items.map((x) => (
+              <details class="group border-b-[1.5px] border-green-900">
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-[17px] font-semibold [&::-webkit-details-marker]:hidden">
+                  {x.q}
+                  <svg class="shrink-0 transition-transform group-open:rotate-180" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </summary>
+                <p class="faq-a max-w-[720px] pb-6 text-[16px]" set:html={x.a} />
+              </details>
+            ))}
+          </div>
+        </div>
+      ))}
+      <div class="mt-16 rounded-[var(--radius-card)] bg-yellow-300 p-7 sm:flex sm:items-center sm:justify-between sm:gap-8">
+        <div><h2 class="h-display text-[26px]">Still stuck?</h2><p class="mt-1 text-[16px]">Write to me and I'll reply as soon as I can.</p></div>
+        <div class="mt-5 flex flex-wrap gap-3 sm:mt-0">
+          <a href="mailto:olivia@inportuguese.com" class="btn btn-green">Contact Inês</a>
+          <a href="https://wa.me/351936398373" target="_blank" rel="noopener" class="btn border-[1.5px] border-green-900 hover:bg-paper">WhatsApp ↗</a>
+        </div>
+      </div>
+    </div>
+  </section>
+  <Fragment set:html={`<script type="application/ld+json">${JSON.stringify(ld)}</script>`} />
+</Base>

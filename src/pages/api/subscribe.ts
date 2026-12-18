@@ -20,14 +20,26 @@ export const POST: APIRoute = async ({ request }) => {
     const level = LEVELS.includes(String(body.level)) ? String(body.level) : '';
     await kitSubscribe(email, E.KIT_TAG_WAITLIST, level ? { level } : {});
     await sendMail(email, "You're on the group class waiting list",
-      layout("You're on the waiting list", p(`Obrigada! I've added you to the waiting list for <b>${level || 'group'}</b> classes.`) + p("As soon as three students of your level are ready, I'll email you to open the group.")),
+      layout({ label: 'Group classes', title: "You're on the waiting list", intro: `Obrigada! I've added you to the waiting list for <b style="color:#F7E89C">${level || 'group'}</b> classes.`,
+        body: p("As soon as three students of your level are ready, I'll email you to open the group.") + button(`${E.SITE_URL}/lessons/`, 'See lessons and prices') }),
       `You're on the waiting list for ${level || 'group'} classes. I'll email you when your group opens. Beijinhos, Inês`);
+    return json({ ok: true });
+  }
+
+  if (body.tag === 'courses-waitlist') {
+    const course = ['beginner', 'intermediate', 'advanced'].includes(String(body.course)) ? String(body.course) : '';
+    await kitSubscribe(email, E.KIT_TAG_COURSES, course ? { course } : {});
+    await sendMail(email, "You'll hear first when the courses open",
+      layout({ label: 'Courses', title: "You're on the list", intro: `Obrigada! I'll email you as soon as the ${course ? `<b style="color:#F7E89C">${course}</b> ` : ''}course opens.`,
+        body: p('Until then, the packs in the Classroom are a great place to start.') + button(`${E.SITE_URL}/classroom/`, 'Browse the Classroom') }),
+      `I'll email you as soon as the ${course || ''} course opens. Até já, Inês`);
     return json({ ok: true });
   }
 
   const pdf = `${E.SITE_URL}/downloads/european-portuguese-resources-k7q2.pdf`;
   const sent = await sendMail(email, 'Your free PDF: European Portuguese Resources',
-    layout('Here is your free PDF', p('Obrigada for signing up! Here are my favourite podcasts, shows, apps and books for learning the Portuguese of Portugal.') + button(pdf, 'Download the PDF') + p('Boa sorte with your Portuguese!')),
+    layout({ label: 'Free PDF', title: 'Your free PDF is here', intro: 'Obrigada for signing up! Here are my favourite podcasts, shows, apps and books for learning the Portuguese of Portugal.',
+      body: button(pdf, 'Download the PDF') + p('Boa sorte with your Portuguese!') }),
     `Here is your free PDF: ${pdf}\n\nBeijinhos, Inês`);
   if (body.consent === true) await kitSubscribe(email, E.KIT_TAG_FREE_PDF);
   return sent ? json({ ok: true }) : json({ error: 'send_failed' }, 502);

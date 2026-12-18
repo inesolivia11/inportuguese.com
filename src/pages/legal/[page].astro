@@ -1,0 +1,36 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import { legal, UPDATED } from '../../data/legal';
+export function getStaticPaths() { return Object.keys(legal).map((page) => ({ params: { page } })); }
+const { page } = Astro.params as { page: string };
+const L = legal[page];
+// Give every section an anchor for the "On this page" list
+const toc: [string, string][] = [];
+const html = L.html.replace(/<h2>(.*?)<\/h2>/g, (_m, t) => { const id = `s${toc.length + 1}`; toc.push([id, t]); return `<h2 id="${id}">${t}</h2>`; });
+const others = Object.entries(legal).filter(([k]) => k !== page);
+---
+<Base title={`${L.title} · in.portuguese`} description={L.intro}>
+  <PageHero kicker="Legal" title={L.title} intro={`Last updated ${UPDATED}`} />
+  <section class="section !pt-10 lg:!pt-14">
+    <div class="wrap grid gap-10 lg:grid-cols-[240px_minmax(0,720px)] lg:gap-20">
+      <aside class="lg:sticky lg:top-28 lg:self-start">
+        <p class="kicker text-[12px] text-ink-muted">On this page</p>
+        <ol class="mt-3 space-y-2 text-[15px]">{toc.map(([id, t]) => <li><a href={`#${id}`} class="hover:underline underline-offset-4">{t}</a></li>)}</ol>
+        <p class="kicker mt-8 text-[12px] text-ink-muted">Also</p>
+        <ul class="mt-3 space-y-2 text-[15px]">{others.map(([k, v]) => <li><a href={`/legal/${k}/`} class="font-semibold underline underline-offset-4">{v.title}</a></li>)}<li><a href="https://www.livroreclamacoes.pt/" target="_blank" rel="noopener" class="font-semibold underline underline-offset-4">Livro de Reclamações ↗</a></li></ul>
+      </aside>
+      <article>
+        <p class="text-[18px]">{L.intro}</p>
+        <div class="prose-ip mt-6" set:html={html} />
+      </article>
+    </div>
+  </section>
+</Base>
+<style is:global>
+  .prose-ip h2 { font-family: var(--font-display); font-weight: 400; font-size: 20px; text-transform: uppercase; margin: 2.4rem 0 .7rem; scroll-margin-top: 110px; }
+  .prose-ip p, .prose-ip li { font-size: 16px; line-height: 1.7; }
+  .prose-ip p + p { margin-top: .8rem; }
+  .prose-ip ul { list-style: disc; padding-left: 1.25rem; display: grid; gap: .6rem; }
+  .prose-ip code { font-size: 14px; background: var(--color-paper); padding: 1px 6px; border-radius: 6px; }
+</style>

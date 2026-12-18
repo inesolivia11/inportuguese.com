@@ -1,7 +1,7 @@
 // Sends a 6-digit sign-in code. Always answers "ok" so it never reveals who has an account.
 import type { APIRoute } from 'astro';
 import { E, json, cleanEmail, EMAIL_RE, rateLimit, clientIp, sameOrigin, sixDigitCode, sha256, now } from '../../../lib/server';
-import { sendMail, layout, p, button } from '../../../lib/mail';
+import { sendMail, layout, p, small, button, codeBox } from '../../../lib/mail';
 
 export const prerender = false;
 
@@ -15,7 +15,8 @@ export const POST: APIRoute = async ({ request }) => {
   const user = await E.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first<{ id: number }>();
   if (!user) {
     await sendMail(email, 'Signing in to in.portuguese',
-      layout('No Student area for this email yet', p("Someone (hopefully you) tried to sign in with this email, but there are no purchases or lessons linked to it yet.") + p('If you bought with another email, try that one. Otherwise, your Student area is created automatically when you buy a pack.') + button(`${E.SITE_URL}/classroom/`, 'Browse the Classroom')),
+      layout({ label: 'Sign in', title: 'No Student area yet', intro: 'Someone (hopefully you) tried to sign in with this email, but no purchases or lessons are linked to it yet.',
+        body: p('If you bought with another email, sign in with that one. Otherwise, your Student area opens with your first purchase or lesson.') + button(`${E.SITE_URL}/classroom/`, 'Browse the Classroom') + small("Didn't try to sign in? You can ignore this email.") }),
       `There is no Student area for this email yet. If you bought with another email, try that one. Browse the Classroom: ${E.SITE_URL}/classroom/`);
     return json({ ok: true });
   }
@@ -25,9 +26,8 @@ export const POST: APIRoute = async ({ request }) => {
     E.DB.prepare('INSERT INTO login_codes (email, code_hash, expires_at) VALUES (?, ?, ?)').bind(email, await sha256(`${email}:${code}`), now() + 600),
   ]);
   await sendMail(email, `${code} is your in.portuguese sign-in code`,
-    layout('Your sign-in code', p('Use this code to sign in to your Student area. It works for 10 minutes.') +
-      `<p style="margin:18px 0 22px;font-size:34px;letter-spacing:.3em;font-weight:700;color:#1A4734">${code}</p>` +
-      p("If you didn't ask for this, you can ignore this email.")),
+    layout({ label: 'Sign in', title: 'Your sign-in code', intro: 'Type this code on the sign-in page to open your Student area. It works once, for 10 minutes.',
+      body: codeBox(code) + small("Didn't ask to sign in? You can ignore this email. Nobody can sign in without the code."), signoff: false }),
     `Your in.portuguese sign-in code is ${code}. It works for 10 minutes.`);
   return json({ ok: true });
 };

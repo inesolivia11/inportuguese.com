@@ -1,9 +1,16 @@
 ---
-import Logo from './Logo.astro';
+import stacked from '../assets/logo-stacked.svg?raw';
+// Number the logo's paths so each part can be animated like Inês's intro video:
+// the "i" stroke draws, then the "n", the i-dot and the full stop pop in,
+// "portuguese" writes in from left to right, a short hold, then everything fades out.
+let n = 0;
+const svg = stacked.replace(/<path /g, () => `<path data-p="${n++}" `);
+// "portuguese" letters in reading order (left to right)
+const word = [11, 12, 13, 14, 15, 16, 7, 8, 9, 10];
+const css = word.map((p, i) => `.intro svg [data-p="${p}"]{animation-delay:${(1.38 + i * 0.045).toFixed(3)}s}`).join('');
 ---
-<!-- First visit per tab: "in·" draws in, "portuguese" follows, then the page opens in a growing circle. -->
 <div id="intro" class="intro" aria-hidden="true">
-  <div class="intro-logo text-yellow-300"><Logo variant="stacked" class="w-[min(62vw,340px)]" /></div>
+  <div class="intro-logo text-yellow-300 [&>svg]:block [&>svg]:h-auto [&>svg]:w-full" set:html={svg} />
 </div>
 <script is:inline>
   (function () {
@@ -12,20 +19,30 @@ import Logo from './Logo.astro';
     try { if (sessionStorage.getItem('ip-intro')) skip = true; sessionStorage.setItem('ip-intro', '1'); } catch (e) {}
     if (skip) { el.remove(); return; }
     document.documentElement.classList.add('intro-on');
-    setTimeout(function () { el.classList.add('open'); }, 1900);
-    setTimeout(function () { el.remove(); document.documentElement.classList.remove('intro-on'); }, 2700);
+    setTimeout(function () { el.classList.add('out'); }, 2450);
+    setTimeout(function () { el.remove(); document.documentElement.classList.remove('intro-on'); }, 2950);
   })();
 </script>
 <style is:global>
-  .intro { position: fixed; inset: 0; z-index: 200; background: #1A4734; display: grid; place-items: center; clip-path: circle(150% at 50% 50%); transition: clip-path .8s cubic-bezier(.7,0,.3,1); }
-  .intro.open { clip-path: circle(0% at 50% 50%); }
+  .intro { position: fixed; inset: 0; z-index: 200; background: #1A4734; display: grid; place-items: center; transition: opacity .45s ease; }
+  .intro.out { opacity: 0; }
   html.intro-on { overflow: hidden; }
-  /* the stacked logo: top row ("in·") wipes in left→right, the rest rises in */
-  .intro-logo { animation: intro-wipe 1.1s .15s cubic-bezier(.6,0,.2,1) both; }
-  .intro-logo svg path { animation: intro-fade .5s both; }
-  .intro-logo svg path:nth-child(n+4) { animation-delay: .9s; }
-  .intro-logo svg path:nth-child(n+8) { animation-delay: 1.05s; }
-  .intro-logo svg path:nth-child(n+12) { animation-delay: 1.2s; }
-  @keyframes intro-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-  @keyframes intro-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .intro-logo { width: min(62vw, 330px); }
+  .intro svg path { transform-box: fill-box; }
+  .intro svg [data-p="0"], .intro svg [data-p="1"], .intro svg [data-p="2"], .intro svg [data-p="3"],
+  .intro svg [data-p="4"], .intro svg [data-p="5"], .intro svg [data-p="6"] { display: none; }
+  /* i stroke: drawn top to bottom */
+  .intro svg [data-p="20"] { animation: ip-down .36s .25s cubic-bezier(.5,0,.3,1) both; }
+  /* n: drawn left to right */
+  .intro svg [data-p="19"] { animation: ip-right .42s .6s cubic-bezier(.45,0,.3,1) both; }
+  /* i dot and full stop pop in */
+  .intro svg [data-p="17"] { animation: ip-pop .32s .82s cubic-bezier(.3,1.6,.5,1) both; transform-origin: center; }
+  .intro svg [data-p="18"] { animation: ip-pop .32s 1.22s cubic-bezier(.3,1.6,.5,1) both; transform-origin: center; }
+  /* portuguese writes in */
+  .intro svg [data-p="7"], .intro svg [data-p="8"], .intro svg [data-p="9"], .intro svg [data-p="10"], .intro svg [data-p="11"],
+  .intro svg [data-p="12"], .intro svg [data-p="13"], .intro svg [data-p="14"], .intro svg [data-p="15"], .intro svg [data-p="16"] { animation: ip-right .2s cubic-bezier(.4,0,.4,1) both; }
+  @keyframes ip-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+  @keyframes ip-right { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @keyframes ip-pop { from { transform: scale(0); } to { transform: scale(1); } }
 </style>
+<Fragment set:html={`<style>${css}</style>`} />

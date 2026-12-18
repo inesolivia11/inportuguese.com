@@ -3,6 +3,7 @@ import Base from '../../layouts/Base.astro';
 import PageHero from '../../components/PageHero.astro';
 import PackCard from '../../components/PackCard.astro';
 import Newsletter from '../../components/Newsletter.astro';
+import Courses from '../../components/Courses.astro';
 import { packs, levels } from '../../data/packs';
 ---
 <Base title="Classroom · in.portuguese" active="Classroom">
@@ -12,7 +13,7 @@ import { packs, levels } from '../../data/packs';
       <div class="filters -mx-5 flex gap-2 overflow-x-auto px-5 pb-2" role="group" aria-label="Filter by level">
         <button class="chip" data-f="all" aria-pressed="true">All</button>
         {levels.map((l) => <button class="chip" data-f={l} aria-pressed="false">{l}</button>)}
-        <button class="chip" data-f="free" aria-pressed="false">Free</button>
+        <button class="chip" data-f="free" aria-pressed="false">Free only</button>
       </div>
       <ul class="packs mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {packs.map((p) => <li data-level={p.level} data-free={p.free ? '1' : '0'}><PackCard p={p} /></li>)}
@@ -26,6 +27,7 @@ import { packs, levels } from '../../data/packs';
       <p class="empty mt-10 hidden rounded-[var(--radius-card)] bg-paper p-8 text-center"><b class="block text-[18px]">No packs at this level yet</b><span class="text-ink-muted">New packs are on the way. Join the weekly email to hear first.</span></p>
     </div>
   </section>
+  <Courses />
   <Newsletter />
 </Base>
 <style>

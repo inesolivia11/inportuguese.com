@@ -4,12 +4,13 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import Intro from '../components/Intro.astro';
 
-interface Props { title?: string; description?: string; active?: string; intro?: boolean }
+interface Props { title?: string; description?: string; active?: string; intro?: boolean; bare?: boolean }
 const {
   title = 'in.portuguese · European Portuguese with Inês',
   description = 'Worksheets, flashcards and private lessons for learners who want Portugal’s Portuguese. From the teacher you already know on Instagram and TikTok.',
   active = '',
   intro = false,
+  bare = false,
 } = Astro.props;
 ---
 <!doctype html>
@@ -27,8 +28,8 @@ const {
   <body>
     {intro && <Intro />}
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] btn btn-yellow">Skip to content</a>
-    <Header active={active} />
+    {!bare && <Header active={active} />}
     <main id="main"><slot /></main>
-    <Footer />
+    {!bare && <Footer />}
   </body>
 </html>

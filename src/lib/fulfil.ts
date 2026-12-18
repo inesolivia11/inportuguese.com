@@ -1,6 +1,6 @@
 // Grants a pack after Stripe confirms payment. Safe to run twice for the same session.
 import { E } from './server';
-import { sendMail, layout, p, button } from './mail';
+import { sendMail, layout, p, small, item, button } from './mail';
 
 export async function fulfil(session: any) {
   if (session.payment_status !== 'paid') return 'not_paid';
@@ -17,7 +17,11 @@ export async function fulfil(session: any) {
     .bind(user!.id, slug, session.id, session.amount_total ?? null, session.currency ?? null).run();
   if (ins.meta.changes) {
     await sendMail(email, `Your pack is ready: ${product.title}`,
-      layout('Obrigada! Your pack is ready', p(`<b>${product.title}</b> is now in your Student area.`) + p('Sign in with this email address. You will get a 6-digit code, no password needed.') + button(`${E.SITE_URL}/sign-in/?next=/student/purchases/`, 'Open my Student area') + p('Your receipt comes from Stripe in a separate email.')),
+      layout({ label: 'Order confirmed', title: 'Your pack is ready', intro: 'Obrigada! Everything you bought is waiting for you in your Student area.',
+        body: item(product.title, 'Ready to download') + p("Sign in with this email address and I'll send you a one-time code, no password needed. Your files stay there, so you can download them again on any device.")
+          + button(`${E.SITE_URL}/sign-in/?next=/student/purchases/`, 'Go to my Student area')
+          + small(`Need the receipt? Stripe emails it separately, and there's a Receipt link in your Student area.`)
+          + small('You asked for immediate delivery of this digital content at checkout, so the 14-day right of withdrawal no longer applies.') }),
       `${product.title} is now in your Student area: ${E.SITE_URL}/sign-in/?next=/student/purchases/ (sign in with this email). Beijinhos, Inês`);
   }
   return 'ok';

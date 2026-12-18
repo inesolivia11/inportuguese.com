@@ -1,56 +1,89 @@
 ---
 import Base from '../layouts/Base.astro';
-import Calcada from '../components/Calcada.astro';
+import Logo from '../components/Logo.astro';
+const year = new Date().getFullYear();
 ---
-<Base title="Sign in · in.portuguese" description="Sign in to your in.portuguese Student area.">
-  <section class="section">
-    <div class="wrap">
-      <div class="card grid overflow-hidden md:grid-cols-[1fr_1fr]">
-        <div class="relative hidden min-h-[520px] md:block">
-          <Calcada class="absolute inset-0 h-full w-full" />
-          <div class="absolute inset-x-6 bottom-6 rounded-[20px] bg-paper/85 p-5 backdrop-blur-md">
-            <p class="font-display text-[15px] uppercase">Bem-vindo de volta!</p>
-            <p class="text-[14px] italic text-ink-muted">Welcome back. Your packs and files are waiting.</p>
-          </div>
+<Base title="Sign in · in.portuguese" description="Sign in to your in.portuguese Student area." bare>
+  <div class="grid min-h-svh lg:grid-cols-[1fr_1fr]">
+    <div class="flex min-h-svh flex-col px-5 py-6 sm:px-10 lg:px-[6vw] lg:py-8">
+      <div class="flex items-center justify-between gap-4">
+        <a href="/" class="text-red-800" aria-label="in.portuguese by Inês, home"><Logo class="w-[150px] lg:w-[180px]" /></a>
+        <a href="/" class="flex items-center gap-2 text-[15px] font-semibold hover:underline underline-offset-4"><span aria-hidden="true">←</span> Back to site</a>
+      </div>
+
+      <div class="my-auto w-full max-w-[440px] py-12">
+        <div data-step="email">
+          <p class="kicker text-ink-muted">Student area</p>
+          <h1 class="h-display mt-3 text-[40px] lg:text-[52px]">Sign in</h1>
+          <p class="expired mt-4 rounded-[18px] bg-yellow-300 px-5 py-3 text-[15px]" role="status" hidden>That code has expired. Enter your email and I'll send you a new one.</p>
+          <form id="f-email" class="mt-8" novalidate>
+            <label for="si-email" class="text-[15px] font-semibold">Email</label>
+            <input id="si-email" type="email" autocomplete="email" required placeholder="you@example.com" aria-describedby="si-help" class="field mt-2" />
+            <p id="si-help" class="mt-3 text-[15px] text-ink-muted">Use the email you bought with, or the one you gave me for lessons.</p>
+            <p class="msg mt-2 text-[14px] font-medium text-red-600" role="status" aria-live="polite"></p>
+            <button class="btn btn-green mt-5 h-14 w-full text-[16px]" type="submit">Email me a sign-in code</button>
+          </form>
+          <p class="mt-8 text-[16px]">New here? Your Student area opens with your first purchase or lesson. <a href="/classroom/" class="font-semibold underline underline-offset-4">Browse the Classroom&nbsp;→</a></p>
         </div>
-        <div class="p-7 sm:p-12">
-          <div data-step="email">
-            <p class="kicker text-sage-600">Student area</p>
-            <h1 class="h-display mt-3 text-[30px] lg:text-[38px]">Sign in</h1>
-            <p class="mt-3 text-[16px] text-ink-muted">No password needed. Enter the email you used to buy or book, and I'll send you a 6-digit code.</p>
-            <form id="f-email" class="mt-8" novalidate>
-              <label for="si-email" class="text-[15px] font-semibold">Email</label>
-              <input id="si-email" type="email" autocomplete="email" required placeholder="you@example.com" class="mt-2 h-[52px] w-full rounded-full border border-green-900/25 bg-white px-5" />
-              <button class="btn btn-green mt-4 w-full" type="submit">Send me a code</button>
-              <p class="msg mt-3 text-[14px] text-red-600" role="status" aria-live="polite"></p>
-            </form>
-            <p class="mt-8 text-[14px] text-ink-muted">New here? You'll get a Student area automatically when you buy a pack. <a href="/classroom/" class="font-semibold text-green-900 underline underline-offset-4">Browse the Classroom</a></p>
+
+        <div data-step="code" hidden>
+          <p class="kicker text-ink-muted">Student area</p>
+          <h1 class="h-display mt-3 text-[40px] lg:text-[52px]">Check your inbox</h1>
+          <p class="mt-4 text-[16px]">I sent a 6-digit code to <b class="sent-to"></b>. It's valid for 10 minutes.</p>
+          <form id="f-code" class="mt-8" novalidate>
+            <label for="si-code" class="text-[15px] font-semibold">Your code</label>
+            <input id="si-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" class="field mt-2 text-center font-display text-[24px] tracking-[.45em]" />
+            <p class="msg mt-2 text-[14px] font-medium text-red-600" role="status" aria-live="polite"></p>
+            <button class="btn btn-green mt-5 h-14 w-full text-[16px]" type="submit">Sign in</button>
+          </form>
+          <div class="mt-6 flex flex-wrap items-center justify-between gap-3 text-[15px]">
+            <button type="button" class="resend font-semibold underline underline-offset-4 disabled:font-normal disabled:text-ink-muted disabled:no-underline" disabled>Resend code</button>
+            <button type="button" class="change underline underline-offset-4">Use a different email</button>
           </div>
-          <div data-step="code" hidden>
-            <p class="kicker text-sage-600">Check your inbox</p>
-            <h1 class="h-display mt-3 text-[30px] lg:text-[38px]">Enter your code</h1>
-            <p class="mt-3 text-[16px] text-ink-muted">I sent a 6-digit code to <b class="sent-to text-green-900"></b>. It's valid for 10 minutes.</p>
-            <form id="f-code" class="mt-8" novalidate>
-              <label for="si-code" class="text-[15px] font-semibold">Code</label>
-              <input id="si-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" class="mt-2 h-[56px] w-full rounded-full border border-green-900/25 bg-white px-5 text-center font-display text-[22px] tracking-[.4em]" />
-              <button class="btn btn-green mt-4 w-full" type="submit">Sign in</button>
-              <p class="msg mt-3 text-[14px] text-red-600" role="status" aria-live="polite"></p>
-            </form>
-            <div class="mt-6 flex flex-wrap items-center justify-between gap-3 text-[14px]">
-              <button type="button" class="resend font-semibold underline underline-offset-4 disabled:text-ink-muted disabled:no-underline" disabled>Resend code</button>
-              <button type="button" class="change text-ink-muted underline underline-offset-4">Use another email</button>
-            </div>
+          <p class="mt-8 text-[14px] text-ink-muted">Can't find it? Check your spam or promotions folder. It comes from in.portuguese.</p>
+        </div>
+      </div>
+
+      <p class="flex flex-wrap gap-x-6 gap-y-2 text-[14px] text-ink-muted">
+        <span>© {year} in.portuguese</span><a href="/legal/privacy" class="hover:text-green-900">Privacy</a><a href="/legal/terms" class="hover:text-green-900">Terms</a><a href="https://www.livroreclamacoes.pt/" target="_blank" rel="noopener" class="hover:text-green-900">Livro de Reclamações</a>
+      </p>
+    </div>
+
+    <div class="relative hidden p-4 lg:block" aria-hidden="true">
+      <div class="sticky top-4 h-[calc(100svh-2rem)] overflow-hidden rounded-[36px] bg-green-900 bg-cover bg-center" style="background-image:url(/img/calcada.webp)">
+        <div class="absolute inset-x-[7%] top-1/2 -translate-y-1/2 space-y-4">
+          <div class="rounded-[28px] bg-paper px-8 py-7">
+            <p class="kicker text-ink-muted">Your Student area</p>
+            <p class="h-display mt-2 text-[clamp(26px,2.6vw,40px)]">Your learning,<br />all in one place.</p>
+          </div>
+          <div class="flex items-center gap-4 rounded-[24px] bg-green-900/95 px-6 py-5 text-cream-50">
+            <span class="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/10 text-yellow-300"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 4v16M9 4v16M13 5l4 15"/></svg></span>
+            <div><p class="kicker text-[12px] text-cream-50/75">Library</p><p class="font-semibold">Your packs and files, ready to download</p></div>
+          </div>
+          <div class="ml-[4%] flex items-center gap-4 rounded-[24px] bg-yellow-300 px-6 py-5">
+            <span class="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-green-900/10"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 14h6M9 17h4"/></svg></span>
+            <div><p class="kicker text-[12px] text-ink-muted">Shared with me</p><p class="font-semibold">Notes and corrections from Inês</p></div>
+          </div>
+          <div class="ml-[8%] flex items-center gap-4 rounded-[24px] bg-paper px-6 py-5">
+            <span class="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-green-900/10"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2zM22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/></svg></span>
+            <div><p class="kicker text-[12px] text-ink-muted">My lessons · if you take lessons with me</p><p class="font-semibold">Notes from your last lesson</p></div>
           </div>
         </div>
       </div>
     </div>
-  </section>
+  </div>
 </Base>
+<style>
+  .field { height: 60px; width: 100%; border-radius: 999px; border: 1.5px solid var(--color-green-900); background: var(--color-paper); padding: 0 1.5rem; font-size: 17px; }
+  .field::placeholder { color: rgb(74 95 85 / .75); }
+  .field[aria-invalid="true"] { border-color: var(--color-red-600); }
+</style>
 <script>
-  const $ = (s: string) => document.querySelector(s) as HTMLElement;
+  const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
   const stepEmail = $('[data-step=email]'), stepCode = $('[data-step=code]');
-  const emailIn = $('#si-email') as HTMLInputElement, codeIn = $('#si-code') as HTMLInputElement;
-  const resend = $('.resend') as HTMLButtonElement;
+  const emailIn = $<HTMLInputElement>('#si-email'), codeIn = $<HTMLInputElement>('#si-code');
+  const resend = $<HTMLButtonElement>('.resend');
+  if (new URLSearchParams(location.search).has('expired')) $('.expired').hidden = false;
   let timer = 0;
   function countdown() {
     let s = 60; resend.disabled = true; clearInterval(timer);
@@ -62,22 +95,25 @@ import Calcada from '../components/Calcada.astro';
     return !!r && r.ok;
   }
   $('#f-email').addEventListener('submit', async (e) => {
-    e.preventDefault(); const msg = $('#f-email .msg'); const btn = $('#f-email button') as HTMLButtonElement;
-    if (!emailIn.checkValidity() || !emailIn.value) { msg.textContent = 'Please enter a valid email.'; emailIn.focus(); return; }
+    e.preventDefault(); const msg = $('#f-email .msg'); const btn = $<HTMLButtonElement>('#f-email button');
+    if (!emailIn.value || !emailIn.checkValidity()) { msg.textContent = 'Please enter a valid email.'; emailIn.setAttribute('aria-invalid', 'true'); emailIn.focus(); return; }
+    emailIn.removeAttribute('aria-invalid');
     btn.disabled = true; btn.textContent = 'Sending…'; msg.textContent = '';
     const ok = await send();
-    btn.disabled = false; btn.textContent = 'Send me a code';
+    btn.disabled = false; btn.textContent = 'Email me a sign-in code';
     if (!ok) { msg.textContent = 'Something went wrong. Please try again in a minute.'; return; }
     $('.sent-to').textContent = emailIn.value.trim(); stepEmail.hidden = true; stepCode.hidden = false; codeIn.focus(); countdown();
   });
   $('#f-code').addEventListener('submit', async (e) => {
-    e.preventDefault(); const msg = $('#f-code .msg'); const btn = $('#f-code button') as HTMLButtonElement;
-    if (!/^\d{6}$/.test(codeIn.value)) { msg.textContent = 'The code has 6 digits.'; codeIn.focus(); return; }
+    e.preventDefault(); const msg = $('#f-code .msg'); const btn = $<HTMLButtonElement>('#f-code button');
+    if (!/^\d{6}$/.test(codeIn.value)) { msg.textContent = 'The code has 6 digits.'; codeIn.setAttribute('aria-invalid', 'true'); codeIn.focus(); return; }
     btn.disabled = true; btn.textContent = 'Checking…';
     const r = await fetch('/api/auth/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: emailIn.value.trim(), code: codeIn.value }) }).catch(() => null);
-    if (r && r.ok) { const n = new URLSearchParams(location.search).get("next") || ""; location.href = n.startsWith("/") && !n.startsWith("//") ? n : "/student/"; return; }
-    btn.disabled = false; btn.textContent = 'Sign in'; msg.textContent = 'That code didn’t work or has expired. Check it, or ask for a new one.';
+    if (r && r.ok) { const n = new URLSearchParams(location.search).get('next') || ''; location.href = n.startsWith('/') && !n.startsWith('//') ? n : '/student/purchases/'; return; }
+    btn.disabled = false; btn.textContent = 'Sign in'; codeIn.setAttribute('aria-invalid', 'true');
+    msg.textContent = 'That code didn’t work or has expired. Check it, or ask for a new one.';
   });
+  codeIn.addEventListener('input', () => { codeIn.value = codeIn.value.replace(/\D/g, '').slice(0, 6); codeIn.removeAttribute('aria-invalid'); });
   resend.addEventListener('click', async () => { await send(); countdown(); });
   $('.change').addEventListener('click', () => { stepCode.hidden = true; stepEmail.hidden = false; emailIn.focus(); });
 </script>

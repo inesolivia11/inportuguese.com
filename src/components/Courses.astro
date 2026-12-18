@@ -1,0 +1,53 @@
+---
+// Full courses: shown as "coming soon" until Inês uploads them. Visitors can ask to hear first.
+const courses = [
+  { id: 'beginner', name: 'Beginner', levels: 'A1–A2', text: 'From your first words to everyday conversations.', bg: 'bg-green-900 text-yellow-300' },
+  { id: 'intermediate', name: 'Intermediate', levels: 'B1–B2', text: 'Speak with confidence and understand real Portuguese.', bg: 'bg-sage-600 text-yellow-300' },
+  { id: 'advanced', name: 'Advanced', levels: 'C1', text: 'Fine-tune your Portuguese and sound natural.', bg: 'bg-leaf-500 text-green-900' },
+];
+---
+<section id="courses" class="section scroll-mt-20 border-t border-green-900/15" aria-labelledby="courses-title">
+  <div class="wrap">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="kicker text-ink-muted">Full courses</p>
+        <h2 id="courses-title" class="h-display mt-3 text-[30px] lg:text-[42px]">Coming soon</h2>
+        <p class="mt-3 max-w-[560px] text-[17px] text-ink-muted">Complete courses with video classes, PDFs and flashcards, level by level. Leave your email and you'll hear first.</p>
+      </div>
+    </div>
+    <ul class="mt-8 grid gap-5 md:grid-cols-3">
+      {courses.map((c) => (
+        <li class="overflow-hidden rounded-[var(--radius-card)] border border-green-900/15 bg-paper">
+          <div class={`relative flex aspect-[16/9] items-end p-6 ${c.bg}`}>
+            <span class="absolute right-5 top-5 rounded-full bg-cream-50 px-3 py-1 text-[12px] font-semibold text-green-900">Coming soon</span>
+            <p class="h-display text-[28px] leading-none">{c.name}</p>
+          </div>
+          <div class="p-6">
+            <p class="kicker text-[11px] text-ink-muted">{c.levels}</p>
+            <p class="mt-2 text-[15px]">{c.text}</p>
+            <form class="course-form mt-5" data-course={c.id} novalidate>
+              <label class="sr-only" for={`c-${c.id}`}>Email for the {c.name} course</label>
+              <div class="flex gap-2 max-[380px]:flex-col">
+                <input id={`c-${c.id}`} type="email" required autocomplete="email" placeholder="you@example.com" class="h-[48px] min-w-0 flex-1 rounded-full border-[1.5px] border-green-900/40 bg-white px-4 text-[15px]" />
+                <button class="btn btn-green !min-h-[48px] shrink-0 !px-5" type="submit">Notify me</button>
+              </div>
+              <p class="msg mt-2 text-[14px]" role="status" aria-live="polite"></p>
+            </form>
+          </div>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+<script>
+  document.querySelectorAll<HTMLFormElement>('.course-form').forEach((f) => f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = f.querySelector('input')!, btn = f.querySelector('button')!, msg = f.querySelector<HTMLElement>('.msg')!;
+    if (!input.value || !input.checkValidity()) { msg.className = 'msg mt-2 text-[14px] text-red-600'; msg.textContent = 'Please enter a valid email.'; input.focus(); return; }
+    btn.disabled = true; btn.textContent = 'Sending…';
+    const r = await fetch('/api/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: input.value.trim(), tag: 'courses-waitlist', course: f.dataset.course }) }).catch(() => null);
+    if (r && r.ok) { f.innerHTML = '<p class="rounded-[16px] bg-yellow-300 px-4 py-3 text-[15px] font-semibold" role="status">Obrigada! You\'ll hear first when it opens.</p>'; return; }
+    btn.disabled = false; btn.textContent = 'Notify me';
+    msg.className = 'msg mt-2 text-[14px] text-red-600'; msg.textContent = 'Something went wrong. Please try again in a minute.';
+  }));
+</script>

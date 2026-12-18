@@ -3,17 +3,33 @@ import { E } from './server';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
-/** Simple branded layout: green header band, cream body, works in all mail apps */
-export function layout(title: string, bodyHtml: string, footer = '') {
-  return `<!doctype html><html><body style="margin:0;background:#FEF5CB;font-family:Inter,Arial,sans-serif;color:#1A4734">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FEF5CB;padding:24px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFDF2;border-radius:24px;overflow:hidden">
-<tr><td style="background:#1A4734;padding:22px 28px;color:#F7E89C;font-size:20px;font-weight:600;letter-spacing:.02em">in.portuguese</td></tr>
-<tr><td style="padding:32px 28px 8px"><h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;font-weight:600;color:#1A4734">${esc(title)}</h1>${bodyHtml}</td></tr>
-<tr><td style="padding:8px 28px 28px;font-size:13px;color:#4A5F55">${footer || 'Beijinhos,<br>Inês'}</td></tr>
-</table>
-<p style="font-size:12px;color:#4A5F55;margin:16px 0 0">in.portuguese · <a href="${E.SITE_URL}" style="color:#4A5F55">${E.SITE_URL.replace(/^https?:\/\//, '')}</a></p>
-</td></tr></table></body></html>`;
+const HEAD = `'Unbounded',Verdana,Arial,sans-serif`;
+const BODY = `Inter,'Helvetica Neue',Arial,sans-serif`;
+
+/**
+ * "A1 Faixa" layout from Inês's email designs: green band with the logo, a small yellow label,
+ * the headline and the intro; then the content on a paper card; links and © under the card.
+ * Built with tables and inline styles so it looks the same in Gmail, Outlook and Apple Mail.
+ */
+export function layout(o: { label: string; title: string; intro: string; body: string; signoff?: boolean }) {
+  const site = E.SITE_URL;
+  const sign = o.signoff === false ? '' : `<p style="margin:26px 0 0;font-size:15px;line-height:1.5">Até já,<br><span style="font-family:${HEAD};font-size:17px">Inês</span></p>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Unbounded:wght@300&display=swap" rel="stylesheet"><title>${esc(o.title)}</title></head>
+<body style="margin:0;padding:0;background:#FEF5CB;font-family:${BODY};color:#1A4734">
+<div style="display:none;max-height:0;overflow:hidden">${o.intro.replace(/<[^>]+>/g, '')}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FEF5CB"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td style="background:#1A4734;border-radius:24px 24px 0 0;padding:30px 34px 32px">
+<a href="${site}" style="text-decoration:none"><img src="${site}/img/email-logo.png" width="120" height="24" alt="in.portuguese" style="display:block;border:0"></a>
+<p style="margin:30px 0 8px;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#F7E89C">${esc(o.label)}</p>
+<h1 style="margin:0;font-family:${HEAD};font-weight:300;font-size:27px;line-height:1.15;text-transform:uppercase;color:#F7E89C">${esc(o.title)}</h1>
+<p style="margin:14px 0 0;font-size:15px;line-height:1.55;color:#FFFDF2">${o.intro}</p>
+</td></tr>
+<tr><td style="background:#FFFDF2;border-radius:0 0 24px 24px;padding:30px 34px 34px;font-size:15px;line-height:1.55">${o.body}${sign}</td></tr>
+<tr><td style="padding:22px 34px 0;font-size:12px;line-height:1.6;color:#4A5F55">
+<a href="https://www.instagram.com/in.portuguese/" style="color:#1A4734;font-weight:600;text-decoration:none">Instagram</a> &nbsp;·&nbsp; <a href="https://www.tiktok.com/@in.portuguese" style="color:#1A4734;font-weight:600;text-decoration:none">TikTok</a> &nbsp;·&nbsp; <a href="https://www.youtube.com/@in.portuguese" style="color:#1A4734;font-weight:600;text-decoration:none">YouTube</a><br>
+European Portuguese, the way it's spoken in Portugal.<br>© ${new Date().getFullYear()} Inês Olivia · <a href="${site}" style="color:#4A5F55">inportuguese.com</a>
+</td></tr></table></td></tr></table></body></html>`;
 }
 
 export async function sendMail(to: string, subject: string, html: string, text: string) {
@@ -26,6 +42,13 @@ export async function sendMail(to: string, subject: string, html: string, text: 
   return r.ok;
 }
 
-export const p = (t: string) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.55">${t}</p>`;
+export const p = (t: string) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.55">${t}</p>`;
+export const small = (t: string) => `<p style="margin:0 0 12px;font-size:13px;line-height:1.55;color:#4A5F55">${t}</p>`;
+/** Grey-bordered item box (a pack, a file) */
+export const item = (title: string, sub: string) =>
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border:1px solid #D9DCD8;border-radius:14px"><tr><td style="padding:14px 18px"><p style="margin:0;font-size:15px;font-weight:600">${esc(title)}</p><p style="margin:2px 0 0;font-size:13px;color:#4A5F55">${esc(sub)}</p></td></tr></table>`;
+/** The sign-in code, large, on a yellow tile */
+export const codeBox = (code: string) =>
+  `<p style="margin:0 0 18px"><span style="display:inline-block;background:#FEF5CB;border-radius:14px;padding:12px 22px;font-family:${HEAD};font-size:30px;letter-spacing:.3em;color:#1A4734">${code}</span></p>`;
 export const button = (href: string, label: string) =>
-  `<p style="margin:22px 0"><a href="${href}" style="display:inline-block;background:#1A4734;color:#FFF6D6;text-decoration:none;font-weight:600;padding:14px 24px;border-radius:99px">${esc(label)}</a></p>`;
+  `<p style="margin:6px 0 22px"><a href="${href}" style="display:inline-block;background:#1A4734;color:#F7E89C;text-decoration:none;font-weight:600;font-size:14px;padding:13px 22px;border-radius:99px">${esc(label)} &rarr;</a></p>`;

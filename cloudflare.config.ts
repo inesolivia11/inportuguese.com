@@ -13,6 +13,7 @@ export default defineConfig({
       REPLY_TO: bindings.text('olivia@inportuguese.com'),
       KIT_TAG_FREE_PDF: bindings.text('27550644'),
       KIT_TAG_WAITLIST: bindings.text('27550645'),
+      KIT_TAG_COURSES: bindings.text('27558650'),
       DB: bindings.d1({ id: '75a11070-d49d-4be8-92ca-66d31a1ea852', name: 'inportuguese' }),
       FILES: bindings.r2({ name: 'inportuguese-files' }),
       KIT_API_KEY: bindings.secret(),

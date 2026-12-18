@@ -1,0 +1,23 @@
+---
+// Right-hand column of the Student area (stacks under the list on phones).
+const { next = false } = Astro.props;
+---
+<aside class="space-y-5">
+  {next ? (
+    <div class="rounded-[var(--radius-card)] bg-yellow-300 p-7">
+      <p class="text-[17px] font-semibold">Ready for the next step?</p>
+      <p class="mt-2 text-[15px]">New packs pick up where the last one ends.</p>
+      <a href="/classroom/" class="mt-4 inline-block font-semibold underline underline-offset-4">Browse the Classroom&nbsp;→</a>
+    </div>
+  ) : (
+    <div class="rounded-[var(--radius-card)] bg-yellow-300 p-7">
+      <h2 class="h-display text-[24px]">Your lessons</h2>
+      <p class="mt-2 text-[15px]">Book your next lesson or change a time through the booking page.</p>
+      <a href="/lessons/" class="btn btn-green mt-5 w-full">Book a lesson</a>
+    </div>
+  )}
+  <div class="rounded-[var(--radius-card)] border border-green-900/20 p-7">
+    <p class="font-semibold">Something missing?</p>
+    <p class="mt-2 text-[15px]">Write to me at <a href="mailto:olivia@inportuguese.com" class="underline underline-offset-4">olivia@inportuguese.com</a> and I'll sort it out.</p>
+  </div>
+</aside>
