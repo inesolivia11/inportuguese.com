@@ -2,7 +2,11 @@
 import Base from '../layouts/Base.astro';
 import PageHero from '../components/PageHero.astro';
 import Faq from '../components/Faq.astro';
-const WA = 'https://wa.me/351936398373';
+import { getContent } from '../lib/content';
+export const prerender = false;
+const c = await getContent();
+const WA = c['site.booking_url'];
+const PRICES = c['site.prices_pdf'];
 const types = [
   { name: 'Regular class', tag: 'Private · Google Meet', text: 'Consistent lessons once or twice a week, structured to help you progress steadily with grammar, vocabulary and communication.' },
   { name: 'Conversational class', tag: 'Private · Google Meet', text: 'Mainly speaking practice, to build confidence and sound more natural in everyday situations. For learners who can already hold a basic conversation.' },
@@ -16,10 +20,10 @@ const steps = [
 ];
 ---
 <Base title="Private lessons · in.portuguese" active="Lessons">
-  <PageHero kicker="Private lessons" title="Learn one-to-one with Inês" intro="Online lessons built around your goal: moving to Portugal, talking with family, or finally following what people say on the street." img="/img/9651.webp" alt="Inês smiling on a stone balcony">
+  <PageHero kicker="Private lessons" title={c['lessons.title']} intro={c['lessons.intro']} img={c['lessons.photo']} alt="Inês, teacher of European Portuguese">
     <div class="mt-8 flex flex-col gap-3 sm:flex-row">
       <a href={WA} class="btn btn-yellow" target="_blank" rel="noopener">Book a free intro call <span class="sr-only">(opens in a new tab)</span></a>
-      <a href="/docs/prices.pdf" class="btn btn-outline-light" target="_blank" rel="noopener">See prices and conditions (PDF)</a>
+      <a href={PRICES} class="btn btn-outline-light" target="_blank" rel="noopener">See prices and conditions (PDF)</a>
     </div>
   </PageHero>
 
@@ -27,7 +31,7 @@ const steps = [
     <div class="wrap">
       <p class="kicker text-ink-muted">Class options</p>
       <h2 id="types" class="h-display mt-3 text-[32px] lg:text-[44px]">Choose what fits your goals</h2>
-      <p class="mt-3 max-w-[620px] text-[17px] text-ink-muted">All classes are online. Prices and packages are in the <a href="/docs/prices.pdf" class="font-semibold text-green-900 underline underline-offset-4" target="_blank" rel="noopener">prices PDF</a>, with savings of up to 10% on packages.</p>
+      <p class="mt-3 max-w-[620px] text-[17px] text-ink-muted">All classes are online. Prices and packages are in the <a href={PRICES} class="font-semibold text-green-900 underline underline-offset-4" target="_blank" rel="noopener">prices PDF</a>, with savings of up to 10% on packages.</p>
       <ul class="mt-10 grid gap-6 md:grid-cols-2">
         {types.map((t) => (
           <li class="card flex flex-col p-7">

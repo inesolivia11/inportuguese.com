@@ -18,7 +18,8 @@ export const POST: APIRoute = async ({ request }) => {
     return json({ error: 'wrong_code' }, 400);
   }
   await E.DB.prepare('DELETE FROM login_codes WHERE email = ?').bind(email).run();
-  const user = await E.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first<{ id: number }>();
+  const user = await E.DB.prepare('SELECT id, is_admin FROM users WHERE email = ?').bind(email).first<{ id: number; is_admin: number }>();
   if (!user) return json({ error: 'no_account' }, 400);
-  return new Response(JSON.stringify({ ok: true }), { headers: { 'content-type': 'application/json', 'set-cookie': await createSession(user.id) } });
+  await E.DB.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').bind(now(), user.id).run();
+  return new Response(JSON.stringify({ ok: true, admin: !!user.is_admin }), { headers: { 'content-type': 'application/json', 'set-cookie': await createSession(user.id) } });
 };

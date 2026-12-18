@@ -3,11 +3,12 @@ import Student from '../../layouts/Student.astro';
 import StudentAside from '../../components/StudentAside.astro';
 import { currentUser } from '../../lib/server';
 import { purchasesFor, fmtDate, fmtSize } from '../../lib/student';
-import { coverFor } from '../../data/packs';
+import { getPacks } from '../../lib/packs';
 export const prerender = false;
 const user = await currentUser(Astro.request);
 if (!user) return Astro.redirect('/sign-in/?next=/student/purchases/');
 const purchases = await purchasesFor(user);
+const covers = Object.fromEntries((await getPacks(true)).map((x) => [x.slug, x]));
 const failed = Number(Astro.url.searchParams.get('failed')) || 0;
 const noReceipt = Astro.url.searchParams.get('receipt') === 'missing';
 ---
@@ -28,10 +29,10 @@ const noReceipt = Astro.url.searchParams.get('receipt') === 'missing';
         {purchases.map((p) => (
           <li class="overflow-hidden rounded-[var(--radius-card)] border border-green-900/20 bg-paper/60">
             <div class="flex items-center gap-4 p-5 sm:p-6">
-              <span class={`relative h-[72px] w-[60px] shrink-0 rounded-[12px] ${coverFor(p.level)}`}>{p.level && <span class="absolute left-2 top-2 rounded-full bg-yellow-300 px-1.5 text-[11px] font-bold">{p.level}</span>}</span>
+              <span class={`relative h-[72px] w-[60px] shrink-0 overflow-hidden rounded-[12px] ${covers[p.slug]?.cover ?? 'bg-green-900'}`}>{covers[p.slug]?.coverImage && <img src={`/${covers[p.slug].coverImage}`} alt="" class="absolute inset-0 h-full w-full object-cover" />}{p.level && <span class="absolute left-2 top-2 rounded-full bg-yellow-300 px-1.5 text-[11px] font-bold">{p.level}</span>}</span>
               <div class="min-w-0">
                 <h2 class="text-[18px] font-semibold leading-snug">{p.title}</h2>
-                <p class="text-[14px] text-ink-muted">Bought {fmtDate(p.created_at)} · <a href={`/api/receipt?pack=${encodeURIComponent(p.slug)}`} class="underline underline-offset-4 hover:text-green-900">Receipt</a></p>
+                <p class="text-[14px] text-ink-muted">{p.paid ? <>Bought {fmtDate(p.created_at)} · <a href={`/api/receipt?pack=${encodeURIComponent(p.slug)}`} class="underline underline-offset-4 hover:text-green-900">Receipt</a></> : <>Added by Inês · {fmtDate(p.created_at)}</>}</p>
               </div>
             </div>
             <ul class="divide-y divide-green-900/15 border-t border-green-900/15">

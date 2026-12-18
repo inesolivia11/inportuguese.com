@@ -1,0 +1,55 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import { E } from '../../../lib/server';
+import { requireAdmin, ptDate } from '../../../lib/admin';
+export const prerender = false;
+const me = await requireAdmin(Astro.request);
+if (!me) return Astro.redirect('/sign-in/?next=/admin/alunos/');
+const q = (Astro.url.searchParams.get('q') ?? '').trim();
+const like = `%${q}%`;
+const rows = (await E.DB.prepare(
+  `SELECT u.id, u.email, u.name, u.last_login_at, u.created_at,
+     (SELECT COUNT(*) FROM shares s WHERE s.user_id = u.id) AS files,
+     (SELECT COUNT(*) FROM shares s WHERE s.user_id = u.id AND s.downloaded_at IS NULL) AS unseen,
+     (SELECT COUNT(DISTINCT product_slug) FROM purchases p WHERE p.user_id = u.id) AS packs
+   FROM users u WHERE u.is_admin = 0 AND (? = '' OR u.email LIKE ? OR u.name LIKE ?)
+   ORDER BY COALESCE(u.last_login_at, u.created_at) DESC LIMIT 500`
+).bind(q, like, like).all<{ id: number; email: string; name: string | null; last_login_at: number | null; created_at: number; files: number; unseen: number; packs: number }>()).results;
+---
+<Admin title="Alunos" active="Alunos">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <h1 class="h-display text-[34px] lg:text-[44px]">Alunos</h1>
+    <a href="/admin/alunos/novo/" class="btn btn-green">+ Adicionar aluno</a>
+  </div>
+  <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+    <form class="relative w-full max-w-[380px]" role="search">
+      <svg class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <label class="sr-only" for="q">Procurar</label>
+      <input id="q" name="q" value={q} placeholder="Nome ou email" class="a-field !pl-11" />
+    </form>
+    <p class="text-[15px] text-ink-muted">{rows.length} {rows.length === 1 ? 'aluno' : 'alunos'}</p>
+  </div>
+  {rows.length === 0 ? (
+    <div class="a-card mt-6 grid place-items-center px-6 py-16 text-center">
+      <h2 class="h-display text-[24px]">{q ? 'Nenhum aluno encontrado' : 'Ainda sem alunos'}</h2>
+      <p class="mt-2 max-w-[420px] text-ink-muted">{q ? 'Experimente outro nome ou email.' : 'Quem comprar um pack aparece aqui automaticamente. Para alunos das aulas, adicione-os à mão.'}</p>
+      {!q && <a href="/admin/alunos/novo/" class="btn btn-green mt-6">+ Adicionar aluno</a>}
+    </div>
+  ) : (
+    <ul class="a-card mt-6 divide-y divide-green-900/12 overflow-hidden">
+      {rows.map((r) => (
+        <li>
+          <a href={`/admin/alunos/${r.id}/`} class="flex flex-wrap items-center gap-x-6 gap-y-1 px-5 py-4 hover:bg-white sm:px-6">
+            <span class="min-w-0 flex-1 basis-[220px]"><b class="block truncate text-[16px]">{r.name || r.email}</b>{r.name && <span class="block truncate text-[14px] text-ink-muted">{r.email}</span>}</span>
+            <span class="basis-[200px] text-[14px] text-ink-muted">{r.files} {r.files === 1 ? 'ficheiro' : 'ficheiros'} · {r.last_login_at ? `última entrada ${ptDate(r.last_login_at, false)}` : 'nunca entrou'}</span>
+            <span class="flex basis-[200px] flex-wrap gap-2">
+              {r.unseen > 0 && <span class="a-tag bg-yellow-300">{r.unseen} por abrir</span>}
+              {r.packs > 0 && <span class="a-tag border border-green-900">Cliente</span>}
+            </span>
+            <span aria-hidden="true" class="text-[18px]">›</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  )}
+</Admin>

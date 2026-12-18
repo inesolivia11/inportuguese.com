@@ -1,0 +1,18 @@
+---
+// A pack's cover: Inês's uploaded image if she added one, otherwise the brand colour block with the short name.
+import { coverText, type Pack } from '../lib/packs';
+interface Props { p: Pack; big?: boolean; class?: string }
+const { p, big = false, class: cls = '' } = Astro.props;
+---
+<div class:list={['relative overflow-hidden', p.coverImage ? 'bg-green-900' : p.cover, cls]}>
+  {p.coverImage ? (
+    <img src={`/${p.coverImage}`} alt={`Cover of ${p.title}`} class="absolute inset-0 h-full w-full object-cover" loading={big ? 'eager' : 'lazy'} />
+  ) : (
+    <>
+      <p class:list={['h-display absolute top-1/2 -translate-y-1/2 leading-none', coverText(p.cover), big ? 'left-10 right-10 text-[44px] lg:text-[64px]' : 'left-6 right-6 text-[30px]']}>{p.short}</p>
+      <span class:list={['absolute left-1/2 -translate-x-1/2 rounded-[50%] bg-leaf-500/60', big ? '-bottom-28 h-56 w-[62%]' : '-bottom-24 h-36 w-[85%]']}></span>
+    </>
+  )}
+  <span class:list={['absolute rounded-full bg-yellow-300 font-semibold text-green-900', big ? 'left-6 top-6 px-3 py-1 text-[14px]' : 'left-4 top-4 px-3 py-0.5 text-[13px]']}>{p.level}</span>
+  {p.audio && !big && <span class="absolute right-4 top-4 rounded-full bg-cream-50/90 px-3 py-0.5 text-[12px] font-semibold text-green-900">Audio included</span>}
+</div>

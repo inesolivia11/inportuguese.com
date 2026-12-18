@@ -2,8 +2,11 @@
 // Link-in-bio page for Instagram and TikTok: one centred column, green, no main menu.
 import Base from '../layouts/Base.astro';
 import Logo from '../components/Logo.astro';
-import { packs } from '../data/packs';
-const newest = packs[0];
+import { E } from '../lib/server';
+import { getContent } from '../lib/content';
+export const prerender = false;
+const c = await getContent(['links.']);
+const newest = await E.DB.prepare('SELECT slug, title FROM products WHERE active = 1 ORDER BY created_at DESC LIMIT 1').first<{ slug: string; title: string }>();
 ---
 <Base title="in.portuguese · links" description="European Portuguese, the way it's spoken in Portugal. Free PDF, packs and private lessons with Inês." bare>
   <div class="on-green min-h-svh bg-green-900 text-cream-50">
@@ -13,14 +16,14 @@ const newest = packs[0];
         <path d="M0 62 C 130 20, 250 90, 400 36 L400 92 C 250 130, 140 70, 0 115Z" fill="#7EA357" opacity=".85"/>
       </svg>
       <div class="relative mx-auto max-w-[480px] px-5 text-center">
-        <img src="/img/9415.webp" alt="Inês, teacher of European Portuguese" class="mx-auto h-[120px] w-[120px] rounded-full border-4 border-yellow-300 object-cover object-[50%_22%]" />
+        <img src={c['links.photo']} alt="Inês, teacher of European Portuguese" class="mx-auto h-[120px] w-[120px] rounded-full border-4 border-yellow-300 object-cover object-[50%_22%]" />
         <h1 class="mt-6"><span class="sr-only">in.portuguese by Inês</span><Logo class="mx-auto w-[210px] text-yellow-300" /></h1>
         <p class="mx-auto mt-5 max-w-[320px] text-[17px]">European Portuguese, the way it's spoken in Portugal.</p>
       </div>
     </div>
     <div class="mx-auto max-w-[480px] space-y-3 px-5 pb-14 pt-10">
       <a href="/free/" class="block rounded-[24px] bg-yellow-300 px-6 py-4 text-green-900 transition-transform hover:-translate-y-0.5"><span class="kicker block text-[12px] font-semibold">Free PDF</span><span class="block text-[17px] font-semibold">European Portuguese Resources</span></a>
-      <a href={`/classroom/${newest.slug}/`} class="block rounded-[24px] bg-cream-50 px-6 py-4 text-green-900 transition-transform hover:-translate-y-0.5"><span class="kicker block text-[12px] font-semibold">New in the Classroom</span><span class="block text-[17px] font-semibold">{newest.title}</span></a>
+      {newest && <a href={`/classroom/${newest.slug}/`} class="block rounded-[24px] bg-cream-50 px-6 py-4 text-green-900 transition-transform hover:-translate-y-0.5"><span class="kicker block text-[12px] font-semibold">New in the Classroom</span><span class="block text-[17px] font-semibold">{newest.title}</span></a>}
       <a href="/lessons/" class="block rounded-[24px] border-[1.5px] border-cream-50/70 px-6 py-4 text-[17px] font-semibold hover:bg-white/5">Private lessons</a>
       <a href="/classroom/" class="block rounded-[24px] border-[1.5px] border-cream-50/70 px-6 py-4 text-[17px] font-semibold hover:bg-white/5">The Classroom</a>
       <a href="/" class="block rounded-[24px] border-[1.5px] border-cream-50/70 px-6 py-4 text-[17px] font-semibold hover:bg-white/5">Website</a>

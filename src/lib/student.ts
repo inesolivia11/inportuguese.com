@@ -1,7 +1,7 @@
 import { E, type User } from './server';
 
 export type FileRow = { id: number; name: string; kind: string; size: number; created_at: number };
-export type Purchase = { slug: string; title: string; level: string | null; created_at: number; files: FileRow[] };
+export type Purchase = { slug: string; title: string; level: string | null; created_at: number; paid: number; files: FileRow[] };
 export type Share = FileRow & { share_id: number; note: string | null; downloaded_at: number | null; shared_at: number };
 
 export const fmtDate = (t: number) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -13,7 +13,7 @@ export function fmtSize(b: number) {
 
 export async function purchasesFor(user: User): Promise<Purchase[]> {
   const rows = (await E.DB.prepare(
-    `SELECT p.product_slug AS slug, pr.title, pr.level, p.created_at FROM purchases p JOIN products pr ON pr.slug = p.product_slug
+    `SELECT p.product_slug AS slug, pr.title, pr.level, MIN(p.created_at) AS created_at, MAX(CASE WHEN p.stripe_session_id LIKE 'cs_%' THEN 1 ELSE 0 END) AS paid FROM purchases p JOIN products pr ON pr.slug = p.product_slug
      WHERE p.user_id = ? GROUP BY p.product_slug ORDER BY p.created_at DESC`
   ).bind(user.id).all<Omit<Purchase, 'files'>>()).results;
   const out: Purchase[] = [];

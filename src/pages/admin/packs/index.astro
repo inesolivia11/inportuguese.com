@@ -1,0 +1,33 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import { E } from '../../../lib/server';
+import { requireAdmin } from '../../../lib/admin';
+import { getPacks } from '../../../lib/packs';
+export const prerender = false;
+if (!(await requireAdmin(Astro.request))) return Astro.redirect('/sign-in/?next=/admin/packs/');
+const packs = await getPacks(true);
+const stats = Object.fromEntries((await E.DB.prepare(
+  `SELECT pr.slug, (SELECT COUNT(*) FROM product_files pf WHERE pf.product_slug = pr.slug) AS files,
+     (SELECT COUNT(*) FROM purchases p WHERE p.product_slug = pr.slug AND p.stripe_session_id NOT LIKE 'manual:%') AS sales FROM products pr`
+).all<{ slug: string; files: number; sales: number }>()).results.map((r) => [r.slug, r]));
+---
+<Admin title="Packs" active="Packs">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <h1 class="h-display text-[34px] lg:text-[44px]">Packs</h1>
+    <a href="/admin/packs/novo/" class="btn btn-green">+ Novo pack</a>
+  </div>
+  <p class="mt-2 text-[15px] text-ink-muted">O que aparece no Classroom. A ordem aqui é a ordem no site.</p>
+  <ul class="a-card mt-6 divide-y divide-green-900/12 overflow-hidden">
+    {packs.map((p) => (
+      <li>
+        <a href={`/admin/packs/${p.slug}/`} class="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-4 hover:bg-white sm:px-6">
+          <span class={`relative h-[60px] w-[50px] shrink-0 overflow-hidden rounded-[10px] ${p.cover}`}>{p.coverImage && <img src={`/${p.coverImage}`} alt="" class="absolute inset-0 h-full w-full object-cover" />}</span>
+          <span class="min-w-0 flex-1 basis-[220px]"><b class="block text-[16px]">{p.title}</b><span class="text-[14px] text-ink-muted">{p.level || 'sem nível'} · {p.price} · {stats[p.slug]?.files ?? 0} ficheiros · {stats[p.slug]?.sales ?? 0} vendas</span></span>
+          {p.active ? <span class="a-tag bg-[#E9EDCF]">No site</span> : <span class="a-tag bg-yellow-300">Escondido</span>}
+          {(stats[p.slug]?.files ?? 0) === 0 && <span class="a-tag border border-red-600 text-red-600">Sem ficheiros</span>}
+          <span aria-hidden="true" class="text-[18px]">›</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</Admin>

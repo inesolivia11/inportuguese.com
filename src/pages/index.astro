@@ -3,11 +3,15 @@ import Base from '../layouts/Base.astro';
 import Diorama from '../components/Diorama.astro';
 import Newsletter from '../components/Newsletter.astro';
 import Faq from '../components/Faq.astro';
-import { packs, coverText } from '../data/packs';
+import PackCard from '../components/PackCard.astro';
+import { getPacks } from '../lib/packs';
+import { getContent } from '../lib/content';
+export const prerender = false;
+const [packs, c] = await Promise.all([getPacks().then((x) => x.slice(0, 3)), getContent()]);
 ---
 <Base intro>
   <!-- HERO: the 3D Lisbon street -->
-  <Diorama />
+  <Diorama c={c} />
 
   <!-- PACKS -->
   <section class="section" aria-labelledby="packs-title">
@@ -20,23 +24,7 @@ import { packs, coverText } from '../data/packs';
         <a href="/classroom" class="font-semibold underline decoration-sage-600 underline-offset-4 hover:decoration-green-900">See all packs →</a>
       </div>
       <ul class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {packs.map((p) => (
-          <li>
-            <a href={`/classroom/${p.slug}`} class="group card block overflow-hidden transition-transform hover:-translate-y-1">
-              <div class={`relative aspect-[4/3] overflow-hidden ${p.cover}`}>
-                <span class="absolute left-4 top-4 rounded-full bg-yellow-300 px-3 py-0.5 text-[13px] font-semibold text-green-900">{p.level}</span>
-                <p class={`h-display absolute left-6 right-6 top-1/2 -translate-y-1/2 text-[30px] leading-none ${coverText(p.cover)}`}>{p.short}</p>
-                <span class="absolute -bottom-24 left-1/2 h-36 w-[85%] -translate-x-1/2 rounded-[50%] bg-leaf-500/60 blur-[2px]"></span>
-              </div>
-              <div class="p-6">
-                <p class="kicker text-[11px] text-ink-muted">{p.kind}</p>
-                <h3 class="mt-2 text-[19px] font-semibold leading-snug">{p.title}</h3>
-                <p class="mt-2 text-[15px] text-ink-muted">{p.blurb}</p>
-                <p class="mt-4 font-display text-[22px]">{p.price}</p>
-              </div>
-            </a>
-          </li>
-        ))}
+        {packs.map((p) => <li><PackCard p={p} /></li>)}
       </ul>
     </div>
   </section>
@@ -52,7 +40,7 @@ import { packs, coverText } from '../data/packs';
         <span class="font-display text-[64px] font-light leading-none lg:text-[80px]">5.0</span>
         <div>
           <span class="text-[22px] tracking-[2px] text-[#F5B700]" aria-hidden="true">★★★★★</span>
-          <p class="text-[17px]">Based on <b>38 reviews</b></p>
+          <p class="text-[17px]">Based on <b>{c['site.review_count']} reviews</b></p>
         </div>
       </div>
       <div id="review-wall" class="mt-10"><!-- curved review wall: filled from the reviews list --></div>
@@ -62,7 +50,7 @@ import { packs, coverText } from '../data/packs';
           <span><svg viewBox="0 0 2 2" preserveAspectRatio="none"><rect width="2" height="1" fill="#fff"/><rect y="1" width="2" height="1" fill="#DC143C"/></svg></span>
           <span><svg viewBox="0 0 19 13" preserveAspectRatio="none"><rect width="19" height="13" fill="#fff"/><g fill="#B22234"><rect width="19" height="1"/><rect y="2" width="19" height="1"/><rect y="4" width="19" height="1"/><rect y="6" width="19" height="1"/><rect y="8" width="19" height="1"/><rect y="10" width="19" height="1"/><rect y="12" width="19" height="1"/></g><rect width="8" height="7" fill="#3C3B6E"/></svg></span>
         </span>
-        <span class="min-w-0 flex-1 text-[17px] font-semibold">Read all 38 reviews</span>
+        <span class="min-w-0 flex-1 text-[17px] font-semibold">Read all {c['site.review_count']} reviews</span>
         <span class="more-go" aria-hidden="true"><span class="lbl">Open</span>→</span>
       </a>
     </div>
@@ -75,11 +63,11 @@ import { packs, coverText } from '../data/packs';
       <path d="M0 210 C 280 80, 560 60, 1100 30" stroke="#7EA357" stroke-width="26" fill="none"/>
     </svg>
     <div class="wrap section relative grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
-      <img src="/img/9651.webp" alt="Inês smiling on a stone balcony" class="aspect-[4/3] w-full rounded-[32px] object-cover object-[50%_35%]" loading="eager" />
+      <img src={c['home.lessons_photo']} alt="Inês, teacher of European Portuguese" class="aspect-[4/3] w-full rounded-[32px] object-cover object-[50%_35%]" loading="lazy" />
       <div>
         <p class="kicker text-cream-50/80">Private lessons</p>
-        <h2 class="h-display mt-4 text-[34px] text-yellow-300 lg:text-[52px]">Prefer to learn one-to-one?</h2>
-        <p class="mt-5 text-[17px] text-cream-50/90">Online lessons built around your goal: moving to Portugal, talking with family, or finally following what people say on the street.</p>
+        <h2 class="h-display mt-4 text-[34px] text-yellow-300 lg:text-[52px]">{c['home.lessons_title']}</h2>
+        <p class="mt-5 text-[17px] text-cream-50/90">{c['home.lessons_text']}</p>
         <ul class="mt-6 space-y-3 text-[16px]">
           <li class="flex gap-3"><span class="text-yellow-300" aria-hidden="true">✓</span>One-to-one lessons online, on Google Meet</li>
           <li class="flex gap-3"><span class="text-yellow-300" aria-hidden="true">✓</span>Your own worksheets and homework after each lesson</li>

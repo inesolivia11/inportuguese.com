@@ -1,0 +1,49 @@
+---
+// Inês's dashboard frame: green bar with the logo + ADMIN, sections, "Ver o site" and "Sair".
+import '../styles/global.css';
+import Logo from '../components/Logo.astro';
+interface Props { title: string; active: 'Alunos' | 'Packs' | 'Textos' }
+const { title, active } = Astro.props;
+const nav = [['Alunos', '/admin/alunos/'], ['Packs', '/admin/packs/'], ['Textos', '/admin/textos/', 'Textos e imagens']];
+const flash = Astro.url.searchParams.get('ok');
+---
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>{title} · Admin · in.portuguese</title>
+    <link rel="icon" href="/img/icon.png" />
+  </head>
+  <body class="min-h-svh bg-cream-50">
+    <header class="on-green bg-green-900 text-cream-50">
+      <div class="wrap flex min-h-[64px] flex-wrap items-center gap-x-8 gap-y-2 py-2">
+        <a href="/admin/" class="flex items-center gap-2.5 text-yellow-300" aria-label="Painel in.portuguese"><Logo class="w-[130px]" /><span class="rounded-full bg-yellow-300 px-2 py-0.5 text-[11px] font-bold tracking-[.12em] text-green-900">ADMIN</span></a>
+        <nav class="order-3 flex w-full gap-6 overflow-x-auto sm:order-none sm:w-auto" aria-label="Painel">
+          {nav.map(([k, h, l]) => <a href={h} aria-current={active === k ? 'page' : undefined} class:list={['shrink-0 border-b-2 py-2 text-[15px] font-semibold', active === k ? 'border-yellow-300 text-cream-50' : 'border-transparent text-cream-50/80 hover:text-cream-50']}>{l ?? k}</a>)}
+        </nav>
+        <div class="ml-auto flex items-center gap-5 text-[14px]">
+          <a href="/" target="_blank" rel="noopener" class="hover:text-yellow-300">Ver o site ↗</a>
+          <form method="post" action="/api/auth/sign-out"><button class="hover:text-yellow-300">Sair</button></form>
+        </div>
+      </div>
+    </header>
+    <main class="wrap pb-20 pt-8 lg:pt-10">
+      {flash && <p class="mb-6 flex items-center gap-2 rounded-full bg-green-900 px-5 py-3 text-[15px] font-medium text-cream-50" role="status"><span aria-hidden="true">✓</span>{flash}</p>}
+      <slot />
+    </main>
+  </body>
+</html>
+<style is:global>
+  .a-card { background: var(--color-paper); border: 1px solid rgb(26 71 52 / .15); border-radius: var(--radius-card); }
+  .a-field { height: 48px; width: 100%; border-radius: 999px; border: 1.5px solid rgb(26 71 52 / .45); background: #fff; padding: 0 1.1rem; font-size: 16px; }
+  textarea.a-field { height: auto; min-height: 110px; border-radius: 20px; padding: .75rem 1.1rem; line-height: 1.55; }
+  select.a-field { appearance: auto; }
+  .a-field:focus { border-color: var(--color-green-900); }
+  .a-label { display: block; font-size: 15px; font-weight: 600; margin-bottom: .4rem; }
+  .a-help { font-size: 13px; color: var(--color-ink-muted); margin-top: .35rem; }
+  .a-btn-line { border: 1.5px solid var(--color-green-900); }
+  .a-btn-line:hover { background: #fff; }
+  .a-tag { display: inline-flex; align-items: center; gap: .3rem; border-radius: 999px; padding: .1rem .6rem; font-size: 12px; font-weight: 600; }
+</style>

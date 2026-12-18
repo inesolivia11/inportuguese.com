@@ -5,6 +5,7 @@ import type { APIRoute } from 'astro';
 import { E, json, cleanEmail, EMAIL_RE, rateLimit, clientIp, sameOrigin } from '../../lib/server';
 import { kitSubscribe } from '../../lib/kit';
 import { sendMail, layout, p, button } from '../../lib/mail';
+import { getContent } from '../../lib/content';
 
 export const prerender = false;
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1'];
@@ -36,7 +37,8 @@ export const POST: APIRoute = async ({ request }) => {
     return json({ ok: true });
   }
 
-  const pdf = `${E.SITE_URL}/downloads/european-portuguese-resources-k7q2.pdf`;
+  const pdfPath = (await getContent(['free.pdf']))['free.pdf'];
+  const pdf = `${E.SITE_URL}${pdfPath}`;
   const sent = await sendMail(email, 'Your free PDF: European Portuguese Resources',
     layout({ label: 'Free PDF', title: 'Your free PDF is here', intro: 'Obrigada for signing up! Here are my favourite podcasts, shows, apps and books for learning the Portuguese of Portugal.',
       body: button(pdf, 'Download the PDF') + p('Boa sorte with your Portuguese!') }),

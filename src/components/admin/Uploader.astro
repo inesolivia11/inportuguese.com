@@ -1,0 +1,59 @@
+---
+// A drop zone + button. Uploads each chosen file with a progress bar, then puts the results in a hidden
+// input (JSON) and, if `autosubmit`, submits the surrounding form.
+interface Props { to: 'private' | 'media'; name: string; accept?: string; multiple?: boolean; label?: string; autosubmit?: boolean }
+const { to, name, accept = '', multiple = false, label = 'Escolher ficheiro', autosubmit = false } = Astro.props;
+---
+<div class="uploader" data-to={to} data-auto={autosubmit ? '1' : ''}>
+  <input type="hidden" name={name} class="up-out" />
+  <label class="up-drop flex cursor-pointer flex-col items-center justify-center gap-1 rounded-[20px] border-[1.5px] border-dashed border-green-900/35 bg-paper px-5 py-6 text-center hover:border-green-900">
+    <input type="file" class="sr-only" accept={accept} multiple={multiple} />
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
+    <span class="text-[15px] font-semibold">{label}</span>
+    <span class="text-[13px] text-ink-muted">ou arraste para aqui · até 95 MB</span>
+  </label>
+  <ul class="up-list mt-3 space-y-2 text-[14px]"></ul>
+</div>
+<script>
+  type Out = Record<string, unknown>;
+  function upload(file: File, to: string, onProgress: (p: number) => void): Promise<Out> {
+    return new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest();
+      x.open('PUT', `/api/admin/upload?to=${to}&name=${encodeURIComponent(file.name)}`);
+      x.setRequestHeader('content-type', file.type || 'application/octet-stream');
+      x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+      x.onload = () => { try { const d = JSON.parse(x.responseText); x.status < 300 ? resolve(d) : reject(d.error || 'erro'); } catch { reject('erro'); } };
+      x.onerror = () => reject('rede');
+      x.send(file);
+    });
+  }
+  const MSG: Record<string, string> = { too_big: 'Ficheiro demasiado grande (máx. 95 MB).', type: 'Tipo de ficheiro não aceite aqui.', rede: 'Sem ligação. Tente outra vez.' };
+  document.querySelectorAll<HTMLElement>('.uploader').forEach((box) => {
+    const input = box.querySelector<HTMLInputElement>('input[type=file]')!, out = box.querySelector<HTMLInputElement>('.up-out')!;
+    const list = box.querySelector('.up-list')!, drop = box.querySelector<HTMLElement>('.up-drop')!;
+    const results: Out[] = [];
+    async function handle(files: FileList | File[]) {
+      const arr = [...files]; if (!arr.length) return;
+      const form = box.closest('form');
+      const submit = form?.querySelector<HTMLButtonElement>('button[type=submit]');
+      if (submit) submit.disabled = true;
+      await Promise.all(arr.map(async (f) => {
+        const li = document.createElement('li');
+        li.innerHTML = `<div class="flex justify-between gap-3"><span class="truncate"></span><span class="pct shrink-0 text-ink-muted">0%</span></div><div class="mt-1 h-1.5 overflow-hidden rounded-full bg-green-900/10"><div class="bar h-full w-0 rounded-full bg-green-900 transition-[width]"></div></div>`;
+        li.querySelector('.truncate')!.textContent = f.name; list.append(li);
+        try {
+          const r = await upload(f, box.dataset.to!, (p) => { li.querySelector<HTMLElement>('.bar')!.style.width = `${Math.round(p * 100)}%`; li.querySelector('.pct')!.textContent = `${Math.round(p * 100)}%`; });
+          results.push(r); li.querySelector('.pct')!.textContent = '✓ carregado';
+        } catch (e) { li.querySelector('.pct')!.textContent = MSG[String(e)] ?? 'Erro no envio'; li.classList.add('text-red-600'); }
+      }));
+      out.value = JSON.stringify(results);
+      if (submit) submit.disabled = false;
+      if (box.dataset.auto && results.length && form) form.requestSubmit();
+      box.dispatchEvent(new CustomEvent('uploaded', { detail: results, bubbles: true }));
+    }
+    input.addEventListener('change', () => handle(input.files!));
+    drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('border-green-900'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('border-green-900'));
+    drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('border-green-900'); handle(e.dataTransfer!.files); });
+  });
+</script>

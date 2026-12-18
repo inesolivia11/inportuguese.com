@@ -4,7 +4,10 @@ import PageHero from '../../components/PageHero.astro';
 import PackCard from '../../components/PackCard.astro';
 import Newsletter from '../../components/Newsletter.astro';
 import Courses from '../../components/Courses.astro';
-import { packs, levels } from '../../data/packs';
+import { getPacks, levelsOf } from '../../lib/packs';
+export const prerender = false;
+const packs = await getPacks();
+const levels = levelsOf(packs);
 ---
 <Base title="Classroom · in.portuguese" active="Classroom">
   <PageHero kicker="The Classroom" title="Packs to learn at your own pace" intro="Worksheets, flashcards and audio made from real lessons. Pay once, keep them forever in your Student area." />
@@ -16,7 +19,7 @@ import { packs, levels } from '../../data/packs';
         <button class="chip" data-f="free" aria-pressed="false">Free only</button>
       </div>
       <ul class="packs mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {packs.map((p) => <li data-level={p.level} data-free={p.free ? '1' : '0'}><PackCard p={p} /></li>)}
+        {packs.map((p) => <li data-level={p.level} data-free={p.priceCents === 0 ? '1' : '0'}><PackCard p={p} /></li>)}
         <li data-level="all" data-free="1">
           <a href="/free" class="card flex h-full flex-col justify-between bg-yellow-300 p-7 shadow-none">
             <div><p class="kicker text-[11px]">Free</p><h3 class="h-display mt-3 text-[26px]">European Portuguese Resources</h3><p class="mt-3 text-[15px]">My favourite books, podcasts and channels, in one free PDF.</p></div>

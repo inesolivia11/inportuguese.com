@@ -1,18 +1,20 @@
 ---
 // Homepage hero: Inês's 3D Lisbon street ("O diorama"), built from her approved test page.
 import '../styles/diorama.css';
+import { inline } from '../lib/content';
+const { c } = Astro.props as { c: Record<string, string> };
 ---
 <section class="h-3d hero" aria-labelledby="h1-3d">
   <div class="wrap">
     <div class="hero-copy">
-      <h1 id="h1-3d">Português <b>do dia a dia.</b></h1>
-      <p class="hero-en">Everyday Portuguese, the way Portugal speaks it.</p>
-      <p class="hero-lede">Not textbook Portuguese. What people actually say at the café, on the tram and from the window next door. Learn it with courses, audio and flashcards made by Inês.</p>
+      <h1 id="h1-3d" set:html={inline(c['home.title'])} />
+      <p class="hero-en">{c['home.en']}</p>
+      <p class="hero-lede">{c['home.lede']}</p>
       <div class="hero-ctas">
         <a class="btn btn-green" href="/classroom">Explore the Classroom <span class="arrow" aria-hidden="true">→</span></a>
         <a class="btn btn-line" href="/free">Get the free PDF</a>
       </div>
-      <div class="hero-proof"><span><b>75K+</b> follow on Instagram &amp; TikTok</span><span><b>38</b> five-star reviews</span></div>
+      <div class="hero-proof"><span><b>{c['site.followers']}</b> follow on Instagram &amp; TikTok</span><span><b>{c['site.review_count']}</b> five-star reviews</span></div>
     </div>
     <div class="scene-col">
       <div class="stage3d look-new" id="stage3d" role="img" aria-label="A miniature Lisbon street in 3D where people chat in everyday Portuguese. Each conversation is written out in the panel below.">

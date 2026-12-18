@@ -2,6 +2,9 @@
 import Base from '../layouts/Base.astro';
 import PageHero from '../components/PageHero.astro';
 import Newsletter from '../components/Newsletter.astro';
+import { getContent } from '../lib/content';
+export const prerender = false;
+const c = await getContent(['free.']);
 const inside = [
   ['Podcasts and music', 'Podcasts sorted by level, from beginner to advanced, plus Portuguese music.'],
   ['TV, YouTube and cartoons', 'Free shows with subtitles, streaming picks, YouTube channels and news.'],
@@ -10,7 +13,7 @@ const inside = [
 ];
 ---
 <Base title="Free PDF: European Portuguese Resources · in.portuguese" active="Free PDF">
-  <PageHero kicker="Free PDF" title="European Portuguese Resources" contain img="/img/free-pdf-cover.png" alt="Cover of the European Portuguese Resources PDF" intro="19 pages of podcasts, music, TV, YouTube, apps, books and the CAPLE exams: everything you need to learn the Portuguese spoken in Portugal. Free when you join my weekly email.">
+  <PageHero kicker="Free PDF" title={c['free.title']} contain img={c['free.cover']} alt={`Cover of the ${c['free.title']} PDF`} intro={c['free.intro']}>
     <a href="#nl-title" class="btn btn-yellow mt-8">Get the free PDF</a>
   </PageHero>
   <section class="section" aria-labelledby="inside">

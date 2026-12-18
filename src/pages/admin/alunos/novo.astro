@@ -1,0 +1,32 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import { E, cleanEmail, EMAIL_RE } from '../../../lib/server';
+import { requireAdmin, adminPost, COUNTRIES, sendWelcome } from '../../../lib/admin';
+export const prerender = false;
+if (!(await requireAdmin(Astro.request))) return Astro.redirect('/sign-in/?next=/admin/alunos/novo/');
+let error = '', email = '', name = '', country = '';
+if (await adminPost(Astro.request)) {
+  const fd = await Astro.request.formData();
+  email = cleanEmail(fd.get('email')); name = String(fd.get('name') ?? '').trim().slice(0, 80); country = String(fd.get('country') ?? '');
+  if (!EMAIL_RE.test(email)) error = 'Este email não parece válido.';
+  else {
+    const found = await E.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first<{ id: number }>();
+    if (found) return Astro.redirect(`/admin/alunos/${found.id}/?ok=${encodeURIComponent('Este aluno já existia')}`);
+    const row = await E.DB.prepare('INSERT INTO users (email, name, country) VALUES (?, ?, ?) RETURNING id').bind(email, name || null, COUNTRIES.includes(country) ? country : null).first<{ id: number }>();
+    if (fd.get('welcome')) await sendWelcome(email, name || null);
+    return Astro.redirect(`/admin/alunos/${row!.id}/?ok=${encodeURIComponent('Aluno adicionado')}`);
+  }
+}
+---
+<Admin title="Adicionar aluno" active="Alunos">
+  <a href="/admin/alunos/" class="text-[15px] font-semibold">← Alunos</a>
+  <h1 class="h-display mt-4 text-[34px] lg:text-[44px]">Adicionar aluno</h1>
+  <form method="post" class="a-card mt-6 max-w-[600px] space-y-5 p-6 sm:p-8">
+    {error && <p class="rounded-[16px] bg-yellow-300 px-4 py-3 text-[15px]" role="alert">{error}</p>}
+    <div><label class="a-label" for="em">Email</label><input id="em" name="email" type="email" required value={email} class="a-field" autocomplete="off" /><p class="a-help">O email com que o aluno vai entrar.</p></div>
+    <div><label class="a-label" for="nm">Nome <span class="font-normal text-ink-muted">(opcional)</span></label><input id="nm" name="name" value={name} class="a-field" /><p class="a-help">Aparece na Área do Aluno ("Olá, Maria") e nos emails.</p></div>
+    <div><label class="a-label" for="ct">País <span class="font-normal text-ink-muted">(opcional)</span></label><select id="ct" name="country" class="a-field"><option value="">—</option>{COUNTRIES.map((c) => <option selected={c === country}>{c}</option>)}</select></div>
+    <label class="flex items-start gap-3 text-[15px]"><input type="checkbox" name="welcome" checked class="mt-1 h-5 w-5 accent-[#1A4734]" />Enviar um email de boas-vindas com o link para entrar (em inglês)</label>
+    <div class="flex items-center gap-5 border-t border-green-900/15 pt-5"><button class="btn btn-green" type="submit">Adicionar aluno</button><a href="/admin/alunos/" class="font-semibold underline underline-offset-4">Cancelar</a></div>
+  </form>
+</Admin>
