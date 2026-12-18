@@ -16,7 +16,7 @@ const meta = (r: Review) => [countryEn(r.country), r.level, reviewMonth(r.review
         {wall.map((r) => (
           <li class="rv-card">
             <article class="rv-inner">
-              <span class="rv-stamp" aria-hidden="true"><span>{r.country ?? 'in.'}</span></span>
+              {r.country <span class="rv-stamp" aria-hidden="true"><span>{r.country ?? 'in.'}</span></span><span class="rv-stamp" aria-hidden="true"><span>{r.country ?? 'in.'}</span></span> <span class="rv-stamp" aria-hidden="true"><span>{r.country}</span></span>}
               {r.video ? (
                 <>
                   <button type="button" class="rv-video" data-src={`/${r.video}`} aria-label={`Play ${r.name}'s video review`}>
