@@ -23,6 +23,8 @@ const related = packs.filter((x) => x.slug !== p.slug).slice(0, 2);
           <div class="buybox card mt-6 p-6">
             <div class="flex items-baseline gap-3"><span class="font-display text-[44px] leading-none">{p.price}</span><span class="text-[14px] text-ink-muted">taxes included</span></div>
             <button class="buy btn btn-green mt-5 h-14 w-full text-[16px]">Buy now</button>
+            <p class="buying-as mt-3 text-center text-[14px] text-ink-muted" hidden></p>
+            <p class="buy-msg mt-3 text-center text-[14px] text-red-600" role="status" aria-live="polite"></p>
           </div>
           <ul class="mt-5 space-y-2 text-[15px]">
             <li class="flex items-center gap-3"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Instant download to your Student area</li>
@@ -56,15 +58,40 @@ const related = packs.filter((x) => x.slug !== p.slug).slice(0, 2);
     <div class="p-8">
       <h2 class="font-display text-[22px] font-normal leading-tight">Have you bought from Inês or had lessons with her before?</h2>
       <p class="mt-3 text-[15px] text-ink-muted">Sign in first, so this pack joins your Student area and you never pay twice for the same thing.</p>
-      <a href="/sign-in" class="btn btn-green mt-6 w-full">Yes, sign me in</a>
-      <a href={`/checkout?pack=${p.slug}`} class="btn mt-3 w-full border-[1.5px] border-green-900">No, I'm new here</a>
+      <a href={`/sign-in/?next=/classroom/${p.slug}/`} class="btn btn-green mt-6 w-full">Yes, sign me in</a>
+      <button type="button" class="go-checkout btn mt-3 w-full border-[1.5px] border-green-900">No, I'm new here</button>
       <form method="dialog" class="mt-4 text-right"><button class="text-[14px] underline">Cancel</button></form>
     </div>
   </dialog>
 </Base>
+<script define:vars={{ slug: p.slug }}>
+  window.__packSlug = slug;
+</script>
 <script>
   const bar = document.querySelector('.sticky-buy')!, box = document.querySelector('.buybox')!;
   new IntersectionObserver(([e]) => bar.classList.toggle('translate-y-full', e.isIntersecting || e.boundingClientRect.top > 0)).observe(box);
   const dlg = document.querySelector<HTMLDialogElement>('.ask')!;
-  document.querySelectorAll('.buy').forEach((b) => b.addEventListener('click', () => dlg.showModal()));
+  const slug = (window as any).__packSlug as string;
+  const msg = document.querySelector<HTMLElement>('.buy-msg')!;
+  let me: { signedIn: boolean; name?: string; email?: string } = { signedIn: false };
+  fetch('/api/me').then((r) => r.json()).then((d) => {
+    me = d;
+    if (d.signedIn) { const el = document.querySelector<HTMLElement>('.buying-as')!; el.hidden = false; el.textContent = `Buying as ${d.name || d.email}`; }
+  }).catch(() => {});
+  async function checkout() {
+    const btns = document.querySelectorAll<HTMLButtonElement>('.buy, .go-checkout');
+    btns.forEach((b) => { b.disabled = true; b.dataset.label ??= b.textContent ?? ''; b.textContent = 'Opening secure checkout…'; });
+    msg.textContent = '';
+    try {
+      const r = await fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug }) });
+      const d = await r.json();
+      if (r.ok && d.url) { location.href = d.url; return; }
+      if (d.error === 'owned') { location.href = '/student/purchases/'; return; }
+      msg.textContent = d.error === 'checkout_not_ready' ? 'Checkout opens very soon. Please check back shortly.' : 'Something went wrong. Please try again.';
+    } catch { msg.textContent = 'Something went wrong. Please try again.'; }
+    dlg.close();
+    btns.forEach((b) => { b.disabled = false; b.textContent = b.dataset.label ?? 'Buy now'; });
+  }
+  document.querySelectorAll('.buy').forEach((b) => b.addEventListener('click', () => (me.signedIn ? checkout() : dlg.showModal())));
+  document.querySelector('.go-checkout')!.addEventListener('click', checkout);
 </script>

@@ -6,6 +6,7 @@ export type Env = {
   SITE_URL: string; MAIL_FROM: string; REPLY_TO: string;
   KIT_API_KEY: string; RESEND_API_KEY: string; SESSION_SECRET: string;
   KIT_TAG_FREE_PDF: string; KIT_TAG_WAITLIST: string;
+  STRIPE_SECRET_KEY?: string; STRIPE_WEBHOOK_SECRET?: string; STRIPE_TOS?: string;
 };
 export const E = env as unknown as Env;
 

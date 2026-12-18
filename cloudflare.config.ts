@@ -18,6 +18,10 @@ export default defineConfig({
       KIT_API_KEY: bindings.secret(),
       RESEND_API_KEY: bindings.secret(),
       SESSION_SECRET: bindings.secret(),
+      STRIPE_SECRET_KEY: bindings.secret(),
+      STRIPE_WEBHOOK_SECRET: bindings.secret(),
+      // 'on' = Stripe shows the required consent box (needs a Terms of service URL in Stripe > Settings > Public details)
+      STRIPE_TOS: bindings.text('on'),
     },
   },
 });
