@@ -86,3 +86,10 @@ body { font-family: var(--font-sans); font-size: 16px; line-height: 1.6; -webkit
 
 /* links inside FAQ answers and legal text */
 .faq-a a, .prose-ip a { font-weight: 600; color: var(--color-green-900); text-decoration: underline; text-underline-offset: 4px; }
+
+/* Level colours for pack covers (see src/lib/levels.ts) */
+.lv-a1 { background: #1A4734; color: #F7E89C; }
+.lv-a2 { background: #7FA35A; color: #12382A; }
+.lv-b1 { background: #3B5683; color: #FEF5CB; }
+.lv-b2 { background: #7EA1CD; color: #1E3456; }
+.lv-c1 { background: #6D874B; color: #FEF5CB; }

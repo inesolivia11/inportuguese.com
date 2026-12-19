@@ -4,7 +4,8 @@ import Uploader from '../../../components/admin/Uploader.astro';
 import FileIcon from '../../../components/FileIcon.astro';
 import { E } from '../../../lib/server';
 import { requireAdmin, adminPost, slugify } from '../../../lib/admin';
-import { COVERS, getPack } from '../../../lib/packs';
+import { getPack } from '../../../lib/packs';
+import { PATTERNS, patternKey, patternCss, toneOf, TONES } from '../../../lib/levels';
 import { fmtSize } from '../../../lib/student';
 export const prerender = false;
 const slugParam = String(Astro.params.slug);
@@ -22,7 +23,7 @@ if (await adminPost(Astro.request)) {
   const action = String(fd.get('action'));
   const s = (k: string, max = 300) => String(fd.get(k) ?? '').trim().slice(0, max);
   if (action === 'save') {
-    const title = s('title', 120), cents = parsePrice(s('price')), cover = COVERS[s('cover')] ? s('cover') : 'green';
+    const title = s('title', 120), cents = parsePrice(s('price')), cover = patternKey(s('cover'));
     let coverImage = s('cover_image', 200) || null;
     try { const up = JSON.parse(String(fd.get('cover_upload') || '[]')); if (up[0]?.key) coverImage = up[0].key; } catch {}
     if (fd.get('cover_remove')) coverImage = null;
@@ -115,10 +116,13 @@ const price = raw ? (raw.price_cents / 100).toFixed(2).replace('.00', '').replac
       <div><label class="a-label" for="bl">Descrição curta (em inglês)</label><textarea id="bl" name="blurb" maxlength="400" class="a-field !min-h-[80px]">{p?.blurb ?? ''}</textarea></div>
       <div><label class="a-label" for="in">O que inclui (uma linha por item)</label><textarea id="in" name="inside" maxlength="2000" class="a-field">{raw?.inside ?? ''}</textarea></div>
       <fieldset>
-        <legend class="a-label">Capa</legend>
+        <legend class="a-label">Capa: padrão do tema</legend>
+        <p class="a-help mb-3">A cor da capa vem do nível automaticamente: {TONES.slice(0, 4).map((t) => <span class="mr-2 inline-flex items-center gap-1"><i class="inline-block h-2.5 w-2.5 rounded-full" style={`background:${t.bg}`}></i>{t.code}</span>)}</p>
         <div class="flex flex-wrap gap-3">
-          {Object.entries(COVERS).map(([k, c]) => (
-            <label class="cursor-pointer"><input type="radio" name="cover" value={k} checked={(raw?.cover ?? 'green') === k} class="peer sr-only" /><span class={`flex h-12 items-center rounded-full border-2 border-transparent px-4 text-[14px] font-semibold peer-checked:border-green-900 peer-checked:ring-2 peer-checked:ring-cream-50 ${c.bg} ${c.text}`}>{c.label}</span></label>
+          {Object.entries(PATTERNS).map(([k, pt]) => (
+            <label class="cursor-pointer text-center"><input type="radio" name="cover" value={k} checked={patternKey(raw?.cover) === k} class="peer sr-only" />
+              <span class="block h-[72px] w-[96px] rounded-[14px] border-2 border-transparent peer-checked:border-green-900 peer-focus-visible:outline-2" style={`background-color:color-mix(in srgb, ${toneOf(p?.level).bg} 10%, #F5F2E6);background-image:${patternCss(k, toneOf(p?.level).bg)};background-size:72px`}></span>
+              <span class="mt-1 block text-[13px] font-semibold">{pt.label}</span></label>
           ))}
         </div>
         <p class="a-help mt-3">Ou use uma imagem sua (feita no Canva, por exemplo, 4:3):</p>

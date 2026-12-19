@@ -1,18 +1,40 @@
 ---
-// A pack's cover: Inês's uploaded image if she added one, otherwise the brand colour block with the short name.
-import { coverText, type Pack } from '../lib/packs';
+// A pack's cover in Inês's design: a booklet in the level's colour, on the topic pattern.
+// If she uploaded her own cover image, that is shown instead.
+import type { Pack } from '../lib/packs';
+import { toneOf, codesOf, toneByCode, patternCss } from '../lib/levels';
 interface Props { p: Pack; big?: boolean; class?: string }
 const { p, big = false, class: cls = '' } = Astro.props;
+const t = toneOf(p.level);
+const dots = codesOf(p.level).map((c) => toneByCode(c)?.bg ?? t.bg);
+const style = `--pk-bg:${t.bg};--pk-ink:${t.ink};background-color:color-mix(in srgb, ${t.bg} 10%, #F5F2E6);background-image:${patternCss(p.pattern, t.bg)};background-size:${big ? 110 : 84}px`;
 ---
-<div class:list={['relative overflow-hidden', p.coverImage ? 'bg-green-900' : p.cover, cls]}>
+<div class:list={['pk relative overflow-hidden', big && 'pk-big', cls]} style={p.coverImage ? undefined : style}>
   {p.coverImage ? (
     <img src={`/${p.coverImage}`} alt={`Cover of ${p.title}`} class="absolute inset-0 h-full w-full object-cover" loading={big ? 'eager' : 'lazy'} />
   ) : (
-    <>
-      <p class:list={['h-display absolute top-1/2 -translate-y-1/2 leading-none', coverText(p.cover), big ? 'left-10 right-10 text-[44px] lg:text-[64px]' : 'left-6 right-6 text-[30px]']}>{p.short}</p>
-      <span class:list={['absolute left-1/2 -translate-x-1/2 rounded-[50%] bg-leaf-500/60', big ? '-bottom-28 h-56 w-[62%]' : '-bottom-24 h-36 w-[85%]']}></span>
-    </>
+    <div class="pk-book" aria-hidden="true">
+      <p class="pk-title h-display">{p.short}</p>
+      <span class="pk-brand">in·portuguese</span>
+    </div>
   )}
-  <span class:list={['absolute rounded-full bg-yellow-300 font-semibold text-green-900', big ? 'left-6 top-6 px-3 py-1 text-[14px]' : 'left-4 top-4 px-3 py-0.5 text-[13px]']}>{p.level}</span>
+  {p.level && (
+    <span class="pk-pill"><span class="pk-dots">{dots.map((c) => <i style={`background:${c}`} />)}</span>{p.level}</span>
+  )}
   {p.audio && !big && <span class="absolute right-4 top-4 rounded-full bg-cream-50/90 px-3 py-0.5 text-[12px] font-semibold text-green-900">Audio included</span>}
 </div>
+<style is:global>
+  .pk-book { position: absolute; left: 18%; right: 17%; top: 10%; bottom: -8%; background: var(--pk-bg); color: var(--pk-ink); border-radius: 5px 9px 0 0; transform: rotate(-2.5deg);
+    box-shadow: inset 9px 0 0 rgb(0 0 0 / .13), inset 10px 0 0 rgb(255 255 255 / .07), 5px 4px 0 -1px #F3EEDD, 6px 5px 0 -1px rgb(0 0 0 / .08), 9px 8px 0 -2px #F3EEDD, 16px 18px 28px rgb(0 0 0 / .16); }
+  .pk-title { position: absolute; left: 13%; right: 9%; top: 34%; font-size: clamp(17px, 2.1vw, 24px); line-height: 1.05; letter-spacing: .01em; }
+  .pk-brand { position: absolute; left: 13%; bottom: 17%; font-size: 12px; opacity: .85; letter-spacing: .02em; }
+  .pk-pill { position: absolute; left: calc(18% + 22px); top: calc(10% + 14px); display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; background: #FFFDF2; color: #1A4734; font-size: 13px; font-weight: 700; padding: 2px 10px 2px 8px; transform: rotate(-2.5deg); }
+  .pk-dots { display: inline-flex; }
+  .pk-dots i { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1.5px #FFFDF2; }
+  .pk-dots i + i { margin-left: -3px; }
+  .pk-big .pk-title { font-size: clamp(28px, 4vw, 52px); }
+  .pk-big .pk-brand { font-size: 15px; }
+  .pk-big .pk-pill { font-size: 15px; padding: 4px 14px 4px 10px; top: calc(10% + 22px); left: calc(18% + 30px); }
+  .pk-big .pk-dots i { width: 10px; height: 10px; }
+  .pk:has(img) .pk-pill { left: 16px; top: 16px; transform: none; }
+</style>

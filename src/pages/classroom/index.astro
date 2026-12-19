@@ -4,23 +4,37 @@ import PageHero from '../../components/PageHero.astro';
 import PackCard from '../../components/PackCard.astro';
 import Newsletter from '../../components/Newsletter.astro';
 import Courses from '../../components/Courses.astro';
-import { getPacks, levelsOf } from '../../lib/packs';
+import { getPacks } from '../../lib/packs';
+import { TONES, codesOf } from '../../lib/levels';
 export const prerender = false;
 const packs = await getPacks();
-const levels = levelsOf(packs);
+const used = new Set(packs.flatMap((p) => codesOf(p.level)));
+const levels = TONES.filter((t) => t.code !== 'C1' || used.has('C1'));
+const finder = TONES.slice(0, 4);
 ---
 <Base title="Classroom · in.portuguese" active="Classroom">
   <PageHero kicker="The Classroom" title="Packs to learn at your own pace" intro="Worksheets, flashcards and audio made from real lessons. Pay once, keep them forever in your Student area." />
   <section class="section pt-10">
     <div class="wrap">
-      <div class="filters -mx-5 flex gap-2 overflow-x-auto px-5 pb-2" role="group" aria-label="Filter by level">
-        <button class="chip" data-f="all" aria-pressed="true">All</button>
-        {levels.map((l) => <button class="chip" data-f={l} aria-pressed="false">{l}</button>)}
+      <div class="rounded-[28px] bg-yellow-300/70 p-3 sm:p-4">
+        <p class="kicker px-2 pb-3 pt-1 text-[11px] sm:text-[12px]">Not sure of your level? Pick the one that sounds like you</p>
+        <div class="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+          {finder.map((t) => (
+            <button type="button" class="finder flex flex-col items-start justify-start rounded-[18px] bg-cream-50 p-4 text-left transition-transform hover:-translate-y-0.5 sm:p-5" data-f={t.code}>
+              <span class:list={['grid h-9 w-9 place-items-center rounded-[10px] font-display text-[15px] sm:h-11 sm:w-11 sm:text-[17px]', t.cls]}>{t.code}</span>
+              <b class="mt-3 block text-[15px] font-medium leading-snug sm:mt-4 sm:text-[17px]">{t.finder[0]}</b><span class="mt-0.5 block text-[13px] leading-snug text-ink-muted sm:text-[15px]">{t.finder[1]}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div class="filters -mx-5 mt-8 flex gap-2 overflow-x-auto px-5 pb-2" role="group" aria-label="Filter by level">
+        <button class="chip" data-f="all" aria-pressed="true">All levels</button>
+        {levels.map((t) => <button class="chip lvl" data-f={t.code} aria-pressed="false"><span class:list={['lv-badge', t.cls]}>{t.code}</span>{t.name}</button>)}
         <button class="chip" data-f="free" aria-pressed="false">Free only</button>
       </div>
       <ul class="packs mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {packs.map((p) => <li data-level={p.level} data-free={p.priceCents === 0 ? '1' : '0'}><PackCard p={p} /></li>)}
-        <li data-level="all" data-free="1">
+        {packs.map((p) => <li data-level={codesOf(p.level).join(' ')} data-free={p.priceCents === 0 ? '1' : '0'}><PackCard p={p} /></li>)}
+        <li data-level="A1 A2 B1 B2 C1" data-free="1">
           <a href="/free" class="card flex h-full flex-col justify-between bg-yellow-300 p-7 shadow-none">
             <div><p class="kicker text-[11px]">Free</p><h3 class="h-display mt-3 text-[26px]">European Portuguese Resources</h3><p class="mt-3 text-[15px]">My favourite books, podcasts and channels, in one free PDF.</p></div>
             <span class="btn btn-green mt-6 self-start">Get it free</span>
@@ -37,6 +51,9 @@ const levels = levelsOf(packs);
   .chip { min-height: 44px; padding: 0 1.25rem; border-radius: 999px; border: 1.5px solid rgb(26 71 52 / .3); font-weight: 600; font-size: 15px; white-space: nowrap; }
   .chip:hover { border-color: var(--color-green-900); }
   .chip[aria-pressed="true"] { background: var(--color-green-900); color: var(--color-yellow-300); border-color: var(--color-green-900); }
+  .chip.lvl { display: inline-flex; align-items: center; gap: 10px; padding-left: 6px; border-color: transparent; background: var(--color-paper); }
+  .lv-badge { display: inline-grid; place-items: center; height: 32px; min-width: 44px; border-radius: 999px; font-family: var(--font-display); font-size: 14px; }
+  .chip.lvl[aria-pressed="true"] { background: var(--color-green-900); color: #FFFDF2; }
 </style>
 <script>
   const chips = document.querySelectorAll<HTMLButtonElement>('.chip');
@@ -45,12 +62,14 @@ const levels = levelsOf(packs);
   function apply(f: string) {
     let n = 0;
     items.forEach((li) => {
-      const show = f === 'all' || (f === 'free' ? li.dataset.free === '1' : li.dataset.level === f);
+      const show = f === 'all' || (f === 'free' ? li.dataset.free === '1' : (li.dataset.level ?? '').split(' ').includes(f));
       li.hidden = !show; if (show) n++;
     });
     empty.classList.toggle('hidden', n > 0);
     chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.f === f)));
   }
-  chips.forEach((c) => c.addEventListener('click', () => { apply(c.dataset.f!); history.replaceState(null, '', c.dataset.f === 'all' ? location.pathname : `?level=${c.dataset.f}`); }));
+  const pick = (f: string) => { apply(f); history.replaceState(null, '', f === 'all' ? location.pathname : `?level=${f}`); };
+  chips.forEach((c) => c.addEventListener('click', () => pick(c.dataset.f!)));
+  document.querySelectorAll<HTMLButtonElement>('.finder').forEach((b) => b.addEventListener('click', () => { pick(b.dataset.f!); document.querySelector('.filters')!.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
   const q = new URLSearchParams(location.search).get('level'); if (q) apply(q);
 </script>
