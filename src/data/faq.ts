@@ -5,8 +5,8 @@ export const faqGroups: { title: string; items: QA[] }[] = [
     title: 'Packs and downloads',
     items: [
       { home: true, q: 'Is this European or Brazilian Portuguese?', a: 'European Portuguese, the Portuguese of Portugal. Pronunciation, vocabulary and grammar follow how people speak here, not in Brazil.' },
-      { home: true, q: 'How do I know my level?', a: 'Each pack shows its level (A1, A2, B1…). Not sure? Start with the <a href="/free/">free PDF</a> or book a free intro call and I’ll tell you where to begin.' },
       { home: true, q: 'How do I get my PDFs after buying?', a: 'Straight after paying, your pack appears in your <a href="/sign-in/">Student area</a>. Sign in with the email you bought with (I’ll send you a code, no password needed) and download it on any device, as often as you like.' },
+      { home: true, q: 'How do I know my level?', a: 'Each pack shows its level (A1, A2, B1…). Not sure? Start with the <a href="/free/">free PDF</a> or book a free intro call and I’ll tell you where to begin.' },
       { q: 'Can I print the PDFs?', a: 'Yes. Print them as often as you like for your own study.' },
       { q: 'Can I share a pack with a friend?', a: 'Packs are for your own personal use, so please don’t share the files. If a friend would like them too, send them the link to the <a href="/classroom/">Classroom</a>. Thank you, it helps me keep making new ones.' },
     ],

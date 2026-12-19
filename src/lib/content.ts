@@ -70,7 +70,7 @@ desenrascar: our very Portuguese talent for figuring things out with whatever yo
 pois: a tiny word that can mean a surprising number of things.
 aos poucos: little by little.
 beijinhos: little kisses: how friends sign off in Portugal, in texts and emails too.` },
-    { key: 'about.photo1', label: 'Fotografia ao lado da história', type: 'image', def: '/img/9415.webp' },
+    { key: 'about.photo1', label: 'Fotografia ao lado da história', type: 'image', def: '/img/poland.webp' },
     { key: 'about.photo2', label: 'Fotografia 2', type: 'image', def: '/img/9696.webp' },
     { key: 'about.photo3', label: 'Fotografia 3', type: 'image', def: '/img/9465.webp' },
   ] },

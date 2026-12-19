@@ -1,13 +1,15 @@
 ---
 // "What students say": Inês's curved review wall (her "A · Curved wall, In between" carousel),
 // with postage-stamp country codes, video reviews, and a "Read all reviews" list.
-import { countryEn } from '../lib/countries';
+import { countryEn, stampName } from '../lib/countries';
 import { reviewMonth, type Review } from '../lib/reviews';
 interface Props { reviews: Review[]; limit?: number }
 const { reviews, limit = 14 } = Astro.props;
 const wall = reviews.slice(0, limit);
 const stars = (n: number) => '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n);
-const meta = (r: Review) => [countryEn(r.country), r.level, reviewMonth(r.review_date)].filter(Boolean).join(' · ');
+const meta = (r: Review) => r.level ?? '';
+const mon = (t: number) => new Date(t * 1000).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }).slice(0, 3).toUpperCase();
+const yr = (t: number) => new Date(t * 1000).getUTCFullYear();
 ---
 {reviews.length > 0 && (
   <div class="rv">
@@ -16,7 +18,14 @@ const meta = (r: Review) => [countryEn(r.country), r.level, reviewMonth(r.review
         {wall.map((r) => (
           <li class="rv-card">
             <article class="rv-inner">
-              {r.country && <span class="rv-stamp" aria-hidden="true"><span>{r.country}</span></span>}
+              <div class="rv-post" aria-hidden="true">
+                <svg class="rv-waves" viewBox="0 0 34 22"><path d="M1 4c4-3 6 3 10 0s6 3 10 0 6 3 10 0M1 11c4-3 6 3 10 0s6 3 10 0 6 3 10 0M1 18c4-3 6 3 10 0s6 3 10 0 6 3 10 0" /></svg>
+                <span class="rv-mark">
+                  <svg viewBox="0 0 64 64"><defs><path id={`rv-arc-${r.id}`} d="M9 32a23 23 0 0 1 46 0" /></defs><circle cx="32" cy="32" r="30" /><circle cx="32" cy="32" r="21" /><text><textPath href={`#rv-arc-${r.id}`} startOffset="50%" text-anchor="middle">REVIEWED</textPath></text></svg>
+                  <b>{mon(r.review_date)}</b><b>{yr(r.review_date)}</b>
+                </span>
+                {r.country && <span class="rv-stamp"><span><img src={`/flags/${r.country.toLowerCase()}.svg`} alt="" width="40" height="30" /><em>{stampName(r.country)}</em></span></span>}
+              </div>
               {r.video ? (
                 <>
                   <button type="button" class="rv-video" data-src={`/${r.video}`} aria-label={`Play ${r.name}'s video review`}>
@@ -69,7 +78,7 @@ const meta = (r: Review) => [countryEn(r.country), r.level, reviewMonth(r.review
                 <p class="mt-2 whitespace-pre-line text-[15px] leading-relaxed">{r.text}</p>
               </>
             )}
-            <p class="rv-name mt-4">{r.name}</p><p class="rv-meta">{meta(r)}</p>
+            <p class="rv-name mt-4">{r.name}</p><p class="rv-meta flex items-center gap-1.5">{r.country && <img src={`/flags/${r.country.toLowerCase()}.svg`} alt="" width="18" height="13" class="rounded-[2px]" />}{[countryEn(r.country), r.level, reviewMonth(r.review_date)].filter(Boolean).join(' · ')}</p>
           </li>
         ))}
       </ul>
@@ -88,10 +97,19 @@ const meta = (r: Review) => [countryEn(r.country), r.level, reviewMonth(r.review
   /* flat shadow that follows each card's bottom edge */
   .rv-card::after { content: ""; position: absolute; left: 8%; right: 8%; bottom: -14px; height: 22px; border-radius: 50%; background: radial-gradient(closest-side, rgb(26 71 52 / .16), transparent); z-index: -1; }
   .rv-inner { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 300px; border-radius: 28px; background: #FFFCEB; padding: 30px 26px 24px; user-select: none; }
-  /* postage stamp: holes punched along the edges, the country code in the middle */
-  .rv-stamp { position: absolute; right: 18px; top: -16px; width: 56px; height: 64px; padding: 6px; transform: rotate(4deg);
-    background: radial-gradient(circle, transparent 3px, #F3F4EF 3.3px) -4px -4px / 8px 8px; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .14)); }
-  .rv-stamp span { position: relative; display: grid; place-items: center; height: 100%; border: 1.5px solid #9DA9AE; outline: 3px solid #F3F4EF; background: linear-gradient(#DDE3E3, #CBD4D5); font-family: var(--font-display); font-size: 16px; color: #3E5560; letter-spacing: .02em; }
+  /* postmark + postage stamp in the top corner (Inês's design): wavy lines, a round "REVIEWED" date mark, the flag stamp */
+  .rv-post { position: absolute; right: 14px; top: -22px; display: flex; align-items: center; color: #5E7092; pointer-events: none; }
+  .rv-waves { width: 34px; height: 22px; margin-right: -2px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; opacity: .8; }
+  .rv-mark { position: relative; display: grid; place-content: center; width: 64px; height: 64px; margin-right: -10px; z-index: 1; text-align: center; line-height: 1.05; }
+  .rv-mark svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.4; overflow: visible; }
+  .rv-mark text { fill: currentColor; stroke: none; font-size: 7.4px; font-weight: 700; letter-spacing: .14em; font-family: var(--font-sans, Inter, sans-serif); }
+  .rv-mark b { position: relative; font-family: var(--font-display); font-weight: 400; font-size: 13px; }
+  .rv-mark b + b { font-size: 10px; letter-spacing: .04em; }
+  .rv-stamp { width: 64px; height: 76px; padding: 5px; transform: rotate(5deg);
+    background: radial-gradient(circle, transparent 2.6px, #F4F5F0 2.9px) -3.5px -3.5px / 7px 7px; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .14)); }
+  .rv-stamp > span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 100%; border: 1.3px solid #C3C9D3; outline: 3px solid #F4F5F0; background: #F4F5F0; }
+  .rv-stamp img { width: 38px; height: 28px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 .5px rgb(0 0 0 / .12); }
+  .rv-stamp em { font-style: normal; font-size: 7.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #3E5068; max-width: 50px; text-align: center; line-height: 1.1; }
   .rv-stars { color: #F5B700; font-size: 17px; letter-spacing: 3px; }
   .rv-title { margin-top: 12px; font-family: var(--font-display); font-weight: 400; font-size: 18px; line-height: 1.22; padding-right: 40px; }
   .rv-text { margin-top: 12px; font-size: 15.5px; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
