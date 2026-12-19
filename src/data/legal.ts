@@ -1,7 +1,7 @@
-// Legal pages. Text in [square brackets] waits for Inês (legal name, NIF, address).
+// Legal pages, with Inês's business details (sent Dec 19 2026).
 // A template written for a sole trader in Portugal selling digital packs and online lessons;
 // Inês should have it checked by her accountant or a lawyer before launch.
-const BIZ = '[Your legal name], sole trader, NIF [000 000 000], [address], Portugal';
+const BIZ = 'Maria Inês Santos de Olívia, sole trader (NIF 245167161), Rua das Casas Velhas 14, 2640-581 Mafra, Lisboa, Portugal';
 const EMAIL = '<a href="mailto:olivia@inportuguese.com">olivia@inportuguese.com</a>';
 export const UPDATED = '19 December 2026';
 
