@@ -121,7 +121,7 @@ const price = raw ? (raw.price_cents / 100).toFixed(2).replace('.00', '').replac
         <div class="flex flex-wrap gap-3">
           {Object.entries(PATTERNS).map(([k, pt]) => (
             <label class="cursor-pointer text-center"><input type="radio" name="cover" value={k} checked={patternKey(raw?.cover) === k} class="peer sr-only" />
-              <span class="block h-[72px] w-[96px] rounded-[14px] border-2 border-transparent peer-checked:border-green-900 peer-focus-visible:outline-2" style={`background-color:color-mix(in srgb, ${toneOf(p?.level).bg} 10%, #F5F2E6);background-image:${patternCss(k, toneOf(p?.level).bg)};background-size:72px`}></span>
+              <span class="block h-[72px] w-[96px] rounded-[14px] border-2 border-transparent peer-checked:border-green-900 peer-focus-visible:outline-2" style={`background-color:color-mix(in srgb, ${toneOf(p?.level).bg} 10%, #F5F2E6);background-image:${patternCss(k, toneOf(p?.level).bg)};background-size:52px`}></span>
               <span class="mt-1 block text-[13px] font-semibold">{pt.label}</span></label>
           ))}
         </div>
