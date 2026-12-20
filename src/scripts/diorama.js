@@ -349,9 +349,14 @@ export function startDiorama() {
   }
   function offPts(off, n) { var p = []; for (var i = 0; i <= n; i++) { var q = at(PATH * i / n); p.push(new T.Vector3(q.x + Math.sin(q.a) * off, 0, q.z + Math.cos(q.a) * off)); } return p; }
   (function () {
-    var pts = [], uv = [], idx = [], N = 80, half = 1.15;
+    // the setts run from the plaza out to the kerb on both straight sides, so each side of the tram line looks the same
+    var pts = [], uv = [], idx = [], N = 80, half = 1.15, out = 1.4;
     for (var i = 0; i <= N; i++) { var s = PATH * i / N, q = at(s), nx = Math.sin(q.a), nz = Math.cos(q.a);
-      pts.push(q.x - nx * half, .012, q.z - nz * half, q.x + nx * half, .012, q.z + nz * half); uv.push(s / 2, 0, s / 2, 1.15); if (i < N) { var k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
+      pts.push(q.x - nx * half, .012, q.z - nz * half, q.x + nx * out, .012, q.z + nz * out); uv.push(s / 2, 0, s / 2, (half + out) / 2); if (i < N) { var k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
+    // and the outside of the round corner, between the curve and the plinth corner, is setts too
+    var cx = X1 - R, cz = Z0 - R, ro = R + out, CN = 24;
+    pts.push(X1 + out, .012, Z0 + out); uv.push(0, 0); var c0 = (N + 1) * 2;
+    for (var j = 0; j <= CN; j++) { var th = Math.PI / 2 * j / CN, ax = cx + Math.sin(th) * ro, az = cz + Math.cos(th) * ro; pts.push(ax, .012, az); uv.push((ax - X1 - out) / 2, (az - Z0 - out) / 2); if (j < CN) idx.push(c0, c0 + 2 + j, c0 + 1 + j); }
     var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     laneM = variant(texMat(paralelos, { r: .95 }), { color: '#f6efdc', roughness: 1 });
     var lane = new T.Mesh(g, laneM); lane.receiveShadow = true; scene.add(lane);
