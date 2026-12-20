@@ -69,7 +69,8 @@ export function startDiorama() {
   function col(hex) { return new T.Color(hex); }
   function mat(hex, o) { o = o || {}; return new T.MeshStandardMaterial({ color: col(hex), roughness: o.r == null ? .88 : o.r, metalness: o.m || 0, flatShading: !!o.flat, map: o.map || null, emissive: o.em ? col(o.em) : new T.Color(0), emissiveIntensity: o.ei || 0, side: o.side || T.FrontSide }); }
   function texMat(t, o) { o = o || {}; return new T.MeshStandardMaterial({ map: t, roughness: o.r == null ? .85 : o.r, metalness: 0 }); }
-  function tex(w, h, draw, linear) { var c = document.createElement('canvas'); c.width = w; c.height = h; var g = c.getContext('2d'); draw(g, w, h); var t = new T.CanvasTexture(c); t.colorSpace = linear ? T.NoColorSpace : T.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; }
+  // sc draws the same picture on a sharper canvas (used for the building fronts, so they stay crisp when zoomed in)
+  function tex(w, h, draw, linear, sc) { sc = sc || 1; var c = document.createElement('canvas'); c.width = Math.round(w * sc); c.height = Math.round(h * sc); var g = c.getContext('2d'); if (sc !== 1) g.scale(sc, sc); draw(g, w, h); var t = new T.CanvasTexture(c); t.colorSpace = linear ? T.NoColorSpace : T.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; }
 
   // ---------- look variants: every difference between Current and New is registered here ----------
   var variants = [], bevels = [], onlyCur = [], onlyNew = [];
@@ -193,8 +194,8 @@ export function startDiorama() {
         for (var k = 0; k < 2; k++) { var wx = k ? w * .78 - 14 : w * .22 - 14; if (w < 150) continue; g.fillStyle = '#1d4535'; g.fillRect(wx, gy + 20, 28, 36); g.strokeStyle = '#12382a'; g.lineWidth = 2; for (var b = 5; b < 28; b += 6) { g.beginPath(); g.moveTo(wx + b, gy + 20); g.lineTo(wx + b, gy + 56); g.stroke(); } glass.push([wx, gy + 20, 28, 36]); }
       }
       g.fillStyle = 'rgba(18,56,42,.22)'; g.fillRect(0, h - 10, w, 10);
-    });
-    if (!o.noRough) t.userData.rough = roughTex(t.image.width, t.image.height, glass);
+    }, false, 2);
+    if (!o.noRough) t.userData.rough = roughTex(Math.round(wU * PX), Math.round(hU * PX), glass);
     return t;
   }
   // ---------- the pastelaria shopfront (Lisboa / Brand) ----------
@@ -271,26 +272,41 @@ export function startDiorama() {
   }
   // calçada portuguesa: limestone with a wave. Current: a faint green wave on cream. Lisboa: black basalt on white
   // limestone, like the real pavements. Brand: the same, with the wave in deep brand green
-  function calcadaTex(bg, line, lw) {
-    var t = tex(512, 512, function (g, w, h) {
-      g.fillStyle = bg; g.fillRect(0, 0, w, h);
-      g.strokeStyle = line; g.lineWidth = lw; g.lineCap = 'round';
-      for (var y = 18; y < h + 30; y += 34) { g.beginPath(); for (var x = -10; x <= w + 10; x += 4) { var yy = y + Math.sin(x / w * Math.PI * 4) * 9; if (x === -10) g.moveTo(x, yy); else g.lineTo(x, yy); } g.stroke(); }
+  // calçada portuguesa (Inês's choice): the whole square paved in small hand-laid limestone stones, each a slightly
+  // different shape and shade, with fine joints between them. High resolution so it stays crisp when the camera zooms in.
+  function rnd(seed) { return function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+  function calcadaTex(stones, joint) {
+    var t = tex(1024, 1024, function (g, w, h) {
+      var r = rnd(7), C = 26;
+      g.fillStyle = joint; g.fillRect(0, 0, w, h);
+      for (var y = 0; y < h; y += C) for (var x = ((y / C) % 2) * C / 2 - C; x < w + C; x += C) {
+        var j = function () { return (r() - .5) * 5; }, pad = 2.6;
+        g.fillStyle = stones[Math.floor(r() * stones.length)];
+        g.beginPath(); g.moveTo(x + pad + j(), y + pad + j()); g.lineTo(x + C - pad + j(), y + pad + j()); g.lineTo(x + C - pad + j(), y + C - pad + j()); g.lineTo(x + pad + j(), y + C - pad + j()); g.closePath(); g.fill();
+        // a soft lighter top edge on each stone, so the paving reads as cut stone and not as a printed grid
+        g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + pad + 2, y + pad + 1, C - pad * 2 - 4, 2);
+      }
     });
     t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(4.5, 3.5); return t;
   }
-  var calcadaT = { orig: calcadaTex('#fffdf2', 'rgba(26,71,52,.32)', 7), lisboa: calcadaTex('#f3f1ec', 'rgba(36,38,36,.5)', 8), brand: calcadaTex('#f6f3ea', 'rgba(18,56,42,.5)', 8) };
+  var calcadaT = {
+    orig: calcadaTex(['#fffdf2', '#fbf6e6', '#f6efdc', '#fdf9ec', '#f1e9d3'], '#cfc6aa'),
+    lisboa: calcadaTex(['#f6f4ef', '#efece4', '#f9f8f4', '#e9e5db', '#f3f1ec'], '#b9b4a8'),
+    brand: calcadaTex(['#f8f5ec', '#f1ede0', '#faf8f1', '#ebe6d6', '#f5f2e8'], '#bdb8a4')
+  };
   var calcada = calcadaT.orig;
-  // the tram lane: setts (paralelos). Current: cream with green-tinted setts. Lisboa / Brand: grey granite setts
-  function paralelosTex(granite) {
-    var t = tex(256, 256, function (g, w, h) {
-      g.fillStyle = granite ? '#8a867d' : '#e9e3c4'; g.fillRect(0, 0, w, h);
-      var GR = ['#b3aea3', '#bcb7ab', '#a7a296', '#c2bdb1', '#aea99d'];
-      for (var y = 0; y < h; y += 16) for (var x = (y / 16) % 2 ? -8 : 0; x < w; x += 16) { g.fillStyle = granite ? GR[(x * 7 + y * 3 + 1000) % 5] : 'rgba(26,71,52,' + (.12 + ((x * 7 + y * 3) % 5) * .025) + ')'; g.beginPath(); g.roundRect ? g.roundRect(x + 1.5, y + 1.5, 13, 13, 3) : g.rect(x + 1.5, y + 1.5, 13, 13); g.fill(); }
+  // the tram lane: grass between and beside the rails, like Lisbon's green tram tracks
+  function grassTex(base, dark, light) {
+    var t = tex(512, 512, function (g, w, h) {
+      var r = rnd(11); g.fillStyle = base; g.fillRect(0, 0, w, h);
+      for (var i = 0; i < 260; i++) { g.fillStyle = r() > .5 ? dark : light; g.globalAlpha = .18 + r() * .2; g.beginPath(); g.ellipse(r() * w, r() * h, 6 + r() * 16, 3 + r() * 8, r() * 3, 0, 7); g.fill(); }
+      g.lineCap = 'round'; g.lineWidth = 1.6;
+      for (i = 0; i < 2600; i++) { var x = r() * w, y = r() * h, l = 3 + r() * 6, a = -Math.PI / 2 + (r() - .5) * .9; g.strokeStyle = r() > .45 ? dark : light; g.globalAlpha = .35 + r() * .4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+      g.globalAlpha = 1;
     });
     t.wrapS = t.wrapT = T.RepeatWrapping; return t;
   }
-  var paralelosT = { orig: paralelosTex(false), lisboa: paralelosTex(true) }; paralelosT.brand = paralelosT.lisboa;
+  var paralelosT = { orig: grassTex('#86ab5c', '#6d874b', '#a3c477'), lisboa: grassTex('#7ea357', '#62803f', '#9dbf70') }; paralelosT.brand = paralelosT.lisboa;
   var paralelos = paralelosT.orig;
 
   // ---------- base ----------
