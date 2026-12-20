@@ -1720,15 +1720,23 @@ export function startDiorama() {
     }
     // keep each bubble at a fixed offset from its speaker once it is placed (the tram scene flipped between two
     // layouts every few frames as the tram moved). Re-place only on a new conversation, or if the two would overlap.
-    var lk = [];
-    for (var q = 0; q < n; q++) {
-      var bq = bubbles[q];
-      if (bq.mid !== cur || !bq.off) { bq.mid = cur; bq.off = { x: box[q].left - pos[q].ax, y: box[q].top - pos[q].ay }; }
-      lk[q] = { left: Math.max(minL, Math.min(W - bq.w - 6, pos[q].ax + bq.off.x)), top: pos[q].ay + bq.off.y };
+    var lk = [], q;
+    function lockAll() { for (q = 0; q < n; q++) { bubbles[q].mid = cur; bubbles[q].off = { x: box[q].left - pos[q].ax, y: box[q].top - pos[q].ay }; } }
+    if (bubbles[0].mid !== cur || !bubbles[0].off || (n === 2 && (bubbles[1].mid !== cur || !bubbles[1].off))) lockAll();
+    function place() {
+      for (q = 0; q < n; q++) lk[q] = { left: pos[q].ax + bubbles[q].off.x, top: pos[q].ay + bubbles[q].off.y };
+      // keep them on screen by sliding the pair together, so the edge never pushes one bubble into the other
+      var need = 0, room = 0;
+      for (q = 0; q < n; q++) { need = Math.max(need, minL - lk[q].left); room = Math.min(room, (W - bubbles[q].w - 6) - lk[q].left); }
+      var sh = need > 0 ? need : room;
+      for (q = 0; q < n; q++) lk[q].left = Math.max(minL, Math.min(W - bubbles[q].w - 6, lk[q].left + sh));
     }
+    place();
+    // if the speakers really moved into each other, re-place once, and not again for a while (no back and forth)
     if (n === 2 && lk[0].left < lk[1].left + bubbles[1].w + 6 && lk[1].left < lk[0].left + bubbles[0].w + 6 &&
-        lk[0].top < lk[1].top + bubbles[1].h + 4 && lk[1].top < lk[0].top + bubbles[0].h + 4) {
-      for (q = 0; q < n; q++) { bubbles[q].off = { x: box[q].left - pos[q].ax, y: box[q].top - pos[q].ay }; lk[q] = box[q]; }
+        lk[0].top < lk[1].top + bubbles[1].h + 4 && lk[1].top < lk[0].top + bubbles[0].h + 4 &&
+        (bubbles[0].relockAt === undefined || clock - bubbles[0].relockAt > 2.5)) {
+      bubbles[0].relockAt = clock; lockAll(); place();
     }
     for (var j = 0; j < n; j++) {
       var bb = bubbles[j], lft = lk[j].left, tp = Math.max(4, lk[j].top);
