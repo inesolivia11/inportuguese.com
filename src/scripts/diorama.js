@@ -277,22 +277,23 @@ export function startDiorama() {
   function rnd(seed) { return function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
   function calcadaTex(stones, joint) {
     var t = tex(1024, 1024, function (g, w, h) {
-      var r = rnd(7), C = 26;
+      var r = rnd(7), C = 40;
       g.fillStyle = joint; g.fillRect(0, 0, w, h);
       for (var y = 0; y < h; y += C) for (var x = ((y / C) % 2) * C / 2 - C; x < w + C; x += C) {
-        var j = function () { return (r() - .5) * 5; }, pad = 2.6;
+        var j = function () { return (r() - .5) * 8; }, pad = 3.4;
         g.fillStyle = stones[Math.floor(r() * stones.length)];
         g.beginPath(); g.moveTo(x + pad + j(), y + pad + j()); g.lineTo(x + C - pad + j(), y + pad + j()); g.lineTo(x + C - pad + j(), y + C - pad + j()); g.lineTo(x + pad + j(), y + C - pad + j()); g.closePath(); g.fill();
         // a soft lighter top edge on each stone, so the paving reads as cut stone and not as a printed grid
-        g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + pad + 2, y + pad + 1, C - pad * 2 - 4, 2);
+        g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(x + pad + 3, y + pad + 1.5, C - pad * 2 - 6, 3);
+        g.fillStyle = 'rgba(80,64,30,.10)'; g.fillRect(x + pad + 3, y + C - pad - 5, C - pad * 2 - 6, 3);
       }
     });
     t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(4.5, 3.5); return t;
   }
   var calcadaT = {
-    orig: calcadaTex(['#fffdf2', '#fbf6e6', '#f6efdc', '#fdf9ec', '#f1e9d3'], '#cfc6aa'),
-    lisboa: calcadaTex(['#f6f4ef', '#efece4', '#f9f8f4', '#e9e5db', '#f3f1ec'], '#b9b4a8'),
-    brand: calcadaTex(['#f8f5ec', '#f1ede0', '#faf8f1', '#ebe6d6', '#f5f2e8'], '#bdb8a4')
+    orig: calcadaTex(['#fffdf2', '#f8f1df', '#efe6cc', '#fbf6e8', '#e9dfc2', '#f4ecd6'], '#b3a684'),
+    lisboa: calcadaTex(['#f6f4ef', '#ebe7dd', '#f9f8f4', '#e2ddd0', '#f1eee6', '#dcd6c8'], '#9d978a'),
+    brand: calcadaTex(['#f8f5ec', '#eee9da', '#faf8f1', '#e5dfcc', '#f3efe3', '#ddd6c0'], '#a39d86')
   };
   var calcada = calcadaT.orig;
   // the tram lane: grass between and beside the rails, like Lisbon's green tram tracks
