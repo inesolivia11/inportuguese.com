@@ -306,7 +306,7 @@ export function startDiorama() {
     var stoneM = mat('#efe5c6', { r: .78 }), bodyM = mat('#1a4734', { r: .62 }), footM = mat('#12382a', { r: .7 }), brassM = mat('#d9bf6a', { r: .32, m: .85 });
     // on the green hero a green body would vanish: the plinth becomes stone, like a museum plinth
     greenVariant(bodyM, { color: '#e3d6af', roughness: .74 }); greenVariant(footM, { color: '#c9b98b', roughness: .7 });
-    var lip = new T.Mesh(new RoundedBoxGeometry(BX + .16, .34, BZ + .16, 3, .07), stoneM); // plain stone rim on every side (the calçada pattern showed as dots on one edge only) lip.position.y = -.17; lip.castShadow = true; lip.receiveShadow = true;
+    var lip = new T.Mesh(new RoundedBoxGeometry(BX + .16, .34, BZ + .16, 3, .07), [stoneM, stoneM, calcadaM, stoneM, stoneM, stoneM]); lip.position.y = -.17; lip.castShadow = true; lip.receiveShadow = true;
     var body = new T.Mesh(new RoundedBoxGeometry(BX - .24, 1.02, BZ - .24, 3, .12), bodyM); body.position.y = -.84; body.receiveShadow = true;
     var band = new T.Mesh(new RoundedBoxGeometry(BX + .26, .05, BZ + .26, 2, .02), brassM); band.position.y = -1.36; band.receiveShadow = true;
     var foot = new T.Mesh(new RoundedBoxGeometry(BX + .56, .32, BZ + .56, 3, .12), footM); foot.position.y = -1.54; foot.receiveShadow = true;
