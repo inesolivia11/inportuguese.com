@@ -1716,13 +1716,25 @@ export function startDiorama() {
         box[1].top = Math.max(box[1].top, box[0].top + lift);
       }
     }
+    // keep each bubble at a fixed offset from its speaker once it is placed (the tram scene flipped between two
+    // layouts every few frames as the tram moved). Re-place only on a new conversation, or if the two would overlap.
+    var lk = [];
+    for (var q = 0; q < n; q++) {
+      var bq = bubbles[q];
+      if (bq.mid !== cur || !bq.off) { bq.mid = cur; bq.off = { x: box[q].left - pos[q].ax, y: box[q].top - pos[q].ay }; }
+      lk[q] = { left: Math.max(minL, Math.min(W - bq.w - 6, pos[q].ax + bq.off.x)), top: pos[q].ay + bq.off.y };
+    }
+    if (n === 2 && lk[0].left < lk[1].left + bubbles[1].w + 6 && lk[1].left < lk[0].left + bubbles[0].w + 6 &&
+        lk[0].top < lk[1].top + bubbles[1].h + 4 && lk[1].top < lk[0].top + bubbles[0].h + 4) {
+      for (q = 0; q < n; q++) { bubbles[q].off = { x: box[q].left - pos[q].ax, y: box[q].top - pos[q].ay }; lk[q] = box[q]; }
+    }
     for (var j = 0; j < n; j++) {
-      var bb = bubbles[j], lft = box[j].left, tp = Math.max(4, box[j].top);
+      var bb = bubbles[j], lft = lk[j].left, tp = Math.max(4, lk[j].top);
       // glide with the camera: a light low-pass filter and sub-pixel moves on a GPU layer (.say has will-change),
       // so the bubble never steps whole pixels while the street drifts behind it (phones showed both as a twitch)
       var shown = bb.el.classList.contains('on');
-      if (!shown || bb.sx === undefined || Math.abs(lft - bb.sx) > 60 || Math.abs(tp - bb.sy) > 60) { bb.sx = lft; bb.sy = tp; }
-      else { bb.sx += (lft - bb.sx) * .3; bb.sy += (tp - bb.sy) * .3; }
+      if (!shown || bb.sx === undefined || Math.abs(lft - bb.sx) > 120 || Math.abs(tp - bb.sy) > 120) { bb.sx = lft; bb.sy = tp; }
+      else { bb.sx += (lft - bb.sx) * .25; bb.sy += (tp - bb.sy) * .25; }
       lft = bb.sx; tp = bb.sy;
       var tx = Math.round(Math.max(18, Math.min(bb.w - 18, pos[j].ax - lft)));
       bb.el.style.transform = 'translate3d(' + lft.toFixed(2) + 'px,' + tp.toFixed(2) + 'px,0)';
