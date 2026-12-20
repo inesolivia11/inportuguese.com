@@ -333,8 +333,10 @@ export function startDiorama() {
   })();
 
   var curbM = mat('#fffdf2', { r: .7 });
-  mesh(new T.BoxGeometry(BX, .08, .18), curbM, 0, .04, BZ / 2 - .09);
-  mesh(new T.BoxGeometry(.18, .08, BZ), curbM, BX / 2 - .09, .04, 0);
+  // the kerb runs out to the plinth's outer edge on both tram sides, so the stone rim looks the same on each side
+  // (before, the wave pattern showed on the rim of one side only, as a row of dots)
+  mesh(new T.BoxGeometry(BX + .16, .08, .26), curbM, 0, .04, BZ / 2 - .05);
+  mesh(new T.BoxGeometry(.26, .08, BZ + .16), curbM, BX / 2 - .05, .04, 0);
 
   // ---------- tram path (front-left edge, round corner, front-right edge) ----------
   var Z0 = 5.6, X1 = 7.6, R = 1.6, XA = -8, ZB = -5.8, laneM = null;
