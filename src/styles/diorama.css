@@ -41,7 +41,7 @@ a:hover .arrow { transform: translateX(3px); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* speech bubbles: positioned every frame from the speaker's head */
-.say { display: block; width: max-content; position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; --tx: 24px; --glass: rgb(255 253 242 / .58); }
+.say { display: block; width: max-content; position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; will-change: transform; -webkit-backface-visibility: hidden; backface-visibility: hidden; --tx: 24px; --glass: rgb(255 253 242 / .58); }
 .say.b { --glass: rgb(247 232 156 / .6); }
 .say-in { display: block; position: relative; z-index: 1; background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.7); backdrop-filter: blur(18px) saturate(1.7); border-radius: 16px; padding: 9px 13px 8px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .75), inset 0 0 0 1px rgb(255 255 255 / .45), 0 0 0 1px rgb(26 71 52 / .1), 0 16px 32px -18px rgb(18 56 42 / .55); max-width: 236px; width: max-content; opacity: 0; transform-origin: var(--tx) 100%; transform: scale(.9) translateY(6px); transition: opacity .35s var(--ease), transform .45s cubic-bezier(.2, 1.4, .4, 1); }
 .say.on .say-in { opacity: 1; transform: none; }

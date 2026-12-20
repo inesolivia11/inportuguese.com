@@ -1718,16 +1718,14 @@ export function startDiorama() {
     }
     for (var j = 0; j < n; j++) {
       var bb = bubbles[j], lft = box[j].left, tp = Math.max(4, box[j].top);
-      // steady bubbles: follow the camera smoothly, on whole pixels, and ignore sub-pixel drift (phones showed a twitch)
+      // glide with the camera: a light low-pass filter and sub-pixel moves on a GPU layer (.say has will-change),
+      // so the bubble never steps whole pixels while the street drifts behind it (phones showed both as a twitch)
       var shown = bb.el.classList.contains('on');
       if (!shown || bb.sx === undefined || Math.abs(lft - bb.sx) > 60 || Math.abs(tp - bb.sy) > 60) { bb.sx = lft; bb.sy = tp; }
-      else { bb.sx += (lft - bb.sx) * .2; bb.sy += (tp - bb.sy) * .2; }
-      var rx = Math.round(bb.sx), ry = Math.round(bb.sy);
-      if (bb.rx === undefined || Math.abs(rx - bb.rx) >= 2 || Math.abs(ry - bb.ry) >= 2 || (Math.abs(lft - bb.rx) < 1 && Math.abs(tp - bb.ry) < 1)) { bb.rx = rx; bb.ry = ry; }
-      lft = bb.rx; tp = bb.ry;
+      else { bb.sx += (lft - bb.sx) * .3; bb.sy += (tp - bb.sy) * .3; }
+      lft = bb.sx; tp = bb.sy;
       var tx = Math.round(Math.max(18, Math.min(bb.w - 18, pos[j].ax - lft)));
-      var tf = 'translate3d(' + lft + 'px,' + tp + 'px,0)';
-      if (bb.tf !== tf) { bb.el.style.transform = tf; bb.tf = tf; }
+      bb.el.style.transform = 'translate3d(' + lft.toFixed(2) + 'px,' + tp.toFixed(2) + 'px,0)';
       if (bb.tx !== tx) { bb.el.style.setProperty('--tx', tx + 'px'); bb.tx = tx; }
       if (CLEAR) {
         // leader: from the tip of the tail to just above the head
