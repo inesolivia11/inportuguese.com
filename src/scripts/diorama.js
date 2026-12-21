@@ -38,7 +38,7 @@ export function startDiorama() {
     '#define PCSS_MIN 0.00032',
     'vec2 pcssDisk( int i, float rot ) { float r = sqrt( ( float( i ) + .5 ) / float( PCSS_N ) ); float t = float( i ) * 2.39996323 + rot; return vec2( cos( t ), sin( t ) ) * r; }',
     'float PCSS( sampler2D sm, vec4 sc ) {',
-    '  float rot = 6.2831853 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) );',
+    '  float rot = 6.2831853 * fract( 52.9829189 * fract( dot( floor( sc.xy * 4096. ), vec2( .06711056, .00583715 ) ) ) );',
     '  float bs = 0., bn = 0.;',
     '  for ( int i = 0; i < PCSS_N; i ++ ) { float d = unpackRGBAToDepth( texture2D( sm, sc.xy + pcssDisk( i, rot ) * PCSS_SEARCH ) ); if ( d < sc.z ) { bs += d; bn += 1.; } }',
     '  if ( bn < .5 ) return 1.;',
@@ -307,8 +307,6 @@ export function startDiorama() {
     });
     t.wrapS = t.wrapT = T.RepeatWrapping; return t;
   }
-  var paralelosT = { orig: grassTex('#86ab5c', '#6d874b', '#a3c477'), lisboa: grassTex('#7ea357', '#62803f', '#9dbf70') }; paralelosT.brand = paralelosT.lisboa;
-  var paralelos = paralelosT.orig;
 
   // ---------- base ----------
   var BX = 18, BZ = 14;
@@ -356,6 +354,39 @@ export function startDiorama() {
   mesh(new T.BoxGeometry(.26, .08, BZ + .16), curbM, BX / 2 - .05, .04, 0);
 
   // ---------- tram path (front-left edge, round corner, front-right edge) ----------
+  var BASALT = ['#2d302e', '#383b38', '#252826', '#40433f', '#313431'], LIME = ['#f6f4ef', '#ebe7dd', '#f9f8f4', '#e2ddd0', '#f1eee6', '#dcd6c8'];
+  // paveTex: hand-set stones over a W x D patch (world units). kind(x, z) -> 'd' basalt, 'l' limestone, null = leave the street below showing
+  function paveTex(W, D, kind, seed, stone, ppu) {
+    var PPU = ppu || 150, C = (stone || .16) * PPU;
+    var t = tex(Math.round(W * PPU), Math.round(D * PPU), function (g, w, h) {
+      var r = rnd(seed || 3);
+      for (var y = 0, row = 0; y < h; y += C, row++) for (var x = (row % 2) * C / 2 - C; x < w + C; x += C) {
+        var k = kind((x + C / 2) / PPU, (y + C / 2) / PPU); if (!k) { r(); continue; }
+        var dk = k === 'd', pad = 2;
+        g.fillStyle = dk ? '#57554e' : '#9d978a'; g.fillRect(x - .5, y - .5, C + 1, C + 1);
+        var j = function () { return (r() - .5) * 4.8; };
+        g.fillStyle = (dk ? BASALT : LIME)[Math.floor(r() * (dk ? BASALT.length : LIME.length))];
+        g.beginPath(); g.moveTo(x + pad + j(), y + pad + j()); g.lineTo(x + C - pad + j(), y + pad + j()); g.lineTo(x + C - pad + j(), y + C - pad + j()); g.lineTo(x + pad + j(), y + C - pad + j()); g.closePath(); g.fill();
+        g.fillStyle = dk ? 'rgba(255,255,255,.13)' : 'rgba(255,255,255,.4)'; g.fillRect(x + pad + 2, y + pad + 1, C - pad * 2 - 4, 2);
+        g.fillStyle = dk ? 'rgba(0,0,0,.25)' : 'rgba(80,64,30,.10)'; g.fillRect(x + pad + 2, y + C - pad - 3, C - pad * 2 - 4, 2);
+      }
+    });
+    return t;
+  }
+  function paveMat(t) { return new T.MeshStandardMaterial({ map: t, roughness: .9, transparent: false, alphaTest: .5 }); }
+  // the tram street: black-and-white Rossio waves running along the street, with a basalt border on both edges.
+  // One texture tile = one wave length along the street (u) and the full street width (v)
+  var STREET_L = 2.72, STREET_W = 2.55;
+  function streetTex() {
+    var t = paveTex(STREET_L, STREET_W, function (x, z) {
+      if (z < .24 || z > STREET_W - .24) return 'd';
+      var v = z - .24 + .3 * Math.sin(x * Math.PI * 2 / STREET_L), m = ((v / 1.04) % 1 + 1) % 1;
+      return m > .18 && m < .62 ? 'd' : 'l';
+    }, 7, .1133, 240);
+    t.wrapS = T.RepeatWrapping; t.wrapT = T.ClampToEdgeWrapping; return t;
+  }
+  var waveT = streetTex(), paralelosT = { orig: waveT, lisboa: waveT, brand: waveT };
+  var paralelos = paralelosT.orig;
   var Z0 = 5.6, X1 = 7.6, R = 1.6, XA = -8, ZB = -5.8, laneM = null;
   var segA = (X1 - R) - XA, arc = Math.PI * R / 2, segB = (Z0 - R) - ZB, PATH = segA + arc + segB;
   function at(s) {
@@ -369,14 +400,17 @@ export function startDiorama() {
     // the setts run from the plaza out to the kerb on both straight sides, so each side of the tram line looks the same
     var pts = [], uv = [], idx = [], N = 80, half = 1.15, out = 1.4;
     for (var i = 0; i <= N; i++) { var s = PATH * i / N, q = at(s), nx = Math.sin(q.a), nz = Math.cos(q.a);
-      pts.push(q.x - nx * half, .012, q.z - nz * half, q.x + nx * out, .012, q.z + nz * out); uv.push(s / 2, 0, s / 2, (half + out) / 2); if (i < N) { var k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
-    // and the outside of the round corner, between the curve and the plinth corner, is setts too
-    var cx = X1 - R, cz = Z0 - R, ro = R + out, CN = 24;
-    pts.push(X1 + out, .012, Z0 + out); uv.push(0, 0); var c0 = (N + 1) * 2;
-    for (var j = 0; j <= CN; j++) { var th = Math.PI / 2 * j / CN, ax = cx + Math.sin(th) * ro, az = cz + Math.cos(th) * ro; pts.push(ax, .012, az); uv.push((ax - X1 - out) / 2, (az - Z0 - out) / 2); if (j < CN) idx.push(c0, c0 + 2 + j, c0 + 1 + j); }
+      pts.push(q.x - nx * half, .012, q.z - nz * half, q.x + nx * out, .012, q.z + nz * out); uv.push(s / STREET_L, 0, s / STREET_L, 1); if (i < N) { var k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
     var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    laneM = variant(texMat(paralelos, { r: .95 }), { color: '#f6efdc', roughness: 1 });
+    laneM = variant(texMat(paralelos, { r: .95 }), { roughness: 1 });
     var lane = new T.Mesh(g, laneM); lane.receiveShadow = true; scene.add(lane);
+    // the outside of the round corner, between the curve and the plinth corner: plain beige calçada like the plaza
+    var cx = X1 - R, cz = Z0 - R, ro = R + out, CN = 24, wp = [], wu = [], wi = [];
+    function fuv(x, z) { wu.push((x + BX / 2 + .08) / (BX + .16), 1 - (z + BZ / 2 + .08) / (BZ + .16)); }
+    wp.push(X1 + out, .011, Z0 + out); fuv(X1 + out, Z0 + out);
+    for (var j = 0; j <= CN; j++) { var th = Math.PI / 2 * j / CN, ax = cx + Math.sin(th) * ro, az = cz + Math.cos(th) * ro; wp.push(ax, .011, az); fuv(ax, az); if (j < CN) wi.push(0, 2 + j, 1 + j); }
+    var wg = new T.BufferGeometry(); wg.setAttribute('position', new T.Float32BufferAttribute(wp, 3)); wg.setAttribute('uv', new T.Float32BufferAttribute(wu, 2)); wg.setIndex(wi); wg.computeVertexNormals();
+    var wedge = new T.Mesh(wg, calcadaM); wedge.receiveShadow = true; scene.add(wedge);
   })();
   var railM = variant(mat('#4a5f55', { r: .35, m: .6 }), { color: '#b9c0b6', roughness: .22, metalness: 1 });
   [-.42, .42].forEach(function (off) { var c = new T.CatmullRomCurve3(offPts(off, 60)); var r = new T.Mesh(new T.TubeGeometry(c, 160, .045, 6, false), railM); r.position.y = .04; r.receiveShadow = true; scene.add(r); });
@@ -385,6 +419,7 @@ export function startDiorama() {
   var wireM = mat('#12382a');
   var wireBefore = new T.Mesh(new T.TubeGeometry(wireC, 160, .022, 4, false), wireM); scene.add(wireBefore);
   var wireAfter = new T.Mesh(new T.TubeGeometry(wireC, 160, .013, 4, false), wireM); scene.add(wireAfter);
+  var aoHide = [wireBefore, wireAfter]; // thin things kept out of the half-resolution AO pass (they flicker there)
   var poleM = variant(mat('#12382a', { r: .6, m: .3 }), { roughness: .34, metalness: .7 });
   // three poles: both ends of the wire and the outside of the curve (it holds the curve). Each arm runs along the path normal to the wire.
   [0, segA + arc / 2, PATH].forEach(function (s) { var q = at(s), nx = Math.sin(q.a), nz = Math.cos(q.a);
@@ -450,6 +485,22 @@ export function startDiorama() {
   };
   B.forEach(building);
   var ironM = mat('#1f2723', { r: .45, m: .5 }), ironG = [];
+  // Wrought iron is painted into a see-through texture on flat panels, not built from hair-thin bars: real bars are
+  // thinner than a pixel at this distance, so they flicker as the camera moves. The texture is mipmapped and its
+  // edges use the multisampling (alpha to coverage), so the railings stay smooth and steady.
+  var RAIL_W = .7, railT = tex(512, 256, function (g, w, h) {
+    g.clearRect(0, 0, w, h); g.fillStyle = g.strokeStyle = '#1f2723';
+    g.fillRect(0, 0, w, 24); g.fillRect(0, h - 26, w, 14); g.fillRect(0, h / 2 + 30, w, 8);
+    var n = 9, step = w / n;
+    for (var i = 0; i < n; i++) {
+      var x = i * step; g.fillRect(x + step / 2 - 6, 24, 12, h - 50);
+      g.lineWidth = 7; g.beginPath(); g.arc(x, 24 + 28, 20, 0, Math.PI); g.stroke();
+    }
+  });
+  railT.wrapS = T.RepeatWrapping; railT.premultiplyAlpha = false;
+  var railM = new T.MeshStandardMaterial({ map: railT, roughness: .45, metalness: .5, side: T.DoubleSide, alphaToCoverage: true, transparent: false, alphaTest: .1 }), railG = [];
+  // a railing panel of width L and height H, standing on its bottom edge at the origin, facing +z
+  function railPanel(L, H) { var g = new T.PlaneGeometry(L, H); var uv = g.attributes.uv; for (var i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * L / RAIL_W); g.translate(0, H / 2, 0); return g; }
 
   // wrought-iron balconies under chosen upper-floor windows (new look). [building, face, floor from the top, window columns or null for all]
   (function () {
@@ -463,23 +514,21 @@ export function startDiorama() {
         if (face === 'front') { x = o.x + u; z = o.z + o.d; ry = 0; } else { x = o.x + o.w; z = o.z + o.d - u; ry = Math.PI / 2; }
         // local frame: along the wall on x, out of the wall on +z; then turned to the face
         function put(g) { g.rotateY(ry); g.translate(x, 0, z); return g; }
-        var sg = new T.BoxGeometry(W + .06, .05, Dp + .02); sg.translate(0, y - .025, (Dp + .02) / 2); slabG.push(put(sg));
-        var n0 = ironG.length;
-        bar(W, .026, .026, 0, y + H, Dp - .01); bar(W, .016, .016, 0, y + .06, Dp - .01);
-        [-1, 1].forEach(function (sd) { bar(.026, .026, Dp, sd * (W / 2 - .013), y + H, Dp / 2); bar(.016, .016, Dp, sd * (W / 2 - .013), y + .06, Dp / 2); bar(.016, H, .016, sd * (W / 2 - .013), y + H / 2, Dp / 2); });
-        for (var i = 0; i <= 9; i++) bar(.012, H - .05, .012, -W / 2 + .02 + i * (W - .04) / 9, y + .05 + (H - .05) / 2, Dp - .01);
-        for (i = n0; i < ironG.length; i++) put(ironG[i]);
+        var sg = new T.BoxGeometry(W + .06, .05, Dp + .02); sg.translate(0, y - .025, (Dp + .02) / 2 + .006); slabG.push(put(sg));
+        var fp = railPanel(W, H); fp.translate(0, y, Dp - .01); railG.push(put(fp));
+        [-1, 1].forEach(function (sd) { var sp = railPanel(Dp - .01, H); sp.rotateY(Math.PI / 2); sp.translate(sd * W / 2, y, (Dp - .01) / 2); railG.push(put(sp)); });
         // a flower box on the rail: geraniums, as on every Lisbon balcony
         var pg = new T.BoxGeometry(W - .14, .09, .1); pg.translate(0, y + H + .055, Dp + .03); potG.push(put(pg));
-        for (var f = 0; f < 7; f++) {
-          var lg = new T.IcosahedronGeometry(.05, 0); lg.translate(-W / 2 + .12 + f * (W - .24) / 6, y + H + .12, Dp + .03 + (f % 2 ? .02 : -.02)); leafG.push(put(lg));
-          if (f % 2 === 0 || fr() > .5) { var fg2 = new T.IcosahedronGeometry(.032, 0); fg2.translate(-W / 2 + .12 + f * (W - .24) / 6 + (fr() - .5) * .04, y + H + .17, Dp + .04); flG.push(put(fg2)); }
+        for (var f = 0; f < 4; f++) {
+          var fx0 = -W / 2 + .14 + f * (W - .28) / 3;
+          var lg = new T.SphereGeometry(.075, 10, 8); lg.scale(1, .75, 1); lg.translate(fx0, y + H + .13, Dp + .03); leafG.push(put(lg));
+          var fg2 = new T.SphereGeometry(.05, 10, 8); fg2.translate(fx0 + (fr() - .5) * .04, y + H + .19, Dp + .05); flG.push(put(fg2));
         }
       });
     }
     balcony(B[0], 'front', 1); balcony(B[1], 'front', 2); balcony(B[2], 'front', 1, [0, 1]); balcony(B[3], 'front', 0);
     balcony(B[5], 'front', 1); balcony(B[5], 'side', 1);
-    [[potG, mat('#c46a3d', { r: .8 })], [leafG, mat('#4f7f3c', { r: .85, flat: true })], [flG, mat('#e0413a', { r: .6, flat: true })]].forEach(function (q) { var o = new T.Mesh(mergeGeometries(q[0]), q[1]); o.castShadow = true; scene.add(o); onlyNew.push(o); });
+    [[potG, mat('#c46a3d', { r: .8 })], [leafG, mat('#4f7f3c', { r: .85 })], [flG, mat('#e0413a', { r: .6 })]].forEach(function (q) { var o = new T.Mesh(mergeGeometries(q[0]), q[1]); o.castShadow = true; scene.add(o); onlyNew.push(o); });
     var sl = new T.Mesh(mergeGeometries(slabG), slabM); sl.castShadow = true; sl.receiveShadow = true; scene.add(sl); onlyNew.push(sl);
   })();
 
@@ -688,58 +737,17 @@ export function startDiorama() {
   lamp(-2, 3.6);
 
   // ---------- Lisbon details (new look): basalt calçada waves, a basalt border along the street, a miradouro ----------
-  var X1L = X1 - 1.15, Z0L = Z0 - 1.15;
   var lisbon = new T.Group(); scene.add(lisbon); onlyNew.push(lisbon);
-  var BASALT = ['#2d302e', '#383b38', '#252826', '#40433f', '#313431'], LIME = ['#f6f4ef', '#ebe7dd', '#f9f8f4', '#e2ddd0', '#f1eee6', '#dcd6c8'];
-  // paveTex: hand-set stones over a W x D patch (world units). kind(x, z) -> 'd' basalt, 'l' limestone, null = leave the street below showing
-  function paveTex(W, D, kind, seed) {
-    var PPU = 150, C = .16 * PPU;
-    var t = tex(Math.round(W * PPU), Math.round(D * PPU), function (g, w, h) {
-      var r = rnd(seed || 3);
-      for (var y = 0, row = 0; y < h; y += C, row++) for (var x = (row % 2) * C / 2 - C; x < w + C; x += C) {
-        var k = kind((x + C / 2) / PPU, (y + C / 2) / PPU); if (!k) { r(); continue; }
-        var dk = k === 'd', pad = 2;
-        g.fillStyle = dk ? '#57554e' : '#9d978a'; g.fillRect(x - .5, y - .5, C + 1, C + 1);
-        var j = function () { return (r() - .5) * 4.8; };
-        g.fillStyle = (dk ? BASALT : LIME)[Math.floor(r() * (dk ? BASALT.length : LIME.length))];
-        g.beginPath(); g.moveTo(x + pad + j(), y + pad + j()); g.lineTo(x + C - pad + j(), y + pad + j()); g.lineTo(x + C - pad + j(), y + C - pad + j()); g.lineTo(x + pad + j(), y + C - pad + j()); g.closePath(); g.fill();
-        g.fillStyle = dk ? 'rgba(255,255,255,.13)' : 'rgba(255,255,255,.4)'; g.fillRect(x + pad + 2, y + pad + 1, C - pad * 2 - 4, 2);
-        g.fillStyle = dk ? 'rgba(0,0,0,.25)' : 'rgba(80,64,30,.10)'; g.fillRect(x + pad + 2, y + C - pad - 3, C - pad * 2 - 4, 2);
-      }
-    });
-    return t;
-  }
-  function paveMat(t) { return new T.MeshStandardMaterial({ map: t, roughness: .9, transparent: false, alphaTest: .5 }); }
   function flat(W, D, m, x, y, z) { var p = new T.Mesh(new T.PlaneGeometry(W, D), m); p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); p.receiveShadow = true; lisbon.add(p); return p; }
-  // the Rossio waves ("mar largo") across the square in front of the pastelaria, framed by a basalt line
-  (function () {
-    var BW = .32, X0 = -3.05, X1 = X1L - BW, Z0 = .6, Z1 = Z0L - BW, W = X1 - X0, D = Z1 - Z0;
-    var t = paveTex(W, D, function (x, z) {
-      if (x < .17 || z < .17) return 'd';
-      var wx = X0 + x, wz = Z0 + z, v = wz + .3 * Math.sin(wx * Math.PI * 2 / 2.7), m = ((v % 1) + 1) % 1;
-      return m < .44 ? 'd' : null;
-    }, 5);
-    flat(W, D, paveMat(t), X0 + W / 2, .008, Z0 + D / 2);
-  })();
-  // a two-stone basalt border along the pavement edge of the tram street, all the way round
-  (function () {
-    var BW = .32, t = paveTex(1.6, BW, function () { return 'd'; }, 9);
-    t.wrapS = T.RepeatWrapping;
-    var pts = [], uv = [], idx = [], N = 120;
-    for (var i = 0; i <= N; i++) { var s = PATH * i / N, q = at(s), nx = Math.sin(q.a), nz = Math.cos(q.a);
-      pts.push(q.x - nx * (1.15 + BW), .009, q.z - nz * (1.15 + BW), q.x - nx * 1.15, .009, q.z - nz * 1.15); uv.push(s / 1.6, 1, s / 1.6, 0);
-      if (i < N) { var k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
-    var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    var m = new T.Mesh(g, paveMat(t)); m.receiveShadow = true; lisbon.add(m);
-  })();
   // iron railings and balconies are built from thin bars, merged into one mesh per material
   function bar(w, h, d, x, y, z, ry) { var g = new T.BoxGeometry(w, h, d); if (ry) g.rotateY(ry); g.translate(x, y, z); ironG.push(g); }
   // railing from (xa, za) to (xb, zb) at base height y
   function railing(xa, za, xb, zb, y, h) {
     var L = Math.hypot(xb - xa, zb - za), ry = -Math.atan2(zb - za, xb - xa), cx = (xa + xb) / 2, cz = (za + zb) / 2;
-    bar(L, .03, .03, cx, y + h, cz, ry); bar(L, .018, .018, cx, y + .05, cz, ry);
-    var n = Math.max(2, Math.round(L / .075));
-    for (var i = 0; i <= n; i++) bar(.014, h - .05, .014, xa + (xb - xa) * i / n, y + .05 + (h - .05) / 2, za + (zb - za) * i / n);
+    var g = railPanel(L, h); g.rotateY(ry); g.translate(cx, y, cz); railG.push(g);
+    // a solid handrail and two end posts give it body; these are thick enough to stay steady
+    bar(L + .04, .045, .045, cx, y + h, cz, ry);
+    [[xa, za], [xb, zb]].forEach(function (e) { bar(.045, h, .045, e[0], y + h / 2, e[1]); });
   }
   // the miradouro: a raised terrace of sandstone blocks with steps up from the square, an iron railing along the
   // street, a bench, a potted orange tree and a coin telescope. The ground rises here, as Lisbon climbs its hills
@@ -1151,7 +1159,10 @@ export function startDiorama() {
   // one more line between the windows of the blue-tiled house, warm colours that read on white and blue
   PARENT = null;
   laundry(-3.95, -2.95, 4.62, -3.5, [['#e04b3f', '#efd97a', '#7ea357'], ['#efd97a', '#d98a3a', '#e04b3f']]);
-  (function () { var ir = new T.Mesh(mergeGeometries(ironG), ironM); ir.castShadow = true; ir.receiveShadow = true; scene.add(ir); onlyNew.push(ir); })();
+  (function () {
+    if (ironG.length) { var ir = new T.Mesh(mergeGeometries(ironG), ironM); ir.castShadow = true; ir.receiveShadow = true; scene.add(ir); onlyNew.push(ir); }
+    var rl = new T.Mesh(mergeGeometries(railG), railM); rl.receiveShadow = true; scene.add(rl); onlyNew.push(rl); aoHide.push(rl);
+  })();
   // rain cloud for the window scene
   var cloud = new T.Group(); scene.add(cloud);
   var cloudM = mat('#dfe4dc', { r: 1, flat: true });
@@ -1763,8 +1774,10 @@ export function startDiorama() {
       if (aoPass) {
         var rv = rings.map(function (r) { return r.visible; });
         scene.overrideMaterial = aoOverride; gShadow.visible = false; rings.forEach(function (r) { r.visible = false; });
+        var hv = aoHide.map(function (o) { var v = o.visible; o.visible = false; return v; });
         aoPass.render(renderer, rtAO, null);
         scene.overrideMaterial = null; gShadow.visible = true; rings.forEach(function (r, i) { r.visible = rv[i]; });
+        aoHide.forEach(function (o, i) { o.visible = hv[i]; });
       }
       bloomExtract.uniforms.tSrc.value = rtBeauty.texture; bloomExtract.uniforms.uTexel.value.set(1 / w, 1 / h); pass(bloomExtract, rtQ1);
       var qw = rtQ1.width, qh = rtQ1.height;
