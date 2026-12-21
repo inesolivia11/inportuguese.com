@@ -1449,9 +1449,9 @@ export function startDiorama() {
   var M = [
     { where: 'Na pastelaria', en: 'At the pastry shop', push: .3, thru: true, audio: ['/audio/na-pastelaria-1.m4a', '/audio/na-pastelaria-2.m4a'], note: 'Order with <b>queria</b> (I’d like), softer than <i>quero</i>. And in Lisbon, an espresso is <b>uma bica</b>.',
       lines: [{ who: P.cust, hl: ['Queria', 'uma bica'], pt: 'Queria uma bica e um pastel de nata.', tr: 'I’d like an espresso and a custard tart.' }, { who: P.waiter, pt: 'É pra já!', tr: 'Coming right up!' }] },
-    { where: 'No elétrico', en: 'On the tram', zoom: 5.9, note: 'To say yes, repeat the verb: <i>Vai sair?</i> <b>Vou, vou.</b> It sounds far more natural than a plain <i>sim</i>.',
+    { where: 'No elétrico', en: 'On the tram', audio: ['/audio/no-eletrico-1.m4a', '/audio/no-eletrico-2.m4a'], zoom: 5.9, note: 'To say yes, repeat the verb: <i>Vai sair?</i> <b>Vou, vou.</b> It sounds far more natural than a plain <i>sim</i>.',
       lines: [{ tram: tramA, pt: 'Vai sair na próxima?', tr: 'Are you getting off at the next one?' }, { tram: tramB, hl: ['Vou, vou'], pt: 'Vou, vou.', tr: 'Yes, yes.' }] },
-    { where: 'À janela', en: 'At the window', zoom: 4.3, note: '<b>Ó</b> is how you call out to someone, and <b>Ai</b> is the sigh that goes with every small drama.',
+    { where: 'À janela', en: 'At the window', audio: ['/audio/a-janela-1.m4a', '/audio/a-janela-2.m4a'], zoom: 4.3, note: '<b>Ó</b> is how you call out to someone, and <b>Ai</b> is the sigh that goes with every small drama.',
       lines: [{ who: P.viz1, hl: ['Ó'], pt: 'Ó vizinha, vem aí chuva!', tr: 'Hey neighbour, rain’s coming!' }, { who: P.viz2, hl: ['Ai'], pt: 'Ai, a minha roupa!', tr: 'Oh no, my washing!' }] },
     { where: 'Na rua', en: 'On the street', audio: ['/audio/na-rua-1.m4a', '/audio/na-rua-2.m4a'], note: '<b>É já ali</b> means “it’s just over there”. It might be two minutes away, or twenty minutes uphill.',
       lines: [{ who: P.tour, pt: 'Desculpe, o miradouro é longe?', tr: 'Excuse me, is the viewpoint far?' }, { who: P.local, hl: ['É já ali'], pt: 'Nada! É já ali.', tr: 'Not at all! It’s just over there.' }] },
