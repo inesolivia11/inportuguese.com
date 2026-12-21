@@ -60,8 +60,13 @@ export function startDiorama() {
   // to the pixel size, so they shimmer as they slide across the pixels. Drawing at 2x and averaging removes that.
   // If a computer can't keep up (checked once the scene is running), it steps back down towards its native ratio.
   var dpr = window.devicePixelRatio || 1, prNative = Math.min(2, dpr), pr = dpr < 1.5 ? 2 : prNative;
+  // On computers the street is drawn at up to 3x within a fixed pixel budget (about a 4K frame), so a small street on a
+  // sharp screen is supersampled too: its windows and railings are only a few pixels wide there and would otherwise
+  // shimmer during the sway. Phones (touch screens) keep their own ratio to save battery.
+  var coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches, prCap = coarse ? prNative : 3;
+  function pickPr(w, h) { if (coarse) return prNative; var want = Math.sqrt(8.3e6 / Math.max(1, w * h)); return Math.max(prNative, Math.min(prCap, Math.floor(want * 2) / 2)); }
   var perf = { n: 0, t: 0, checks: 0 };
-  if (/[?&]pr=1(&|$)/.test(location.search)) pr = prNative; // test switch: draw at the screen's own ratio
+  if (/[?&]pr=1(&|$)/.test(location.search)) { pr = prNative; prCap = prNative; } // test switch: draw at the screen's own ratio
   renderer.setPixelRatio(pr);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -422,11 +427,11 @@ export function startDiorama() {
     var lane = new T.Mesh(g, laneM); lane.receiveShadow = true; scene.add(lane);
     // the outside of the round corner, between the curve and the plinth corner: plain beige calçada like the plaza
     var cx = X1 - R, cz = Z0 - R, ro = R + out, CN = 24, wp = [], wu = [], wi = [];
-    function fuv(x, z) { wu.push((x + BX / 2 + .08) / (BX + .16), 1 - (z + BZ / 2 + .08) / (BZ + .16)); }
+    function fuv(x, z) { if (STREET_GRASS) wu.push(x / STREET_L, z / STREET_W); else wu.push((x + BX / 2 + .08) / (BX + .16), 1 - (z + BZ / 2 + .08) / (BZ + .16)); }
     wp.push(X1 + out, .011, Z0 + out); fuv(X1 + out, Z0 + out);
     for (var j = 0; j <= CN; j++) { var th = Math.PI / 2 * j / CN, ax = cx + Math.sin(th) * ro, az = cz + Math.cos(th) * ro; wp.push(ax, .011, az); fuv(ax, az); if (j < CN) wi.push(0, 2 + j, 1 + j); }
     var wg = new T.BufferGeometry(); wg.setAttribute('position', new T.Float32BufferAttribute(wp, 3)); wg.setAttribute('uv', new T.Float32BufferAttribute(wu, 2)); wg.setIndex(wi); wg.computeVertexNormals();
-    var wedge = new T.Mesh(wg, calcadaM); wedge.receiveShadow = true; scene.add(wedge);
+    var wedge = new T.Mesh(wg, STREET_GRASS ? laneM : calcadaM); wedge.receiveShadow = true; scene.add(wedge);
   })();
   var railM = variant(mat('#4a5f55', { r: .35, m: .6 }), { color: '#b9c0b6', roughness: .22, metalness: 1 });
   [-.42, .42].forEach(function (off) { var c = new T.CatmullRomCurve3(offPts(off, 60)); var r = new T.Mesh(new T.TubeGeometry(c, 160, .045, 6, false), railM); r.position.y = .04; r.receiveShadow = true; scene.add(r); });
@@ -1683,7 +1688,10 @@ export function startDiorama() {
   }
   var fC = new T.Vector2(), fE = new T.Vector2(200, 160), fAmt = 0, fInit = false;
   function resize() {
-    measureAvoid(); W = stage.clientWidth; H = stage.clientHeight; renderer.setSize(W, H, false);
+    measureAvoid(); W = stage.clientWidth; H = stage.clientHeight;
+    pr = pickPr(W, H); renderer.setPixelRatio(pr);
+    var smp = pr > prNative ? 2 : 4; if (rtBeauty.samples !== smp) { rtBeauty.samples = smp; rtBeauty.dispose(); }
+    renderer.setSize(W, H, false);
     var w = Math.max(2, Math.round(W * pr)), h = Math.max(2, Math.round(H * pr));
     [rtBeauty, rtB, rtC, rtD].forEach(function (t) { t.setSize(w, h); });
     shadowU.uView.value.set(w, h);
@@ -1822,14 +1830,20 @@ export function startDiorama() {
   var first = true, s = WA + 4, dir = 1, last = 0, clock = 0, v = new T.Vector3(), v2 = new T.Vector3();
   function loop(ts) {
     requestAnimationFrame(loop);
-    var dt = last ? Math.min(.05, (ts - last) / 1000) : 0; last = ts;
+    var raw = last ? (ts - last) / 1000 : 0, dt = Math.min(.05, raw); last = ts;
     if (!visible || document.hidden || stage.offsetParent === null) return;
     clock += dt; mt += dt;
-    if (clock > 2.5 && pr > prNative && perf.checks < 3 && dt > 0) {
-      perf.n++; perf.t += dt;
-      if (perf.n >= 90) {
-        if (perf.t / perf.n > 1 / 40) { pr = Math.max(prNative, pr - .5); if (pr <= prNative) { rtBeauty.samples = 4; rtBeauty.dispose(); } renderer.setPixelRatio(pr); resize(); }
-        perf.n = 0; perf.t = 0; perf.checks++;
+    // supersampling check, on real time (not the capped dt): after a short warm-up, measure ~1.5 s of frames. Slower
+    // than 40 fps steps the render scale down; slower than 20 fps goes straight back to the screen's own ratio
+    if (pr > prNative && perf.checks < 4 && raw > 0 && raw < 5) {
+      perf.w = (perf.w || 0) + raw;
+      if (perf.w > 1) {
+        perf.n++; perf.t += raw;
+        if (perf.n >= 45 || perf.t > 1.5) {
+          var avg = perf.t / perf.n;
+          if (avg > 1 / 40) { prCap = avg > 1 / 20 ? prNative : Math.max(prNative, pr - .5); resize(); }
+          perf.n = 0; perf.t = 0; perf.w = 0; perf.checks++;
+        }
       }
     }
     var m = M[cur];
