@@ -388,21 +388,23 @@ export function startDiorama() {
     var t = paveTex(STREET_L, STREET_W, function (x, z) {
       // canvas top (z = 0) is the OUTER edge of the street (texture v = 1). The kerb covers its last .25, so the outer
       // line sits just inside the kerb; the inner line runs along the plaza edge
-      return ((z > .22 && z < .42) || z > STREET_W - .2) ? 'd' : 'l';
+      return ((z > .2 && z < .32) || z > STREET_W - .2) ? 'd' : 'l';
     }, 7, .16, 200);
     t.wrapS = T.RepeatWrapping; t.wrapT = T.ClampToEdgeWrapping; return t;
   }
   var waveT = streetTex(), paralelosT = { orig: waveT, lisboa: waveT, brand: waveT };
   var paralelos = paralelosT.orig;
-  var Z0 = 5.6, X1 = 7.6, R = 1.6, XA = -8, ZB = -5.8, laneM = null;
-  var segA = (X1 - R) - XA, arc = Math.PI * R / 2, segB = (Z0 - R) - ZB, PATH = segA + arc + segB;
+  // the street and rails run right to the edges of the base (Inês, Dec 21); the overhead wire, its poles and the tram's
+  // run keep their old span, between WA and WB along the path
+  var Z0 = 5.6, X1 = 7.6, R = 1.6, XA = -BX / 2 - .08, ZB = -BZ / 2 - .08, laneM = null;
+  var segA = (X1 - R) - XA, arc = Math.PI * R / 2, segB = (Z0 - R) - ZB, PATH = segA + arc + segB, WA = -8 - XA, WB = PATH - (-5.8 - ZB);
   function at(s) {
     if (s <= segA) return { x: XA + s, z: Z0, a: 0 };
     s -= segA;
     if (s <= arc) { var th = s / R; return { x: X1 - R + Math.sin(th) * R, z: Z0 - R + Math.cos(th) * R, a: th }; }
     s -= arc; return { x: X1, z: Z0 - R - s, a: Math.PI / 2 };
   }
-  function offPts(off, n) { var p = []; for (var i = 0; i <= n; i++) { var q = at(PATH * i / n); p.push(new T.Vector3(q.x + Math.sin(q.a) * off, 0, q.z + Math.cos(q.a) * off)); } return p; }
+  function offPts(off, n, s0, s1) { s0 = s0 || 0; s1 = s1 === undefined ? PATH : s1; var p = []; for (var i = 0; i <= n; i++) { var q = at(s0 + (s1 - s0) * i / n); p.push(new T.Vector3(q.x + Math.sin(q.a) * off, 0, q.z + Math.cos(q.a) * off)); } return p; }
   (function () {
     // the setts run from the plaza out to the kerb on both straight sides, so each side of the tram line looks the same
     var pts = [], uv = [], idx = [], N = 80, half = 1.15, out = 1.4;
@@ -421,7 +423,7 @@ export function startDiorama() {
   })();
   var railM = variant(mat('#4a5f55', { r: .35, m: .6 }), { color: '#b9c0b6', roughness: .22, metalness: 1 });
   [-.42, .42].forEach(function (off) { var c = new T.CatmullRomCurve3(offPts(off, 60)); var r = new T.Mesh(new T.TubeGeometry(c, 160, .045, 6, false), railM); r.position.y = .04; r.receiveShadow = true; scene.add(r); });
-  var wireC = new T.CatmullRomCurve3(offPts(0, 60).map(function (v) { return new T.Vector3(v.x, 3.75, v.z); }));
+  var wireC = new T.CatmullRomCurve3(offPts(0, 60, WA, WB).map(function (v) { return new T.Vector3(v.x, 3.75, v.z); }));
   // the overhead wire; After uses one ~40% finer so it weighs less over the middle of the street
   var wireM = mat('#12382a');
   var wireBefore = new T.Mesh(new T.TubeGeometry(wireC, 160, .022, 4, false), wireM); scene.add(wireBefore);
@@ -429,7 +431,7 @@ export function startDiorama() {
   var aoHide = [wireBefore, wireAfter]; // thin things kept out of the half-resolution AO pass (they flicker there)
   var poleM = variant(mat('#12382a', { r: .6, m: .3 }), { roughness: .34, metalness: .7 });
   // three poles: both ends of the wire and the outside of the curve (it holds the curve). Each arm runs along the path normal to the wire.
-  [0, segA + arc / 2, PATH].forEach(function (s) { var q = at(s), nx = Math.sin(q.a), nz = Math.cos(q.a);
+  [WA, segA + arc / 2, WB].forEach(function (s) { var q = at(s), nx = Math.sin(q.a), nz = Math.cos(q.a);
     var px = q.x + nx * 1.3, pz = q.z + nz * 1.3; mesh(new T.CylinderGeometry(.06, .08, 4.1, 8), poleM, px, 2.05, pz);
     var arm = mesh(new T.BoxGeometry(1.35, .05, .05), poleM, (px + q.x) / 2, 3.8, (pz + q.z) / 2); arm.rotation.y = q.a - Math.PI / 2; });
 
@@ -1239,7 +1241,7 @@ export function startDiorama() {
   // run the target slides from behind to the new "behind", so the pole swings over like a conductor turning it.
   function aimPole(sTram, d, dt) {
     if (!tPole || !tramNew.visible) return;
-    var want = Math.max(0, Math.min(PATH, sTram - d * POLE_REACH));
+    var want = Math.max(WA, Math.min(WB, sTram - d * POLE_REACH));
     sPole = sPole == null ? want : sPole + (want - sPole) * Math.min(1, dt * 2.5);
     var wq = at(sPole);
     tram.updateMatrixWorld(); trolleyPivot.getWorldPosition(_pv); _pv.y += .07;
@@ -1810,7 +1812,7 @@ export function startDiorama() {
 
   var visible = true;
   if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }, { threshold: 0 }).observe(stage);
-  var first = true, s = 4, dir = 1, last = 0, clock = 0, v = new T.Vector3(), v2 = new T.Vector3();
+  var first = true, s = WA + 4, dir = 1, last = 0, clock = 0, v = new T.Vector3(), v2 = new T.Vector3();
   function loop(ts) {
     requestAnimationFrame(loop);
     var dt = last ? Math.min(.05, (ts - last) / 1000) : 0; last = ts;
@@ -1831,7 +1833,7 @@ export function startDiorama() {
     if (!reduceM) {
       s += dir * dt * 1.25;
       // keep the run inside the wire so the trailing pole always has wire to hold (and the tram stays on the plinth)
-      if (s > PATH - 1.75) { s = PATH - 1.75; dir = -1; } if (s < 1.75) { s = 1.75; dir = 1; }
+      if (s > WB - 1.75) { s = WB - 1.75; dir = -1; } if (s < WA + 1.75) { s = WA + 1.75; dir = 1; }
       dog.tail.rotation.z = Math.sin(clock * (cur === 6 ? 16 : 5)) * .5;
       cloth.forEach(function (c, i) { c.rotation.x = Math.sin(clock * 1.6 + i) * .12 + (cur === 2 ? Math.sin(clock * 4 + i) * .12 : 0); });
     }
