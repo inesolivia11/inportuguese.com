@@ -290,16 +290,16 @@ export function startDiorama() {
         g.fillStyle = stones[Math.floor(r() * stones.length)];
         g.beginPath(); g.moveTo(x + pad + j(), y + pad + j()); g.lineTo(x + C - pad + j(), y + pad + j()); g.lineTo(x + C - pad + j(), y + C - pad + j()); g.lineTo(x + pad + j(), y + C - pad + j()); g.closePath(); g.fill();
         // a soft lighter top edge on each stone, so the paving reads as cut stone and not as a printed grid
-        g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(x + pad + 3, y + pad + 1.5, C - pad * 2 - 6, 3);
-        g.fillStyle = 'rgba(80,64,30,.10)'; g.fillRect(x + pad + 3, y + C - pad - 5, C - pad * 2 - 6, 3);
+        g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + pad + 3, y + pad + 1.5, C - pad * 2 - 6, 3);
       }
     });
     t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(4.5, 3.5); return t;
   }
   var calcadaT = {
-    orig: calcadaTex(['#fffdf2', '#f8f1df', '#efe6cc', '#fbf6e8', '#e9dfc2', '#f4ecd6'], '#b3a684'),
-    lisboa: calcadaTex(['#f6f4ef', '#ebe7dd', '#f9f8f4', '#e2ddd0', '#f1eee6', '#dcd6c8'], '#9d978a'),
-    brand: calcadaTex(['#f8f5ec', '#eee9da', '#faf8f1', '#e5dfcc', '#f3efe3', '#ddd6c0'], '#a39d86')
+    // one clean stone colour (Inês, Dec 21: mixed shades looked dirty); light joints so the stones still read
+    orig: calcadaTex(['#fbf8f0'], '#cdc5ae'),
+    lisboa: calcadaTex(['#fbf8f0'], '#cdc5ae'),
+    brand: calcadaTex(['#fbf8f0'], '#cdc5ae')
   };
   var calcada = calcadaT.orig;
   // the tram lane: grass between and beside the rails, like Lisbon's green tram tracks
@@ -360,7 +360,7 @@ export function startDiorama() {
   mesh(new T.BoxGeometry(.26, .08, BZ + .16), curbM, BX / 2 - .05, .04, 0);
 
   // ---------- tram path (front-left edge, round corner, front-right edge) ----------
-  var BASALT = ['#2d302e', '#383b38', '#252826', '#40433f', '#313431'], LIME = ['#fffdf2', '#f8f1df', '#efe6cc', '#fbf6e8', '#e9dfc2', '#f4ecd6'];
+  var BASALT = ['#2d302e', '#383b38', '#252826', '#40433f', '#313431'], LIME = ['#fbf8f0'];
   // paveTex: hand-set stones over a W x D patch (world units). kind(x, z) -> 'd' basalt, 'l' limestone, null = leave the street below showing
   function paveTex(W, D, kind, seed, stone, ppu) {
     var PPU = ppu || 150, C = (stone || .16) * PPU;
@@ -369,12 +369,12 @@ export function startDiorama() {
       for (var y = 0, row = 0; y < h; y += C, row++) for (var x = (row % 2) * C / 2 - C; x < w + C; x += C) {
         var k = kind((x + C / 2) / PPU, (y + C / 2) / PPU); if (!k) { r(); continue; }
         var dk = k === 'd', pad = 2;
-        g.fillStyle = dk ? '#57554e' : '#9d978a'; g.fillRect(x - .5, y - .5, C + 1, C + 1);
+        g.fillStyle = dk ? '#57554e' : '#cdc5ae'; g.fillRect(x - .5, y - .5, C + 1, C + 1);
         var j = function () { return (r() - .5) * 4.8; };
         g.fillStyle = (dk ? BASALT : LIME)[Math.floor(r() * (dk ? BASALT.length : LIME.length))];
         g.beginPath(); g.moveTo(x + pad + j(), y + pad + j()); g.lineTo(x + C - pad + j(), y + pad + j()); g.lineTo(x + C - pad + j(), y + C - pad + j()); g.lineTo(x + pad + j(), y + C - pad + j()); g.closePath(); g.fill();
         g.fillStyle = dk ? 'rgba(255,255,255,.13)' : 'rgba(255,255,255,.4)'; g.fillRect(x + pad + 2, y + pad + 1, C - pad * 2 - 4, 2);
-        g.fillStyle = dk ? 'rgba(0,0,0,.25)' : 'rgba(80,64,30,.10)'; g.fillRect(x + pad + 2, y + C - pad - 3, C - pad * 2 - 4, 2);
+        g.fillStyle = dk ? 'rgba(0,0,0,.25)' : 'rgba(0,0,0,0)'; g.fillRect(x + pad + 2, y + C - pad - 3, C - pad * 2 - 4, 2);
       }
     });
     return t;
@@ -386,7 +386,9 @@ export function startDiorama() {
   function streetTex() {
     // calm version (Inês, Dec 21): plain beige calçada like the plaza, with one thin line of basalt on each edge
     var t = paveTex(STREET_L, STREET_W, function (x, z) {
-      return (z < .2 || z > STREET_W - .2) ? 'd' : 'l';
+      // canvas top (z = 0) is the OUTER edge of the street (texture v = 1). The kerb covers its last .25, so the outer
+      // line sits just inside the kerb; the inner line runs along the plaza edge
+      return ((z > .22 && z < .42) || z > STREET_W - .2) ? 'd' : 'l';
     }, 7, .16, 200);
     t.wrapS = T.RepeatWrapping; t.wrapT = T.ClampToEdgeWrapping; return t;
   }
@@ -407,7 +409,7 @@ export function startDiorama() {
     for (var i = 0; i <= N; i++) { var s = PATH * i / N, q = at(s), nx = Math.sin(q.a), nz = Math.cos(q.a);
       pts.push(q.x - nx * half, .012, q.z - nz * half, q.x + nx * out, .012, q.z + nz * out); uv.push(s / STREET_L, 0, s / STREET_L, 1); if (i < N) { var k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
     var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    laneM = variant(texMat(paralelos, { r: .95 }), { roughness: 1 });
+    laneM = variant(texMat(paralelos, { r: .95 }), { color: '#f7f0dc', roughness: 1 });
     var lane = new T.Mesh(g, laneM); lane.receiveShadow = true; scene.add(lane);
     // the outside of the round corner, between the curve and the plinth corner: plain beige calçada like the plaza
     var cx = X1 - R, cz = Z0 - R, ro = R + out, CN = 24, wp = [], wu = [], wi = [];
@@ -495,15 +497,18 @@ export function startDiorama() {
   // edges use the multisampling (alpha to coverage), so the railings stay smooth and steady.
   var RAIL_W = .7, railT = tex(512, 256, function (g, w, h) {
     g.clearRect(0, 0, w, h); g.fillStyle = g.strokeStyle = '#1f2723';
-    g.fillRect(0, 0, w, 24); g.fillRect(0, h - 26, w, 14); g.fillRect(0, h / 2 + 30, w, 8);
-    var n = 9, step = w / n;
+    // few, bold bars: thin closely spaced bars beat against the screen pixels and twitch as the camera sways
+    // a faint dark screen behind the bars keeps the balcony reading as iron from far away, without fine flicker
+    g.fillStyle = 'rgba(31,39,35,.72)'; g.fillRect(0, 30, w, h - 60); g.fillStyle = '#1f2723';
+    g.fillRect(0, 0, w, 30); g.fillRect(0, h - 30, w, 18);
+    var n = 5, step = w / n;
     for (var i = 0; i < n; i++) {
-      var x = i * step; g.fillRect(x + step / 2 - 6, 24, 12, h - 50);
-      g.lineWidth = 7; g.beginPath(); g.arc(x, 24 + 28, 20, 0, Math.PI); g.stroke();
+      var x = i * step; g.fillRect(x + step / 2 - 9, 30, 18, h - 60);
+      g.lineWidth = 10; g.beginPath(); g.arc(x, 30 + 36, 30, 0, Math.PI); g.stroke();
     }
   });
   railT.wrapS = T.RepeatWrapping; railT.premultiplyAlpha = false;
-  var railM = new T.MeshStandardMaterial({ map: railT, roughness: .45, metalness: .5, side: T.DoubleSide, alphaToCoverage: true, transparent: false, alphaTest: .1 }), railG = [];
+  var railM = new T.MeshStandardMaterial({ map: railT, roughness: .45, metalness: .5, side: T.DoubleSide, transparent: true, depthWrite: false }), railG = [];
   // a railing panel of width L and height H, standing on its bottom edge at the origin, facing +z
   function railPanel(L, H) { var g = new T.PlaneGeometry(L, H); var uv = g.attributes.uv; for (var i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * L / RAIL_W); g.translate(0, H / 2, 0); return g; }
 
@@ -1196,7 +1201,7 @@ export function startDiorama() {
       g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(x + 6, 36, 7, 64);
       tramGlass.push([x + 2, 34, 50, 68]);
     }
-    g.fillStyle = '#fffdf2'; g.fillRect(36, 138, 210, 44); g.fillStyle = '#870903'; g.font = '600 22px Unbounded, sans-serif'; g.textBaseline = 'middle'; g.fillText('in·portuguese', 48, 161);
+    g.fillStyle = '#fffdf2'; g.fillRect(36, 138, 210, 44); g.fillStyle = '#870903'; g.font = '600 22px Unbounded, sans-serif'; g.textBaseline = 'middle'; g.fillText('elétrico 28', 48, 161);
     g.fillStyle = '#6d874b'; g.fillRect(300, 130, 64, 100);
     g.fillStyle = '#1a4734'; g.font = '500 34px Unbounded, sans-serif'; g.fillText('28', 430, 172);
     g.fillStyle = '#1a4734'; g.fillRect(0, h - 22, w, 22);
@@ -1329,7 +1334,7 @@ export function startDiorama() {
         g.strokeStyle = 'rgba(70,46,14,.7)'; g.lineWidth = 3; g.strokeRect(dx0, -2, dx1 - dx0, h - 4); g.beginPath(); g.moveTo(dx0 + lw, 0); g.lineTo(dx0 + lw, h); g.stroke();
         for (var k = 0; k < 2; k++) { var lx = dx0 + k * lw + 14, ly = 14, lww = lw - 28, lh = h - 44; g.fillStyle = '#3a2418'; rr(g, lx, ly, lww, lh, 12); g.fill(); g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(lx + 6, ly + 6, 5, lh - 12); }
       });
-      g.fillStyle = '#870903'; g.font = '600 54px Unbounded, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('in·portuguese', cx(0), 96);
+      g.fillStyle = '#870903'; g.font = '600 54px Unbounded, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('elétrico 28', cx(0), 96);
     });
     var lowM = new T.MeshStandardMaterial({ map: lower, roughness: .34, alphaTest: .5 });
     function sidePlane(m, y, h, z, flip) { var p = new T.Mesh(new T.PlaneGeometry(3.3, h), m); p.position.set(0, y, z); if (flip) p.rotation.y = Math.PI; return add(p, false); }
