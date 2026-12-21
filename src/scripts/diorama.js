@@ -61,6 +61,7 @@ export function startDiorama() {
   // If a computer can't keep up (checked once the scene is running), it steps back down towards its native ratio.
   var dpr = window.devicePixelRatio || 1, prNative = Math.min(2, dpr), pr = dpr < 1.5 ? 2 : prNative;
   var perf = { n: 0, t: 0, checks: 0 };
+  if (/[?&]pr=1(&|$)/.test(location.search)) pr = prNative; // test switch: draw at the screen's own ratio
   renderer.setPixelRatio(pr);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -359,7 +360,7 @@ export function startDiorama() {
   mesh(new T.BoxGeometry(.26, .08, BZ + .16), curbM, BX / 2 - .05, .04, 0);
 
   // ---------- tram path (front-left edge, round corner, front-right edge) ----------
-  var BASALT = ['#2d302e', '#383b38', '#252826', '#40433f', '#313431'], LIME = ['#f6f4ef', '#ebe7dd', '#f9f8f4', '#e2ddd0', '#f1eee6', '#dcd6c8'];
+  var BASALT = ['#2d302e', '#383b38', '#252826', '#40433f', '#313431'], LIME = ['#fffdf2', '#f8f1df', '#efe6cc', '#fbf6e8', '#e9dfc2', '#f4ecd6'];
   // paveTex: hand-set stones over a W x D patch (world units). kind(x, z) -> 'd' basalt, 'l' limestone, null = leave the street below showing
   function paveTex(W, D, kind, seed, stone, ppu) {
     var PPU = ppu || 150, C = (stone || .16) * PPU;
@@ -379,15 +380,14 @@ export function startDiorama() {
     return t;
   }
   function paveMat(t) { return new T.MeshStandardMaterial({ map: t, roughness: .9, transparent: false, alphaTest: .5 }); }
-  // the tram street: black-and-white Rossio waves running along the street, with a basalt border on both edges.
+  // the tram street: beige calçada along the street, with a thin basalt border on both edges.
   // One texture tile = one wave length along the street (u) and the full street width (v)
   var STREET_L = 2.72, STREET_W = 2.55;
   function streetTex() {
+    // calm version (Inês, Dec 21): plain beige calçada like the plaza, with one thin line of basalt on each edge
     var t = paveTex(STREET_L, STREET_W, function (x, z) {
-      if (z < .24 || z > STREET_W - .24) return 'd';
-      var v = z - .24 + .3 * Math.sin(x * Math.PI * 2 / STREET_L), m = ((v / 1.04) % 1 + 1) % 1;
-      return m > .18 && m < .62 ? 'd' : 'l';
-    }, 7, .1133, 240);
+      return (z < .2 || z > STREET_W - .2) ? 'd' : 'l';
+    }, 7, .16, 200);
     t.wrapS = T.RepeatWrapping; t.wrapT = T.ClampToEdgeWrapping; return t;
   }
   var waveT = streetTex(), paralelosT = { orig: waveT, lisboa: waveT, brand: waveT };
