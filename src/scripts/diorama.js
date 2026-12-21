@@ -1447,7 +1447,7 @@ export function startDiorama() {
   // ---------- conversations ----------
   var tramA = new T.Vector3(1.05, 2.3, 0), tramB = new T.Vector3(-.75, 2.3, 0);
   var M = [
-    { where: 'Na pastelaria', en: 'At the pastry shop', push: .3, thru: true, note: 'Order with <b>queria</b> (I’d like), softer than <i>quero</i>. And in Lisbon, an espresso is <b>uma bica</b>.',
+    { where: 'Na pastelaria', en: 'At the pastry shop', push: .3, thru: true, audio: ['/audio/na-pastelaria.m4a?v=5'], note: 'Order with <b>queria</b> (I’d like), softer than <i>quero</i>. And in Lisbon, an espresso is <b>uma bica</b>.',
       lines: [{ who: P.cust, hl: ['Queria', 'uma bica'], pt: 'Queria uma bica e um pastel de nata.', tr: 'I’d like an espresso and a custard tart.' }, { who: P.waiter, pt: 'É pra já!', tr: 'Coming right up!' }] },
     { where: 'No elétrico', en: 'On the tram', audio: ['/audio/no-eletrico.m4a?v=4'], zoom: 5.9, note: 'To say yes, repeat the verb: <i>Vai sair?</i> <b>Vou, vou.</b> It sounds far more natural than a plain <i>sim</i>.',
       lines: [{ tram: tramA, pt: 'Vai sair na próxima?', tr: 'Are you getting off at the next one?' }, { tram: tramB, hl: ['Vou, vou'], pt: 'Vou, vou.', tr: 'Yes, yes.' }] },
