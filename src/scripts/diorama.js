@@ -63,8 +63,10 @@ export function startDiorama() {
   // On computers the street is drawn at up to 3x within a fixed pixel budget (about a 4K frame), so a small street on a
   // sharp screen is supersampled too: its windows and railings are only a few pixels wide there and would otherwise
   // shimmer during the sway. Phones (touch screens) keep their own ratio to save battery.
-  var coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches, prCap = coarse ? prNative : 3;
-  function pickPr(w, h) { if (coarse) return prNative; var want = Math.sqrt(8.3e6 / Math.max(1, w * h)); return Math.max(prNative, Math.min(prCap, Math.floor(want * 2) / 2)); }
+  // Phones draw at their full screen ratio (up to 3): drawing at 2 on a 3x screen and stretching it makes thin lines
+  // (poles, window frames) wobble as the camera drifts.
+  var coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches, prCap = coarse ? Math.min(3, Math.max(prNative, dpr)) : 3;
+  function pickPr(w, h) { var want = Math.sqrt(8.3e6 / Math.max(1, w * h)); return Math.max(prNative, Math.min(prCap, Math.floor(want * 2) / 2)); }
   var perf = { n: 0, t: 0, checks: 0 };
   if (/[?&]pr=1(&|$)/.test(location.search)) { pr = prNative; prCap = prNative; } // test switch: draw at the screen's own ratio
   renderer.setPixelRatio(pr);
@@ -426,10 +428,10 @@ export function startDiorama() {
     laneM = variant(texMat(paralelos, { r: .95 }), { color: '#f7f0dc', roughness: 1 });
     var lane = new T.Mesh(g, laneM); lane.receiveShadow = true; scene.add(lane);
     // the outside of the round corner, between the curve and the plinth corner: plain beige calçada like the plaza
-    var cx = X1 - R, cz = Z0 - R, ro = R + out, CN = 24, wp = [], wu = [], wi = [];
+    var cx = X1 - R, cz = Z0 - R, ro = R + out - .12, CN = 48, wp = [], wu = [], wi = [];
     function fuv(x, z) { if (STREET_GRASS) wu.push(x / STREET_L, z / STREET_W); else wu.push((x + BX / 2 + .08) / (BX + .16), 1 - (z + BZ / 2 + .08) / (BZ + .16)); }
-    wp.push(X1 + out, .011, Z0 + out); fuv(X1 + out, Z0 + out);
-    for (var j = 0; j <= CN; j++) { var th = Math.PI / 2 * j / CN, ax = cx + Math.sin(th) * ro, az = cz + Math.cos(th) * ro; wp.push(ax, .011, az); fuv(ax, az); if (j < CN) wi.push(0, 2 + j, 1 + j); }
+    wp.push(X1 + out, .007, Z0 + out); fuv(X1 + out, Z0 + out);
+    for (var j = 0; j <= CN; j++) { var th = Math.PI / 2 * j / CN, ax = cx + Math.sin(th) * ro, az = cz + Math.cos(th) * ro; wp.push(ax, .007, az); fuv(ax, az); if (j < CN) wi.push(0, 2 + j, 1 + j); }
     var wg = new T.BufferGeometry(); wg.setAttribute('position', new T.Float32BufferAttribute(wp, 3)); wg.setAttribute('uv', new T.Float32BufferAttribute(wu, 2)); wg.setIndex(wi); wg.computeVertexNormals();
     var wedge = new T.Mesh(wg, STREET_GRASS ? laneM : calcadaM); wedge.receiveShadow = true; scene.add(wedge);
   })();
