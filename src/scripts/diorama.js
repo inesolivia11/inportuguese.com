@@ -55,7 +55,12 @@ export function startDiorama() {
 
   var renderer;
   try { renderer = new T.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'high-performance' }); } catch (e) { return; }
-  var pr = Math.min(2, window.devicePixelRatio || 1);
+  // Render scale. On standard (1x) screens the street is drawn at 2x and scaled down (supersampling): the slow idle
+  // sway moves the camera all the time, and at 1x the fine patterns (roof tiles, azulejos, calçada, railings) are close
+  // to the pixel size, so they shimmer as they slide across the pixels. Drawing at 2x and averaging removes that.
+  // If a computer can't keep up (checked once the scene is running), it steps back down towards its native ratio.
+  var dpr = window.devicePixelRatio || 1, prNative = Math.min(2, dpr), pr = dpr < 1.5 ? 2 : prNative;
+  var perf = { n: 0, t: 0, checks: 0 };
   renderer.setPixelRatio(pr);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -1512,7 +1517,7 @@ export function startDiorama() {
   // ---------- render pipeline ----------
   // beauty (MSAA, linear HDR) -> [new: AO + bloom] -> [focus: tilt-shift blur] -> output (tone map, grade, grain, edge fade)
   var HF = { type: T.HalfFloatType };
-  var rtBeauty = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, samples: 4 });
+  var rtBeauty = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, samples: pr > prNative ? 2 : 4 }); // 2x drawing already smooths edges, so 2 MSAA samples are enough there
   var rtAO = new T.WebGLRenderTarget(2, 2);
   var rtB = new T.WebGLRenderTarget(2, 2, HF), rtC = new T.WebGLRenderTarget(2, 2, HF), rtD = new T.WebGLRenderTarget(2, 2, HF);
   var rtQ1 = new T.WebGLRenderTarget(2, 2, HF), rtQ2 = new T.WebGLRenderTarget(2, 2, HF);
@@ -1806,6 +1811,13 @@ export function startDiorama() {
     var dt = last ? Math.min(.05, (ts - last) / 1000) : 0; last = ts;
     if (!visible || document.hidden || stage.offsetParent === null) return;
     clock += dt; mt += dt;
+    if (clock > 2.5 && pr > prNative && perf.checks < 3 && dt > 0) {
+      perf.n++; perf.t += dt;
+      if (perf.n >= 90) {
+        if (perf.t / perf.n > 1 / 40) { pr = Math.max(prNative, pr - .5); if (pr <= prNative) { rtBeauty.samples = 4; rtBeauty.dispose(); } renderer.setPixelRatio(pr); resize(); }
+        perf.n = 0; perf.t = 0; perf.checks++;
+      }
+    }
     var m = M[cur];
     if (!applied && mt > .3) apply();
     if (playing && mt > dur(m)) go(cur + 1);
