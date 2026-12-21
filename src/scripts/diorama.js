@@ -1447,19 +1447,19 @@ export function startDiorama() {
   // ---------- conversations ----------
   var tramA = new T.Vector3(1.05, 2.3, 0), tramB = new T.Vector3(-.75, 2.3, 0);
   var M = [
-    { where: 'Na pastelaria', en: 'At the pastry shop', push: .3, thru: true, audio: ['/audio/na-pastelaria-1.m4a', '/audio/na-pastelaria-2.m4a'], note: 'Order with <b>queria</b> (I’d like), softer than <i>quero</i>. And in Lisbon, an espresso is <b>uma bica</b>.',
+    { where: 'Na pastelaria', en: 'At the pastry shop', push: .3, thru: true, audio: ['/audio/na-pastelaria.m4a?v=4'], note: 'Order with <b>queria</b> (I’d like), softer than <i>quero</i>. And in Lisbon, an espresso is <b>uma bica</b>.',
       lines: [{ who: P.cust, hl: ['Queria', 'uma bica'], pt: 'Queria uma bica e um pastel de nata.', tr: 'I’d like an espresso and a custard tart.' }, { who: P.waiter, pt: 'É pra já!', tr: 'Coming right up!' }] },
-    { where: 'No elétrico', en: 'On the tram', audio: ['/audio/no-eletrico-1.m4a', '/audio/no-eletrico-2.m4a'], zoom: 5.9, note: 'To say yes, repeat the verb: <i>Vai sair?</i> <b>Vou, vou.</b> It sounds far more natural than a plain <i>sim</i>.',
+    { where: 'No elétrico', en: 'On the tram', audio: ['/audio/no-eletrico.m4a?v=4'], zoom: 5.9, note: 'To say yes, repeat the verb: <i>Vai sair?</i> <b>Vou, vou.</b> It sounds far more natural than a plain <i>sim</i>.',
       lines: [{ tram: tramA, pt: 'Vai sair na próxima?', tr: 'Are you getting off at the next one?' }, { tram: tramB, hl: ['Vou, vou'], pt: 'Vou, vou.', tr: 'Yes, yes.' }] },
-    { where: 'À janela', en: 'At the window', audio: ['/audio/a-janela-1.m4a', '/audio/a-janela-2.m4a'], zoom: 4.3, note: '<b>Ó</b> is how you call out to someone, and <b>Ai</b> is the sigh that goes with every small drama.',
+    { where: 'À janela', en: 'At the window', audio: ['/audio/a-janela.m4a?v=4'], zoom: 4.3, note: '<b>Ó</b> is how you call out to someone, and <b>Ai</b> is the sigh that goes with every small drama.',
       lines: [{ who: P.viz1, hl: ['Ó'], pt: 'Ó vizinha, vem aí chuva!', tr: 'Hey neighbour, rain’s coming!' }, { who: P.viz2, hl: ['Ai'], pt: 'Ai, a minha roupa!', tr: 'Oh no, my washing!' }] },
-    { where: 'Na rua', en: 'On the street', audio: ['/audio/na-rua-1.m4a', '/audio/na-rua-2.m4a'], note: '<b>É já ali</b> means “it’s just over there”. It might be two minutes away, or twenty minutes uphill.',
+    { where: 'Na rua', en: 'On the street', audio: ['/audio/na-rua.m4a?v=4'], note: '<b>É já ali</b> means “it’s just over there”. It might be two minutes away, or twenty minutes uphill.',
       lines: [{ who: P.tour, pt: 'Desculpe, o miradouro é longe?', tr: 'Excuse me, is the viewpoint far?' }, { who: P.local, hl: ['É já ali'], pt: 'Nada! É já ali.', tr: 'Not at all! It’s just over there.' }] },
-    { where: 'Na esplanada', en: 'At the café terrace', audio: ['/audio/na-esplanada-1.m4a', '/audio/na-esplanada-2.m4a'], push: .3, note: 'Arguing over who pays is a ritual. <b>Deixa, esta é minha</b>: “leave it, I’ve got this one.”',
+    { where: 'Na esplanada', en: 'At the café terrace', audio: ['/audio/na-esplanada.m4a?v=4'], push: .3, note: 'Arguing over who pays is a ritual. <b>Deixa, esta é minha</b>: “leave it, I’ve got this one.”',
       lines: [{ who: P.fr1, hl: ['Deixa, esta é minha'], pt: 'Deixa, esta é minha.', tr: 'Leave it, this one’s on me.' }, { who: P.fr2, pt: 'Nem pensar! Pagaste da última vez.', tr: 'No way! You paid last time.' }] },
-    { where: 'Ao telefone', en: 'On the phone', audio: ['/audio/ao-telefone-1.m4a'], zoom: 4.6, note: 'Answer the phone with <b>Estou?</b>, said <i>tou?</i>. It’s <b>a chegar</b>, not <i>chegando</i>. And no, he hasn’t left the café yet.',
+    { where: 'Ao telefone', en: 'On the phone', audio: ['/audio/ao-telefone.m4a?v=4'], zoom: 4.6, note: 'Answer the phone with <b>Estou?</b>, said <i>tou?</i>. It’s <b>a chegar</b>, not <i>chegando</i>. And no, he hasn’t left the café yet.',
       lines: [{ who: P.phone, hl: ['Tou?', 'a chegar'], pt: 'Tou? Sim, sim, tou quase a chegar!', tr: 'Hello? Yeah, yeah, I’m almost there!' }] },
-    { where: 'No passeio', en: 'On the pavement', audio: ['/audio/no-passeio-1.m4a', '/audio/no-passeio-2.m4a'], note: '<b>Fazer festinhas</b> means to pet. Little endings like <b>-inho</b> make everything sound softer.',
+    { where: 'No passeio', en: 'On the pavement', audio: ['/audio/no-passeio.m4a?v=4'], note: '<b>Fazer festinhas</b> means to pet. Little endings like <b>-inho</b> make everything sound softer.',
       lines: [{ who: P.child, hl: ['fazer festinhas'], pt: 'Posso fazer festinhas ao cão?', tr: 'Can I pet the dog?' }, { who: P.owner, hl: ['inho'], pt: 'Podes, podes. Ele é meiguinho.', tr: 'Sure, sure. He’s a softie.' }] }
   ];
   function swapFigures(on) {
@@ -1507,7 +1507,7 @@ export function startDiorama() {
     bubbles.forEach(function (b) { b.el.classList.remove('on'); });
     var m = M[cur];
     dots.forEach(function (d, k) { if (k === cur) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current'); d.style.removeProperty('--p'); });
-    mNote.classList.add('out'); mTip.hidden = true; if (typeof stopVoice === 'function') stopVoice();
+    mNote.classList.add('out'); mTip.hidden = true; if (typeof stopVoice === 'function') stopVoice(); if (M[cur].audio && typeof voicesOf === 'function') voicesOf(M[cur]);
     setTimeout(function () { mNum.textContent = (cur + 1) + '/' + M.length; mWhere.textContent = m.where; mWhereEn.textContent = m.en; mNote.innerHTML = m.note; mNote.classList.remove('out'); }, user ? 120 : 260);
     if (user) mSr.textContent = m.where + '. ' + m.lines.map(function (l) { return l.pt + ' (' + l.tr + ')'; }).join(' ') + ' ' + m.note.replace(/<[^>]+>/g, '');
   }
@@ -1529,16 +1529,19 @@ export function startDiorama() {
   // screen while they play. Conversations without recordings yet show a short note instead.
   var mListen = document.getElementById('mListen'), listening = false, voice = null;
   function stopVoice() { if (voice) { voice.onended = null; voice.pause(); voice = null; } listening = false; mListen.classList.remove('is-on'); mListen.setAttribute('aria-pressed', 'false'); }
+  // one file per conversation: both lines trimmed to the speech and joined with a short natural pause (originals in
+  // assets-src/audio-original), so the reply's timing never depends on how busy the page is. Loaded when the conversation shows.
+  function voicesOf(m) { if (!m._voices) m._voices = m.audio.map(function (u) { var a = new Audio(u); a.preload = 'auto'; return a; }); return m._voices; }
   function playLine(list, k) {
     if (k >= list.length) { stopVoice(); mt = Math.min(mt, dur(M[cur]) - 1.5); return; }
-    voice = new Audio(list[k]); voice.onended = function () { setTimeout(function () { if (listening) playLine(list, k + 1); }, 250); };
+    voice = list[k]; voice.currentTime = 0; voice.onended = function () { setTimeout(function () { if (listening) playLine(list, k + 1); }, 120); };
     voice.play().catch(function () { stopVoice(); });
   }
   mListen.addEventListener('click', function () {
     var m = M[cur];
     if (!m.audio) { mTip.hidden = !mTip.hidden; return; }
     if (listening) { stopVoice(); return; }
-    listening = true; mListen.classList.add('is-on'); mListen.setAttribute('aria-pressed', 'true'); playLine(m.audio, 0);
+    listening = true; mListen.classList.add('is-on'); mListen.setAttribute('aria-pressed', 'true'); playLine(voicesOf(m), 0);
   });
   // on page load, rest on the whole street for a second before the first conversation zooms in
   var INTRO = 1;
