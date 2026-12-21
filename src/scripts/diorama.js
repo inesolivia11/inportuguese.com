@@ -150,7 +150,7 @@ export function startDiorama() {
   }
   // roughness map from a list of glass rectangles: walls matte, glass glossy
   function roughTex(w, h, glass, base) {
-    return tex(w, h, function (g) { g.fillStyle = base || 'rgb(220,220,220)'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgb(24,24,24)'; glass.forEach(function (r) { g.fillRect(r[0], r[1], r[2], r[3]); }); }, true);
+    return tex(w, h, function (g) { g.fillStyle = base || 'rgb(220,220,220)'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgb(118,118,118)'; glass.forEach(function (r) { g.fillRect(r[0], r[1], r[2], r[3]); }); }, true);
   }
   function facade(wU, hU, o) {
     var glass = [];
@@ -392,7 +392,14 @@ export function startDiorama() {
     }, 7, .1133, 240);
     t.wrapS = T.RepeatWrapping; t.wrapT = T.ClampToEdgeWrapping; return t;
   }
-  var waveT = streetTex(), paralelosT = { orig: waveT, lisboa: waveT, brand: waveT };
+  // STREET_GRASS: green tram track (grass between and beside the rails), back by Inês's request on Dec 21 to compare.
+  // Set it to false to go back to the calçada street.
+  var STREET_GRASS = true, paralelosT;
+  if (STREET_GRASS) {
+    paralelosT = { orig: grassTex('#86ab5c', '#6d874b', '#a3c477'), lisboa: grassTex('#7ea357', '#62803f', '#9dbf70') }; paralelosT.brand = paralelosT.lisboa;
+    // the lane UVs run 0..1 per street length / width; the grass was drawn for one tile per 2 world units
+    ['orig', 'lisboa'].forEach(function (k) { paralelosT[k].repeat.set(STREET_L / 2, STREET_W / 2); });
+  } else { var waveT = streetTex(); paralelosT = { orig: waveT, lisboa: waveT, brand: waveT }; }
   var paralelos = paralelosT.orig;
   // the street and rails run right to the edges of the base (Inês, Dec 21); the overhead wire, its poles and the tram's
   // run keep their old span, between WA and WB along the path
