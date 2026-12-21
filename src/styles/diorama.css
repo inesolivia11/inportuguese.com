@@ -152,3 +152,6 @@ body.card-legenda .m-nav { border-top: 0; padding-top: 2px; }
 }
 /* phones: the free PDF button above the street is solid green with cream text (Inês, Dec 20) */
 @media (max-width: 767px) { .h-3d .btn-line { background: var(--green); color: var(--cream-25); border-color: var(--green); } .h-3d .btn-line:hover { background: var(--green-deep); } }
+/* Ouvir while a recording plays */
+.m-listen.is-on { background: var(--yellow, #f7e89c); color: var(--green); }
+.m-listen.is-on:hover { background: var(--yellow, #f7e89c); }

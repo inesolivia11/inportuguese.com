@@ -1447,19 +1447,19 @@ export function startDiorama() {
   // ---------- conversations ----------
   var tramA = new T.Vector3(1.05, 2.3, 0), tramB = new T.Vector3(-.75, 2.3, 0);
   var M = [
-    { where: 'Na pastelaria', en: 'At the pastry shop', push: .3, thru: true, note: 'Order with <b>queria</b> (I’d like), softer than <i>quero</i>. And in Lisbon, an espresso is <b>uma bica</b>.',
+    { where: 'Na pastelaria', en: 'At the pastry shop', push: .3, thru: true, audio: ['/audio/na-pastelaria-1.m4a', '/audio/na-pastelaria-2.m4a'], note: 'Order with <b>queria</b> (I’d like), softer than <i>quero</i>. And in Lisbon, an espresso is <b>uma bica</b>.',
       lines: [{ who: P.cust, hl: ['Queria', 'uma bica'], pt: 'Queria uma bica e um pastel de nata.', tr: 'I’d like an espresso and a custard tart.' }, { who: P.waiter, pt: 'É pra já!', tr: 'Coming right up!' }] },
     { where: 'No elétrico', en: 'On the tram', zoom: 5.9, note: 'To say yes, repeat the verb: <i>Vai sair?</i> <b>Vou, vou.</b> It sounds far more natural than a plain <i>sim</i>.',
       lines: [{ tram: tramA, pt: 'Vai sair na próxima?', tr: 'Are you getting off at the next one?' }, { tram: tramB, hl: ['Vou, vou'], pt: 'Vou, vou.', tr: 'Yes, yes.' }] },
     { where: 'À janela', en: 'At the window', zoom: 4.3, note: '<b>Ó</b> is how you call out to someone, and <b>Ai</b> is the sigh that goes with every small drama.',
       lines: [{ who: P.viz1, hl: ['Ó'], pt: 'Ó vizinha, vem aí chuva!', tr: 'Hey neighbour, rain’s coming!' }, { who: P.viz2, hl: ['Ai'], pt: 'Ai, a minha roupa!', tr: 'Oh no, my washing!' }] },
-    { where: 'Na rua', en: 'On the street', note: '<b>É já ali</b> means “it’s just over there”. It might be two minutes away, or twenty minutes uphill.',
+    { where: 'Na rua', en: 'On the street', audio: ['/audio/na-rua-1.m4a', '/audio/na-rua-2.m4a'], note: '<b>É já ali</b> means “it’s just over there”. It might be two minutes away, or twenty minutes uphill.',
       lines: [{ who: P.tour, pt: 'Desculpe, o miradouro é longe?', tr: 'Excuse me, is the viewpoint far?' }, { who: P.local, hl: ['É já ali'], pt: 'Nada! É já ali.', tr: 'Not at all! It’s just over there.' }] },
-    { where: 'Na esplanada', en: 'At the café terrace', push: .3, note: 'Arguing over who pays is a ritual. <b>Deixa, esta é minha</b>: “leave it, I’ve got this one.”',
+    { where: 'Na esplanada', en: 'At the café terrace', audio: ['/audio/na-esplanada-1.m4a', '/audio/na-esplanada-2.m4a'], push: .3, note: 'Arguing over who pays is a ritual. <b>Deixa, esta é minha</b>: “leave it, I’ve got this one.”',
       lines: [{ who: P.fr1, hl: ['Deixa, esta é minha'], pt: 'Deixa, esta é minha.', tr: 'Leave it, this one’s on me.' }, { who: P.fr2, pt: 'Nem pensar! Pagaste da última vez.', tr: 'No way! You paid last time.' }] },
-    { where: 'Ao telefone', en: 'On the phone', zoom: 4.6, note: 'Answer the phone with <b>Estou?</b>, said <i>tou?</i>. It’s <b>a chegar</b>, not <i>chegando</i>. And no, he hasn’t left the café yet.',
+    { where: 'Ao telefone', en: 'On the phone', audio: ['/audio/ao-telefone-1.m4a'], zoom: 4.6, note: 'Answer the phone with <b>Estou?</b>, said <i>tou?</i>. It’s <b>a chegar</b>, not <i>chegando</i>. And no, he hasn’t left the café yet.',
       lines: [{ who: P.phone, hl: ['Tou?', 'a chegar'], pt: 'Tou? Sim, sim, tou quase a chegar!', tr: 'Hello? Yeah, yeah, I’m almost there!' }] },
-    { where: 'No passeio', en: 'On the pavement', note: '<b>Fazer festinhas</b> means to pet. Little endings like <b>-inho</b> make everything sound softer.',
+    { where: 'No passeio', en: 'On the pavement', audio: ['/audio/no-passeio-1.m4a', '/audio/no-passeio-2.m4a'], note: '<b>Fazer festinhas</b> means to pet. Little endings like <b>-inho</b> make everything sound softer.',
       lines: [{ who: P.child, hl: ['fazer festinhas'], pt: 'Posso fazer festinhas ao cão?', tr: 'Can I pet the dog?' }, { who: P.owner, hl: ['inho'], pt: 'Podes, podes. Ele é meiguinho.', tr: 'Sure, sure. He’s a softie.' }] }
   ];
   function swapFigures(on) {
@@ -1507,7 +1507,7 @@ export function startDiorama() {
     bubbles.forEach(function (b) { b.el.classList.remove('on'); });
     var m = M[cur];
     dots.forEach(function (d, k) { if (k === cur) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current'); d.style.removeProperty('--p'); });
-    mNote.classList.add('out'); mTip.hidden = true;
+    mNote.classList.add('out'); mTip.hidden = true; if (typeof stopVoice === 'function') stopVoice();
     setTimeout(function () { mNum.textContent = (cur + 1) + '/' + M.length; mWhere.textContent = m.where; mWhereEn.textContent = m.en; mNote.innerHTML = m.note; mNote.classList.remove('out'); }, user ? 120 : 260);
     if (user) mSr.textContent = m.where + '. ' + m.lines.map(function (l) { return l.pt + ' (' + l.tr + ')'; }).join(' ') + ' ' + m.note.replace(/<[^>]+>/g, '');
   }
@@ -1525,7 +1525,21 @@ export function startDiorama() {
   document.getElementById('mPrev').addEventListener('click', function () { go(cur - 1, true); });
   document.getElementById('mNext').addEventListener('click', function () { go(cur + 1, true); });
   mPause.addEventListener('click', function () { setPlaying(!playing); });
-  document.getElementById('mListen').addEventListener('click', function () { mTip.hidden = !mTip.hidden; });
+  // Ouvir: plays Inês's recordings of the current conversation, one line after the other. The conversation stays on
+  // screen while they play. Conversations without recordings yet show a short note instead.
+  var mListen = document.getElementById('mListen'), listening = false, voice = null;
+  function stopVoice() { if (voice) { voice.onended = null; voice.pause(); voice = null; } listening = false; mListen.classList.remove('is-on'); mListen.setAttribute('aria-pressed', 'false'); }
+  function playLine(list, k) {
+    if (k >= list.length) { stopVoice(); mt = Math.min(mt, dur(M[cur]) - 1.5); return; }
+    voice = new Audio(list[k]); voice.onended = function () { setTimeout(function () { if (listening) playLine(list, k + 1); }, 250); };
+    voice.play().catch(function () { stopVoice(); });
+  }
+  mListen.addEventListener('click', function () {
+    var m = M[cur];
+    if (!m.audio) { mTip.hidden = !mTip.hidden; return; }
+    if (listening) { stopVoice(); return; }
+    listening = true; mListen.classList.add('is-on'); mListen.setAttribute('aria-pressed', 'true'); playLine(m.audio, 0);
+  });
   // on page load, rest on the whole street for a second before the first conversation zooms in
   var INTRO = 1;
   go(0); mt = -INTRO;
@@ -1829,6 +1843,7 @@ export function startDiorama() {
 
   var visible = true;
   if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }, { threshold: 0 }).observe(stage);
+  var DRIFT = (location.search.match(/[?&]drift=(slow|still)/) || [])[1] || 'normal', swayT = 0;
   var first = true, s = WA + 4, dir = 1, last = 0, clock = 0, v = new T.Vector3(), v2 = new T.Vector3();
   function loop(ts) {
     requestAnimationFrame(loop);
@@ -1850,7 +1865,7 @@ export function startDiorama() {
     }
     var m = M[cur];
     if (!applied && mt > .3) apply();
-    if (playing && mt > dur(m)) go(cur + 1);
+    if (playing && !listening && mt > dur(m)) go(cur + 1);
     if (dots[cur]) dots[cur].style.setProperty('--p', Math.max(0, Math.min(1, mt / dur(m))).toFixed(3));
 
     if (!reduceM) {
@@ -1908,7 +1923,10 @@ export function startDiorama() {
     target.x += (gx - target.x) * kt; target.z += (gz - target.z) * kt; target.y += (gy - target.y) * kt;
 
     // fixed view, with only the slow idle sway around it (no pointer tilt)
-    az += (AZ0 + (reduceM ? 0 : Math.sin(clock * .12) * .06) - az) * .05;
+    // idle drift. Preview options for Inês: ?drift=slow (half the swing, about half the speed) and ?drift=still
+    // (the drift pauses while a conversation is on screen and only moves between conversations)
+    swayT += dt * (DRIFT === 'slow' ? .45 : DRIFT === 'still' ? (applied ? 0 : 1) : 1);
+    az += (AZ0 + (reduceM ? 0 : Math.sin(swayT * .12) * (DRIFT === 'slow' ? .035 : .06)) - az) * .05;
     var A = Math.PI / 4 + az, E = .62, D = 40;
     cam.position.set(target.x + Math.sin(A) * Math.cos(E) * D, target.y + Math.sin(E) * D, target.z + Math.cos(A) * Math.cos(E) * D);
     cam.lookAt(target); cam.updateMatrixWorld();
