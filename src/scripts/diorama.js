@@ -283,23 +283,23 @@ export function startDiorama() {
   function rnd(seed) { return function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
   function calcadaTex(stones, joint) {
     var t = tex(1024, 1024, function (g, w, h) {
-      var r = rnd(7), C = 40;
+      var r = rnd(7), C = 28;
       g.fillStyle = joint; g.fillRect(0, 0, w, h);
       for (var y = 0; y < h; y += C) for (var x = ((y / C) % 2) * C / 2 - C; x < w + C; x += C) {
-        var j = function () { return (r() - .5) * 8; }, pad = 3.4;
+        var j = function () { return (r() - .5) * 5; }, pad = 2.6;
         g.fillStyle = stones[Math.floor(r() * stones.length)];
         g.beginPath(); g.moveTo(x + pad + j(), y + pad + j()); g.lineTo(x + C - pad + j(), y + pad + j()); g.lineTo(x + C - pad + j(), y + C - pad + j()); g.lineTo(x + pad + j(), y + C - pad + j()); g.closePath(); g.fill();
         // a soft lighter top edge on each stone, so the paving reads as cut stone and not as a printed grid
-        g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + pad + 3, y + pad + 1.5, C - pad * 2 - 6, 3);
+        g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + pad + 2, y + pad + 1, C - pad * 2 - 4, 2);
       }
     });
     t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(4.5, 3.5); return t;
   }
   var calcadaT = {
     // one clean stone colour (Inês, Dec 21: mixed shades looked dirty); light joints so the stones still read
-    orig: calcadaTex(['#fbf8f0'], '#cdc5ae'),
-    lisboa: calcadaTex(['#fbf8f0'], '#cdc5ae'),
-    brand: calcadaTex(['#fbf8f0'], '#cdc5ae')
+    orig: calcadaTex(['#fbf8f0'], '#a99e83'),
+    lisboa: calcadaTex(['#fbf8f0'], '#a99e83'),
+    brand: calcadaTex(['#fbf8f0'], '#a99e83')
   };
   var calcada = calcadaT.orig;
   // the tram lane: grass between and beside the rails, like Lisbon's green tram tracks
@@ -369,7 +369,7 @@ export function startDiorama() {
       for (var y = 0, row = 0; y < h; y += C, row++) for (var x = (row % 2) * C / 2 - C; x < w + C; x += C) {
         var k = kind((x + C / 2) / PPU, (y + C / 2) / PPU); if (!k) { r(); continue; }
         var dk = k === 'd', pad = 2;
-        g.fillStyle = dk ? '#57554e' : '#cdc5ae'; g.fillRect(x - .5, y - .5, C + 1, C + 1);
+        g.fillStyle = dk ? '#57554e' : '#a99e83'; g.fillRect(x - .5, y - .5, C + 1, C + 1);
         var j = function () { return (r() - .5) * 4.8; };
         g.fillStyle = (dk ? BASALT : LIME)[Math.floor(r() * (dk ? BASALT.length : LIME.length))];
         g.beginPath(); g.moveTo(x + pad + j(), y + pad + j()); g.lineTo(x + C - pad + j(), y + pad + j()); g.lineTo(x + C - pad + j(), y + C - pad + j()); g.lineTo(x + pad + j(), y + C - pad + j()); g.closePath(); g.fill();
@@ -388,8 +388,8 @@ export function startDiorama() {
     var t = paveTex(STREET_L, STREET_W, function (x, z) {
       // canvas top (z = 0) is the OUTER edge of the street (texture v = 1). The kerb covers its last .25, so the outer
       // line sits just inside the kerb; the inner line runs along the plaza edge
-      return ((z > .2 && z < .32) || z > STREET_W - .2) ? 'd' : 'l';
-    }, 7, .16, 200);
+      return 'l'; // no border lines (Inês, Dec 21)
+    }, 7, .1133, 240);
     t.wrapS = T.RepeatWrapping; t.wrapT = T.ClampToEdgeWrapping; return t;
   }
   var waveT = streetTex(), paralelosT = { orig: waveT, lisboa: waveT, brand: waveT };
