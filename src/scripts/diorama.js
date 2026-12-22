@@ -1846,7 +1846,7 @@ export function startDiorama() {
 
   var visible = true;
   if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }, { threshold: 0 }).observe(stage);
-  var DRIFT = (location.search.match(/[?&]drift=(slow|still|normal)/) || [])[1] || 'still' // default chosen by Inês, Dec 22, swayT = 0;
+  var DRIFT = (location.search.match(/[?&]drift=(slow|still|normal)/) || [])[1] || 'still', swayT = 0; // default 'still' chosen by Inês, Dec 22
   var first = true, s = WA + 4, dir = 1, last = 0, clock = 0, v = new T.Vector3(), v2 = new T.Vector3();
   function loop(ts) {
     requestAnimationFrame(loop);
