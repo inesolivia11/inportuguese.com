@@ -871,10 +871,21 @@ export function startDiorama() {
     var hip = lean ? 0 : seated ? .5 : .54;
     g.legs = [];
     if (seated) {
+      // seated feet sit a little apart and forward, in their own colour, so they show beside the café tables
+      var sM = o.shoe ? mat(o.shoe, { r: .5 }) : shoeM;
       [-.08, .08].forEach(function (x) {
         var th = part(new T.CylinderGeometry(.07, .066, .3, 8), bottom, x, .5, .14); th.rotation.x = Math.PI / 2;
-        part(new T.CylinderGeometry(.062, .056, .46, 8), bottom, x, .25, .28);
-        part(new T.BoxGeometry(.13, .08, .23), shoeM, x, .055, .35); part(new T.BoxGeometry(.135, .028, .235), soleM, x, .014, .35);
+        // o.cross (+1 / -1): the leg on that side swings out sideways, so its shoe shows beside the chair (the camera
+        // side), as people sit at a café table; the other foot stays under the table
+        if (o.cross && Math.sign(x) === o.cross) {
+          var sx = o.cross;
+          var cs = part(new T.CylinderGeometry(.062, .056, .5, 8), bottom, sx * .23, .27, .3); cs.rotation.z = sx * .7;
+          var cf = part(new T.BoxGeometry(.17, .11, .3), sM, sx * .41, .07, .34); cf.rotation.y = sx * .5;
+          var cl = part(new T.BoxGeometry(.175, .035, .305), soleM, sx * .41, .018, .34); cl.rotation.y = sx * .5;
+          return;
+        }
+        var shin = part(new T.CylinderGeometry(.062, .056, .46, 8), bottom, x * 1.2, .25, .3); shin.rotation.x = -.12;
+        part(new T.BoxGeometry(.15, .1, .27), sM, x * 1.35, .065, .38); part(new T.BoxGeometry(.155, .032, .275), soleM, x * 1.35, .016, .38);
       });
     } else if (!lean) {
       [-.08, .08].forEach(function (x) {
@@ -1132,11 +1143,11 @@ export function startDiorama() {
   // back from the front track (z <= 2.9) that a passing tram hides no more than their feet
   P.tour = figure({ x: 3.22, z: 2.76, rot: 1.2, top: '#7ea357', bottom: '#fef5cb', skin: SKIN[0], hair: '#c98a4b', hat: 'bucket', pack: '#3a5683', map: true, short: true, ar: [-1.1, .18, -.55], al: [-1.1, .18, -.55] });
   P.local = figure({ x: 4.47, z: 2.61, rot: -.95, top: '#4a5f55', bottom: '#12382a', skin: SKIN[1], hair: '#c9c4b8', hat: 'flat', hatCol: '#8b6b4a', ar: [-2.35, .25, 0] });
-  P.fr1 = figure({ pose: 'sit', x: -3.65, z: 2.9, rot: -Math.PI / 2, top: '#efd97a', bottom: '#3a5683', skin: SKIN[3], hair: '#12382a', ar: [-1.35, .05, -.1] });
-  P.fr2 = figure({ pose: 'sit', x: -5.15, z: 2.9, rot: Math.PI / 2, top: '#fffdf2', bottom: '#1a4734', skin: SKIN[0], hair: '#5a3a26', hairdo: 'long', ar: [-1.45, .05, -.05] });
-  P.phone = figure({ pose: 'sit', x: -5.72, z: 2.5, rot: -Math.PI / 2, top: '#3a5683', bottom: '#12382a', skin: SKIN[2], hair: '#12382a', phone: true, ar: [-1.7, .1, -2.3] });
+  P.fr1 = figure({ pose: 'sit', shoe: '#f6f1e4', cross: 1, x: -3.65, z: 2.9, rot: -Math.PI / 2, top: '#efd97a', bottom: '#3a5683', skin: SKIN[3], hair: '#12382a', ar: [-1.35, .05, -.1] });
+  P.fr2 = figure({ pose: 'sit', shoe: '#c0392b', cross: -1, x: -5.15, z: 2.9, rot: Math.PI / 2, top: '#fffdf2', bottom: '#1a4734', skin: SKIN[0], hair: '#5a3a26', hairdo: 'long', ar: [-1.45, .05, -.05] });
+  P.phone = figure({ pose: 'sit', shoe: '#f6f1e4', cross: 1, x: -5.72, z: 2.5, rot: -Math.PI / 2, top: '#3a5683', bottom: '#12382a', skin: SKIN[2], hair: '#12382a', phone: true, ar: [-1.7, .1, -2.3] });
   // After: the customer sits at the red table to order, and the phone guy paces the pavement just outside the café
-  P.custA = figure({ pose: 'sit', x: -6.05, z: 2.5, rot: -Math.PI / 2, top: '#e04b3f', bottom: '#3a5683', skin: SKIN[0], hair: '#5a3a26', hairdo: 'long', ar: [-2.5, .3, -.35], al: [-1.35, .05, -.1] });
+  P.custA = figure({ pose: 'sit', shoe: '#f6f1e4', cross: 1, x: -6.05, z: 2.5, rot: -Math.PI / 2, top: '#e04b3f', bottom: '#3a5683', skin: SKIN[0], hair: '#5a3a26', hairdo: 'long', ar: [-2.5, .3, -.35], al: [-1.35, .05, -.1] });
   P.phoneA = figure({ x: -3.07, z: -.45, rot: .7, top: '#3a5683', bottom: '#12382a', skin: SKIN[2], hair: '#12382a', phone: true, ar: [-1.7, .1, -2.3], al: [.15, .12, -.25] });
   P.owner = figure({ x: -.25, z: 2.35, rot: -Math.PI / 2 - .2, top: '#6d874b', bottom: '#12382a', skin: SKIN[1], hair: '#2b211b', ar: [-.45, .12, -.3] });
   P.child = figure({ x: -1.55, z: 2.55, rot: Math.PI / 2 - .1, s: .66, top: '#e04b3f', bottom: '#fffdf2', skin: SKIN[0], hair: '#c98a4b', short: true, skirt: true, ar: [-1.2, .08, -.2] });
