@@ -862,6 +862,8 @@ export function startDiorama() {
   // ---------- people ----------
   var SKIN = ['#f2d4b6', '#e0b48e', '#b97f57', '#8a5a3c'];
   // shoes: dark brown with a pale sole so they read against the dark green trousers (Inês, Dec 22)
+  // café sitters and their chairs are turned this much towards the viewer, so their feet show beside the tables
+  var CAFE_TURN = .6;
   var shoeM = mat('#7a4626', { r: .5 }), soleM = mat('#f4ecda', { r: .8 });
   function figure(o) {
     var g = new T.Group(), s = o.s || 1;
@@ -885,7 +887,10 @@ export function startDiorama() {
           return;
         }
         var shin = part(new T.CylinderGeometry(.062, .056, .46, 8), bottom, x * 1.2, .25, .3); shin.rotation.x = -.12;
-        part(new T.BoxGeometry(.15, .1, .27), sM, x * 1.35, .065, .38); part(new T.BoxGeometry(.155, .032, .275), soleM, x * 1.35, .016, .38);
+        // the feet keep a fixed height above the café deck: scalePeople lowers and enlarges seated people in the After
+        // scene, which used to push their shoes under the floor (see scalePeople)
+        var f1 = part(new T.BoxGeometry(.15, .1, .27), sM, x * 1.35, .065, .38), f2 = part(new T.BoxGeometry(.155, .032, .275), soleM, x * 1.35, .016, .38);
+        f1.userData.wy = .115; f2.userData.wy = .066; g.feet = (g.feet || []).concat([f1, f2]);
       });
     } else if (!lean) {
       [-.08, .08].forEach(function (x) {
@@ -1014,8 +1019,8 @@ export function startDiorama() {
       p(new T.CylinderGeometry(.016, .016, .3, 5), chairM, 0, .58, -.255).rotation.z = Math.PI / 2;
     }
     function facing(x, z, tx, tz, extra) { chair(x, z, Math.atan2(tx - x, tz - z) + (extra || 0)); }
-    chair(-6.05, 2.5, -Math.PI / 2); facing(-7.55, 2.5, -6.8, 2.5, .25); facing(-6.8, 3.28, -6.8, 2.5, -.35);
-    chair(-3.65, 2.9, -Math.PI / 2); chair(-5.15, 2.9, Math.PI / 2); facing(-4.4, 3.68, -4.4, 2.9, .3);
+    chair(-6.05, 2.5, -Math.PI / 2 + CAFE_TURN); facing(-7.55, 2.5, -6.8, 2.5, .25); facing(-6.8, 3.28, -6.8, 2.5, -.35);
+    chair(-3.65, 2.9, -Math.PI / 2 + CAFE_TURN); chair(-5.15, 2.9, Math.PI / 2 - CAFE_TURN); facing(-4.4, 3.68, -4.4, 2.9, .3);
     // cups and the bill everyone is fighting over
     function cup(x, z) { mesh(new T.CylinderGeometry(.11, .11, .014, 16), creamM, x, .78, z); mesh(new T.CylinderGeometry(.068, .052, .1, 12), creamM, x, .835, z); mesh(new T.CylinderGeometry(.056, .056, .006, 12), mat('#5a3a26', { r: .3 }), x, .884, z); }
     cup(-4.12, 2.95); cup(-4.68, 2.82);
@@ -1143,11 +1148,11 @@ export function startDiorama() {
   // back from the front track (z <= 2.9) that a passing tram hides no more than their feet
   P.tour = figure({ x: 3.22, z: 2.76, rot: 1.2, top: '#7ea357', bottom: '#fef5cb', skin: SKIN[0], hair: '#c98a4b', hat: 'bucket', pack: '#3a5683', map: true, short: true, ar: [-1.1, .18, -.55], al: [-1.1, .18, -.55] });
   P.local = figure({ x: 4.47, z: 2.61, rot: -.95, top: '#4a5f55', bottom: '#12382a', skin: SKIN[1], hair: '#c9c4b8', hat: 'flat', hatCol: '#8b6b4a', ar: [-2.35, .25, 0] });
-  P.fr1 = figure({ pose: 'sit', shoe: '#f6f1e4', cross: 1, x: -3.65, z: 2.9, rot: -Math.PI / 2, top: '#efd97a', bottom: '#3a5683', skin: SKIN[3], hair: '#12382a', ar: [-1.35, .05, -.1] });
-  P.fr2 = figure({ pose: 'sit', shoe: '#c0392b', cross: -1, x: -5.15, z: 2.9, rot: Math.PI / 2, top: '#fffdf2', bottom: '#1a4734', skin: SKIN[0], hair: '#5a3a26', hairdo: 'long', ar: [-1.45, .05, -.05] });
-  P.phone = figure({ pose: 'sit', shoe: '#f6f1e4', cross: 1, x: -5.72, z: 2.5, rot: -Math.PI / 2, top: '#3a5683', bottom: '#12382a', skin: SKIN[2], hair: '#12382a', phone: true, ar: [-1.7, .1, -2.3] });
+  P.fr1 = figure({ pose: 'sit', shoe: '#5a2e18', x: -3.65, z: 2.9, rot: -Math.PI / 2 + CAFE_TURN, top: '#efd97a', bottom: '#3a5683', skin: SKIN[3], hair: '#12382a', ar: [-1.35, .05, -.1] });
+  P.fr2 = figure({ pose: 'sit', shoe: '#c0392b', x: -5.15, z: 2.9, rot: Math.PI / 2 - CAFE_TURN, top: '#fffdf2', bottom: '#1a4734', skin: SKIN[0], hair: '#5a3a26', hairdo: 'long', ar: [-1.45, .05, -.05] });
+  P.phone = figure({ pose: 'sit', shoe: '#f6f1e4', x: -5.72, z: 2.5, rot: -Math.PI / 2, top: '#3a5683', bottom: '#12382a', skin: SKIN[2], hair: '#12382a', phone: true, ar: [-1.7, .1, -2.3] });
   // After: the customer sits at the red table to order, and the phone guy paces the pavement just outside the café
-  P.custA = figure({ pose: 'sit', shoe: '#f6f1e4', cross: 1, x: -6.05, z: 2.5, rot: -Math.PI / 2, top: '#e04b3f', bottom: '#3a5683', skin: SKIN[0], hair: '#5a3a26', hairdo: 'long', ar: [-2.5, .3, -.35], al: [-1.35, .05, -.1] });
+  P.custA = figure({ pose: 'sit', shoe: '#2a2220', x: -6.05, z: 2.5, rot: -Math.PI / 2 + CAFE_TURN, top: '#e04b3f', bottom: '#3a5683', skin: SKIN[0], hair: '#5a3a26', hairdo: 'long', ar: [-2.5, .3, -.35], al: [-1.35, .05, -.1] });
   P.phoneA = figure({ x: -3.07, z: -.45, rot: .7, top: '#3a5683', bottom: '#12382a', skin: SKIN[2], hair: '#12382a', phone: true, ar: [-1.7, .1, -2.3], al: [.15, .12, -.25] });
   P.owner = figure({ x: -.25, z: 2.35, rot: -Math.PI / 2 - .2, top: '#6d874b', bottom: '#12382a', skin: SKIN[1], hair: '#2b211b', ar: [-.45, .12, -.3] });
   P.child = figure({ x: -1.55, z: 2.55, rot: Math.PI / 2 - .1, s: .66, top: '#e04b3f', bottom: '#fffdf2', skin: SKIN[0], hair: '#c98a4b', short: true, skirt: true, ar: [-1.2, .08, -.2] });
@@ -1444,6 +1449,7 @@ export function startDiorama() {
       u.baseY = u.y0 + (u.seated ? .5 * u.s0 * (1 - K) : 0);
       if (u.alt) { P[k].position.x = on ? u.alt.x : u.alt.x0; P[k].position.z = on ? u.alt.z : u.alt.z0; P[k].rotation.y = on ? u.alt.r : u.alt.r0; }
       P[k].position.y = u.baseY; P[k].scale.setScalar(u.s);
+      if (P[k].feet) P[k].feet.forEach(function (m) { m.position.y = (m.userData.wy - u.baseY) / u.s; });
     });
     dog.scale.setScalar(on ? K_DOG : 1);
     if (typeof petOff === 'object' && petOff) { petOff.x = 0; petOff.z = 0; } // the child's petting step restarts from its new spot
