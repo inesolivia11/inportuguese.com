@@ -889,14 +889,14 @@ export function startDiorama() {
         var shin = part(new T.CylinderGeometry(.062, .056, .46, 8), bottom, x * 1.2, .25, .3); shin.rotation.x = -.12;
         // the feet keep a fixed height above the café deck: scalePeople lowers and enlarges seated people in the After
         // scene, which used to push their shoes under the floor (see scalePeople)
-        var f1 = part(new T.BoxGeometry(.15, .1, .27), sM, x * 1.35, .065, .38), f2 = part(new T.BoxGeometry(.155, .032, .275), soleM, x * 1.35, .016, .38);
-        f1.userData.wy = .115; f2.userData.wy = .066; g.feet = (g.feet || []).concat([f1, f2]);
+        var f1 = part(new T.BoxGeometry(.11, .07, .19), sM, x * 1.25, .05, .36), f2 = part(new T.BoxGeometry(.115, .022, .195), soleM, x * 1.25, .011, .36);
+        f1.userData.wy = .1; f2.userData.wy = .063; g.feet = (g.feet || []).concat([f1, f2]);
       });
     } else if (!lean) {
       [-.08, .08].forEach(function (x) {
         var p = new T.Group(); p.position.set(x, hip, 0); g.add(p); g.legs.push(p);
         part(new T.CylinderGeometry(.068, .058, .5, 8), bottom, 0, -.25, 0, p);
-        part(new T.BoxGeometry(.13, .08, .23), shoeM, 0, -.49, .045, p); part(new T.BoxGeometry(.135, .028, .235), soleM, 0, -.534, .045, p);
+        part(new T.BoxGeometry(.1, .06, .17), shoeM, 0, -.5, .03, p); part(new T.BoxGeometry(.105, .02, .175), soleM, 0, -.538, .03, p);
       });
     }
     if (o.skirt) part(new T.CylinderGeometry(.15, .2, .3, 12), bottom, 0, hip - .1, 0);
@@ -1014,9 +1014,9 @@ export function startDiorama() {
       function p(geo, m, px, py, pz) { var o = new T.Mesh(geo, m); o.position.set(px, py, pz); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; }
       p(new T.CylinderGeometry(.22, .22, .04, 18), chairSeatM, 0, .34, 0);
       [[-.14, -.14], [.14, -.14], [-.14, .14], [.14, .14]].forEach(function (l) { p(new T.CylinderGeometry(.016, .016, .34, 5), chairM, l[0], .17, l[1]); });
-      [-.15, .15].forEach(function (sx) { p(new T.CylinderGeometry(.017, .017, .46, 5), chairM, sx, .56, -.25).rotation.x = -.12; });
-      var hoop = p(new T.TorusGeometry(.15, .02, 6, 16, Math.PI), chairM, 0, .76, -.275); hoop.rotation.x = -.12;
-      p(new T.CylinderGeometry(.016, .016, .3, 5), chairM, 0, .58, -.255).rotation.z = Math.PI / 2;
+      [-.15, .15].forEach(function (sx) { p(new T.CylinderGeometry(.017, .017, .44, 5), chairM, sx * .9, .56, -.17).rotation.x = -.12; });
+      var hoop = p(new T.TorusGeometry(.135, .02, 6, 16, Math.PI), chairM, 0, .77, -.195); hoop.rotation.x = -.12;
+      p(new T.CylinderGeometry(.016, .016, .27, 5), chairM, 0, .58, -.18).rotation.z = Math.PI / 2;
     }
     function facing(x, z, tx, tz, extra) { chair(x, z, Math.atan2(tx - x, tz - z) + (extra || 0)); }
     chair(-6.05, 2.5, -Math.PI / 2 + CAFE_TURN); facing(-7.55, 2.5, -6.8, 2.5, .25); facing(-6.8, 3.28, -6.8, 2.5, -.35);
