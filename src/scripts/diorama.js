@@ -861,7 +861,8 @@ export function startDiorama() {
 
   // ---------- people ----------
   var SKIN = ['#f2d4b6', '#e0b48e', '#b97f57', '#8a5a3c'];
-  var shoeM = mat('#12382a', { r: .6 });
+  // shoes: dark brown with a pale sole so they read against the dark green trousers (Inês, Dec 22)
+  var shoeM = mat('#3b2417', { r: .55 }), soleM = mat('#e8dcc4', { r: .8 });
   function figure(o) {
     var g = new T.Group(), s = o.s || 1;
     var top = mat(o.top, { r: .85 }), bottom = mat(o.bottom || '#12382a', { r: .85 }), skin = mat(o.skin || SKIN[0], { r: .6 }), hair = mat(o.hair || '#2b211b', { r: .95 });
@@ -873,13 +874,13 @@ export function startDiorama() {
       [-.08, .08].forEach(function (x) {
         var th = part(new T.CylinderGeometry(.07, .066, .3, 8), bottom, x, .5, .14); th.rotation.x = Math.PI / 2;
         part(new T.CylinderGeometry(.062, .056, .46, 8), bottom, x, .25, .28);
-        part(new T.BoxGeometry(.1, .06, .17), shoeM, x, .03, .32);
+        part(new T.BoxGeometry(.11, .065, .19), shoeM, x, .045, .33); part(new T.BoxGeometry(.115, .022, .195), soleM, x, .011, .33);
       });
     } else if (!lean) {
       [-.08, .08].forEach(function (x) {
         var p = new T.Group(); p.position.set(x, hip, 0); g.add(p); g.legs.push(p);
         part(new T.CylinderGeometry(.068, .058, .5, 8), bottom, 0, -.25, 0, p);
-        part(new T.BoxGeometry(.1, .06, .17), shoeM, 0, -.51, .03, p);
+        part(new T.BoxGeometry(.11, .065, .19), shoeM, 0, -.5, .035, p); part(new T.BoxGeometry(.115, .022, .195), soleM, 0, -.535, .035, p);
       });
     }
     if (o.skirt) part(new T.CylinderGeometry(.15, .2, .3, 12), bottom, 0, hip - .1, 0);
@@ -1145,10 +1146,13 @@ export function startDiorama() {
     var furM = mat('#d6aa78', { r: .9 }), darkM = mat('#7a5132', { r: .9 });
     function d(geo, m, x, y, z) { var me = new T.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; dog.add(me); return me; }
     d(new T.BoxGeometry(.17, .16, .4), furM, 0, .27, 0);
-    d(new T.BoxGeometry(.16, .16, .17), furM, 0, .39, .25);
-    d(new T.BoxGeometry(.09, .08, .1), furM, 0, .35, .36);
-    d(new T.BoxGeometry(.04, .035, .03), mat('#12382a'), 0, .38, .415);
-    [-.07, .07].forEach(function (x) { d(new T.BoxGeometry(.045, .1, .06), darkM, x, .45, .21).rotation.z = x > 0 ? -.35 : .35; });
+    // the head hangs on a neck pivot so it can turn, nod and look up (see the dog animation in the loop)
+    var hd = new T.Group(); hd.position.set(0, .36, .18); dog.add(hd); dog.head = hd;
+    function h(geo, m, x, y, z) { var me = new T.Mesh(geo, m); me.position.set(x, y - .36, z - .18); me.castShadow = true; hd.add(me); return me; }
+    h(new T.BoxGeometry(.16, .16, .17), furM, 0, .39, .25);
+    h(new T.BoxGeometry(.09, .08, .1), furM, 0, .35, .36);
+    h(new T.BoxGeometry(.04, .035, .03), mat('#12382a'), 0, .38, .415);
+    dog.ears = [-.07, .07].map(function (x) { var e = h(new T.BoxGeometry(.045, .1, .06), darkM, x, .45, .21); e.rotation.z = x > 0 ? -.35 : .35; e.userData.z0 = e.rotation.z; return e; });
     [[-.055, .14], [.055, .14], [-.055, -.14], [.055, -.14]].forEach(function (p) { d(new T.CylinderGeometry(.03, .028, .2, 6), furM, p[0], .1, p[1]); });
     d(new T.BoxGeometry(.18, .03, .03), mat('#e04b3f'), 0, .37, .17);
     dog.tail = d(new T.CylinderGeometry(.022, .012, .18, 6), furM, 0, .37, -.24); dog.tail.rotation.x = -.7;
@@ -1431,6 +1435,7 @@ export function startDiorama() {
       P[k].position.y = u.baseY; P[k].scale.setScalar(u.s);
     });
     dog.scale.setScalar(on ? K_DOG : 1);
+    if (typeof petOff === 'object' && petOff) { petOff.x = 0; petOff.z = 0; } // the child's petting step restarts from its new spot
     dog.position.set(dog0.x + (on ? WALK.x : 0), dog0.y, dog0.z + (on ? WALK.z : 0));
   }
   // leash from owner's hand to the dog's collar (one per scale, swapped with the switch)
@@ -1846,6 +1851,7 @@ export function startDiorama() {
 
   var visible = true;
   if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }, { threshold: 0 }).observe(stage);
+  var petK = 0, petOff = { x: 0, z: 0 };
   var DRIFT = (location.search.match(/[?&]drift=(slow|still|normal)/) || [])[1] || 'still', swayT = 0; // default 'still' chosen by Inês, Dec 22
   var first = true, s = WA + 4, dir = 1, last = 0, clock = 0, v = new T.Vector3(), v2 = new T.Vector3();
   function loop(ts) {
@@ -1876,6 +1882,20 @@ export function startDiorama() {
       // keep the run inside the wire so the trailing pole always has wire to hold (and the tram stays on the plinth)
       if (s > WB - 1.75) { s = WB - 1.75; dir = -1; } if (s < WA + 1.75) { s = WA + 1.75; dir = 1; }
       dog.tail.rotation.z = Math.sin(clock * (cur === 6 ? 16 : 5)) * .5;
+      // the dog: looks around and sniffs while idle; in the dog conversation it lifts its head to the child, ears
+      // twitching, and the child steps in and pats it (Inês, Dec 22: "make the dog more lively")
+      petK += ((cur === 6 ? 1 : 0) - petK) * Math.min(1, dt * 3);
+      var look = Math.sin(clock * .55) * .45 + Math.sin(clock * 1.7) * .08, sniff = Math.max(0, Math.sin(clock * .9)) * .22;
+      dog.head.rotation.y = look * (1 - petK) - .55 * petK;
+      dog.head.rotation.x = sniff * (1 - petK) - (.32 + Math.sin(clock * 5) * .04) * petK;
+      dog.ears.forEach(function (e, i) { e.rotation.z = e.userData.z0 + Math.sin(clock * (petK > .5 ? 9 : 2.3) + i) * (.08 + .1 * petK); });
+      var ch = P.child, off = petOff;
+      ch.position.x -= off.x; ch.position.z -= off.z;
+      var tx = dog.position.x - ch.position.x, tz = dog.position.z - ch.position.z, tl = Math.hypot(tx, tz) || 1;
+      off.x = tx / tl * .2 * petK * ch.scale.x / .66; off.z = tz / tl * .2 * petK * ch.scale.x / .66;
+      ch.position.x += off.x; ch.position.z += off.z;
+      ch.armR.p.rotation.x = -1.2 + petK * (.25 + Math.sin(clock * 6) * .22);
+      ch.armL.p.rotation.x = -petK * (.5 + Math.sin(clock * 6 + 1.6) * .15);
       cloth.forEach(function (c, i) { c.rotation.x = Math.sin(clock * 1.6 + i) * .12 + (cur === 2 ? Math.sin(clock * 4 + i) * .12 : 0); });
     }
     // heading along the path is (cos a, -sin a) in x/z, which is a rotation of +a about y
