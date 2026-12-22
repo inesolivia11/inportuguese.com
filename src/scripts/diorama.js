@@ -862,7 +862,7 @@ export function startDiorama() {
   // ---------- people ----------
   var SKIN = ['#f2d4b6', '#e0b48e', '#b97f57', '#8a5a3c'];
   // shoes: dark brown with a pale sole so they read against the dark green trousers (Inês, Dec 22)
-  var shoeM = mat('#3b2417', { r: .55 }), soleM = mat('#e8dcc4', { r: .8 });
+  var shoeM = mat('#7a4626', { r: .5 }), soleM = mat('#f4ecda', { r: .8 });
   function figure(o) {
     var g = new T.Group(), s = o.s || 1;
     var top = mat(o.top, { r: .85 }), bottom = mat(o.bottom || '#12382a', { r: .85 }), skin = mat(o.skin || SKIN[0], { r: .6 }), hair = mat(o.hair || '#2b211b', { r: .95 });
@@ -874,13 +874,13 @@ export function startDiorama() {
       [-.08, .08].forEach(function (x) {
         var th = part(new T.CylinderGeometry(.07, .066, .3, 8), bottom, x, .5, .14); th.rotation.x = Math.PI / 2;
         part(new T.CylinderGeometry(.062, .056, .46, 8), bottom, x, .25, .28);
-        part(new T.BoxGeometry(.11, .065, .19), shoeM, x, .045, .33); part(new T.BoxGeometry(.115, .022, .195), soleM, x, .011, .33);
+        part(new T.BoxGeometry(.13, .08, .23), shoeM, x, .055, .35); part(new T.BoxGeometry(.135, .028, .235), soleM, x, .014, .35);
       });
     } else if (!lean) {
       [-.08, .08].forEach(function (x) {
         var p = new T.Group(); p.position.set(x, hip, 0); g.add(p); g.legs.push(p);
         part(new T.CylinderGeometry(.068, .058, .5, 8), bottom, 0, -.25, 0, p);
-        part(new T.BoxGeometry(.11, .065, .19), shoeM, 0, -.5, .035, p); part(new T.BoxGeometry(.115, .022, .195), soleM, 0, -.535, .035, p);
+        part(new T.BoxGeometry(.13, .08, .23), shoeM, 0, -.49, .045, p); part(new T.BoxGeometry(.135, .028, .235), soleM, 0, -.534, .045, p);
       });
     }
     if (o.skirt) part(new T.CylinderGeometry(.15, .2, .3, 12), bottom, 0, hip - .1, 0);
@@ -1881,11 +1881,14 @@ export function startDiorama() {
       s += dir * dt * 1.25;
       // keep the run inside the wire so the trailing pole always has wire to hold (and the tram stays on the plinth)
       if (s > WB - 1.75) { s = WB - 1.75; dir = -1; } if (s < WA + 1.75) { s = WA + 1.75; dir = 1; }
-      dog.tail.rotation.z = Math.sin(clock * (cur === 6 ? 16 : 5)) * .5;
+      dog.tail.rotation.z = Math.sin(clock * (cur === 6 ? 18 : 11)) * .65;
       // the dog: looks around and sniffs while idle; in the dog conversation it lifts its head to the child, ears
       // twitching, and the child steps in and pats it (Inês, Dec 22: "make the dog more lively")
       petK += ((cur === 6 ? 1 : 0) - petK) * Math.min(1, dt * 3);
-      var look = Math.sin(clock * .55) * .45 + Math.sin(clock * 1.7) * .08, sniff = Math.max(0, Math.sin(clock * .9)) * .22;
+      var look = Math.sin(clock * 1.1) * .7 + Math.sin(clock * 2.9) * .12, sniff = Math.max(0, Math.sin(clock * 1.3)) * .45;
+      // happy wiggle with the tail, and a little hop every few seconds
+      var hopT = (clock % 3.4) / 3.4, hop = hopT < .12 ? Math.sin(hopT / .12 * Math.PI) * .07 : 0;
+      dog.rotation.z = Math.sin(clock * 11) * .05; dog.position.y = dog0.y + hop * dog.scale.x;
       dog.head.rotation.y = look * (1 - petK) - .55 * petK;
       dog.head.rotation.x = sniff * (1 - petK) - (.32 + Math.sin(clock * 5) * .04) * petK;
       dog.ears.forEach(function (e, i) { e.rotation.z = e.userData.z0 + Math.sin(clock * (petK > .5 ? 9 : 2.3) + i) * (.08 + .1 * petK); });
