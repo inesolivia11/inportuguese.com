@@ -1,0 +1,47 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import { E } from '../../../lib/server';
+import { requireAdmin, adminPost, slugify } from '../../../lib/admin';
+export const prerender = false;
+if (!(await requireAdmin(Astro.request))) return Astro.redirect('/sign-in/?next=/admin/cursos/');
+if (await adminPost(Astro.request)) {
+  const fd = await Astro.request.formData();
+  const title = String(fd.get('title') ?? '').trim().slice(0, 120);
+  if (title) {
+    let slug = slugify(title) || `curso-${Date.now()}`;
+    if (await E.DB.prepare('SELECT 1 FROM courses WHERE slug = ?').bind(slug).first()) slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
+    const pos = (await E.DB.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM courses').first<{ p: number }>())!.p;
+    await E.DB.prepare('INSERT INTO courses (slug, title, position) VALUES (?, ?, ?)').bind(slug, title, pos).run();
+    return Astro.redirect(`/admin/cursos/${slug}/?ok=${encodeURIComponent('Curso criado. Agora junte os módulos e as aulas.')}`);
+  }
+}
+const courses = (await E.DB.prepare(
+  `SELECT c.slug, c.title, c.level, c.published, c.product_slug, c.cover_image,
+     (SELECT COUNT(*) FROM modules m WHERE m.course_id = c.id) AS mods,
+     (SELECT COUNT(*) FROM lessons l JOIN modules m ON m.id = l.module_id WHERE m.course_id = c.id) AS lessons,
+     (SELECT COUNT(*) FROM lessons l JOIN modules m ON m.id = l.module_id WHERE m.course_id = c.id AND l.video_file_id IS NULL) AS novideo
+   FROM courses c ORDER BY c.position, c.id`
+).all<{ slug: string; title: string; level: string | null; published: number; product_slug: string | null; cover_image: string | null; mods: number; lessons: number; novideo: number }>()).results;
+---
+<Admin title="Cursos" active="Cursos">
+  <h1 class="h-display text-[34px] lg:text-[44px]">Cursos</h1>
+  <p class="mt-2 max-w-[640px] text-[15px] text-ink-muted">Os cursos grandes em vídeo, com módulos e aulas. Os alunos veem-nos em "My courses". Um curso fica visível quando está publicado e o aluno comprou o pack ligado a ele.</p>
+  <form method="post" class="a-card mt-6 flex flex-wrap items-end gap-3 p-5">
+    <div class="min-w-[240px] flex-1"><label class="a-label" for="nt">Novo curso</label><input id="nt" name="title" required maxlength="120" class="a-field" placeholder="European Portuguese for Beginners (A1–A2)" /></div>
+    <button class="btn btn-green" type="submit">+ Criar curso</button>
+  </form>
+  {courses.length > 0 && (
+    <ul class="a-card mt-6 divide-y divide-green-900/12 overflow-hidden">
+      {courses.map((c) => (
+        <li><a href={`/admin/cursos/${c.slug}/`} class="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-4 hover:bg-white sm:px-6">
+          <span class="relative h-[52px] w-[80px] shrink-0 overflow-hidden rounded-[10px] bg-green-900">{c.cover_image && <img src={`/${c.cover_image}`} alt="" class="absolute inset-0 h-full w-full object-cover" />}</span>
+          <span class="min-w-0 flex-1 basis-[220px]"><b class="block text-[16px]">{c.title}</b><span class="text-[14px] text-ink-muted">{c.level || 'sem nível'} · {c.mods} módulos · {c.lessons} aulas</span></span>
+          {c.published ? <span class="a-tag bg-[#E9EDCF]">Publicado</span> : <span class="a-tag bg-yellow-300">Rascunho</span>}
+          {!c.product_slug && <span class="a-tag border border-red-600 text-red-600">Sem pack ligado</span>}
+          {c.novideo > 0 && <span class="a-tag border border-green-900/30">{c.novideo} sem vídeo</span>}
+          <span aria-hidden="true" class="text-[18px]">›</span>
+        </a></li>
+      ))}
+    </ul>
+  )}
+</Admin>

@@ -1,7 +1,7 @@
 ---
 import Base from './Base.astro';
 import { E, type User } from '../lib/server';
-interface Props { title: string; tab?: 'My purchases' | 'Shared with me' | 'Account'; user: User }
+interface Props { title: string; tab?: 'My courses' | 'My purchases' | 'Shared with me' | 'Account'; user: User }
 const { title, tab, user } = Astro.props;
 const [{ n: bought }, { n: fresh }] = await Promise.all([
   E.DB.prepare('SELECT COUNT(DISTINCT product_slug) AS n FROM purchases WHERE user_id = ?').bind(user.id).first<{ n: number }>().then((r) => r ?? { n: 0 }),
@@ -9,6 +9,7 @@ const [{ n: bought }, { n: fresh }] = await Promise.all([
 ]);
 const first = (user.name || '').trim().split(/\s+/)[0];
 const tabs = [
+  { label: 'My courses', href: '/student/courses/' },
   { label: 'My purchases', href: '/student/purchases/', count: bought ? `(${bought})` : '' },
   { label: 'Shared with me', href: '/student/shared/', badge: fresh },
   { label: 'Account', href: '/student/account/' },

@@ -3,10 +3,10 @@
 import '../styles/global.css';
 import Logo from '../components/Logo.astro';
 import { E } from '../lib/server';
-interface Props { title: string; active: 'Alunos' | 'Avaliações' | 'Packs' | 'Textos' }
+interface Props { title: string; active: 'Alunos' | 'Avaliações' | 'Packs' | 'Cursos' | 'Textos' }
 const { title, active } = Astro.props;
 const pending = (await E.DB.prepare("SELECT COUNT(*) AS n FROM reviews WHERE status = 'pending'").first<{ n: number }>())?.n ?? 0;
-const nav: [string, string, string?][] = [['Alunos', '/admin/alunos/'], ['Avaliações', '/admin/avaliacoes/'], ['Packs', '/admin/packs/'], ['Textos', '/admin/textos/', 'Textos e imagens']];
+const nav: [string, string, string?][] = [['Alunos', '/admin/alunos/'], ['Avaliações', '/admin/avaliacoes/'], ['Packs', '/admin/packs/'], ['Cursos', '/admin/cursos/'], ['Textos', '/admin/textos/', 'Textos e imagens']];
 const flash = Astro.url.searchParams.get('ok');
 ---
 <!doctype html>

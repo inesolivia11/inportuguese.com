@@ -10,7 +10,7 @@ const { to, name, accept = '', multiple = false, label = 'Escolher ficheiro', au
     <input type="file" class="sr-only" accept={accept} multiple={multiple} />
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
     <span class="text-[15px] font-semibold">{label}</span>
-    <span class="text-[13px] text-ink-muted">ou arraste para aqui · até 95 MB</span>
+    <span class="text-[13px] text-ink-muted">ou arraste para aqui · {to === 'private' ? 'vídeos grandes também' : 'até 95 MB'}</span>
   </label>
   <ul class="up-list mt-3 space-y-2 text-[14px]"></ul>
 </div>
@@ -27,6 +27,39 @@ const { to, name, accept = '', multiple = false, label = 'Escolher ficheiro', au
       x.send(file);
     });
   }
+  // Files over 90 MB (long videos) go up in 50 MB parts. Only for private files.
+  const PART = 50 * 1024 * 1024;
+  async function uploadBig(file: File, onProgress: (p: number) => void): Promise<Out> {
+    const type = file.type || 'application/octet-stream';
+    const c = await fetch(`/api/admin/upload?mp=create&name=${encodeURIComponent(file.name)}&size=${file.size}&type=${encodeURIComponent(type)}`, { method: 'POST' });
+    const start = await c.json(); if (!c.ok) throw start.error || 'erro';
+    const parts: { partNumber: number; etag: string }[] = [];
+    const total = Math.ceil(file.size / PART);
+    try {
+      for (let n = 1; n <= total; n++) {
+        const blob = file.slice((n - 1) * PART, Math.min(n * PART, file.size));
+        let tries = 0, r: Out | null = null;
+        while (!r) {
+          try {
+            r = await new Promise<Out>((res, rej) => {
+              const x = new XMLHttpRequest();
+              x.open('PUT', `/api/admin/upload?mp=part&key=${encodeURIComponent(start.key)}&uploadId=${encodeURIComponent(start.uploadId)}&n=${n}`);
+              x.upload.onprogress = (e) => e.lengthComputable && onProgress(((n - 1) * PART + e.loaded) / file.size);
+              x.onload = () => { try { const d = JSON.parse(x.responseText); x.status < 300 ? res(d) : rej(d.error || 'erro'); } catch { rej('erro'); } };
+              x.onerror = () => rej('rede'); x.send(blob);
+            });
+          } catch (e) { if (++tries >= 3) throw e; await new Promise((w) => setTimeout(w, 1500 * tries)); }
+        }
+        parts.push(r as { partNumber: number; etag: string });
+      }
+      const done = await fetch('/api/admin/upload?mp=complete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: start.key, uploadId: start.uploadId, parts, size: file.size }) });
+      const d = await done.json(); if (!done.ok) throw d.error || 'erro';
+      onProgress(1); return d;
+    } catch (e) {
+      fetch('/api/admin/upload?mp=abort', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: start.key, uploadId: start.uploadId }) });
+      throw e;
+    }
+  }
   const MSG: Record<string, string> = { too_big: 'Ficheiro demasiado grande (máx. 95 MB).', type: 'Tipo de ficheiro não aceite aqui.', rede: 'Sem ligação. Tente outra vez.' };
   document.querySelectorAll<HTMLElement>('.uploader').forEach((box) => {
     const input = box.querySelector<HTMLInputElement>('input[type=file]')!, out = box.querySelector<HTMLInputElement>('.up-out')!;
@@ -42,7 +75,8 @@ const { to, name, accept = '', multiple = false, label = 'Escolher ficheiro', au
         li.innerHTML = `<div class="flex justify-between gap-3"><span class="truncate"></span><span class="pct shrink-0 text-ink-muted">0%</span></div><div class="mt-1 h-1.5 overflow-hidden rounded-full bg-green-900/10"><div class="bar h-full w-0 rounded-full bg-green-900 transition-[width]"></div></div>`;
         li.querySelector('.truncate')!.textContent = f.name; list.append(li);
         try {
-          const r = await upload(f, box.dataset.to!, (p) => { li.querySelector<HTMLElement>('.bar')!.style.width = `${Math.round(p * 100)}%`; li.querySelector('.pct')!.textContent = `${Math.round(p * 100)}%`; });
+          const prog = (p: number) => { li.querySelector<HTMLElement>('.bar')!.style.width = `${Math.round(p * 100)}%`; li.querySelector('.pct')!.textContent = `${Math.round(p * 100)}%`; };
+          const r = box.dataset.to === 'private' && f.size > 90 * 1024 * 1024 ? await uploadBig(f, prog) : await upload(f, box.dataset.to!, (p) => { li.querySelector<HTMLElement>('.bar')!.style.width = `${Math.round(p * 100)}%`; li.querySelector('.pct')!.textContent = `${Math.round(p * 100)}%`; });
           results.push(r); li.querySelector('.pct')!.textContent = '✓ carregado';
         } catch (e) { li.querySelector('.pct')!.textContent = MSG[String(e)] ?? 'Erro no envio'; li.classList.add('text-red-600'); }
       }));

@@ -26,7 +26,16 @@ export const GET: APIRoute = async ({ request, params }) => {
       'SELECT 1 FROM purchases p JOIN product_files pf ON pf.product_slug = p.product_slug WHERE p.user_id = ? AND pf.file_id = ? LIMIT 1'
     ).bind(user.id, id).first();
     share = await E.DB.prepare('SELECT id FROM shares WHERE user_id = ? AND file_id = ? LIMIT 1').bind(user.id, id).first<{ id: number }>();
-    if (!bought && !share) return back();
+    // Lesson videos and materials: open to students of the course (free-preview lessons to anyone signed in).
+    let lesson = false;
+    if (!bought && !share) {
+      const l = await E.DB.prepare(
+        `SELECT c.product_slug, l.free_preview FROM lessons l JOIN modules m ON m.id = l.module_id JOIN courses c ON c.id = m.course_id
+         WHERE l.video_file_id = ?1 OR l.id IN (SELECT lesson_id FROM lesson_files WHERE file_id = ?1) LIMIT 1`
+      ).bind(id).first<{ product_slug: string | null; free_preview: number }>();
+      if (l) lesson = !!l.free_preview || (!!l.product_slug && !!(await E.DB.prepare('SELECT 1 FROM purchases WHERE user_id = ? AND product_slug = ? LIMIT 1').bind(user.id, l.product_slug).first()));
+    }
+    if (!bought && !share && !lesson) return back();
   }
   // Range requests let the in-page video and audio players seek without downloading the whole file.
   const inline = url.searchParams.has('view');
