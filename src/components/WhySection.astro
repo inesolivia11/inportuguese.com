@@ -1,0 +1,56 @@
+---
+// "Why in.portuguese": three reasons beside one of Inês's Instagram posts (she picks the post in her dashboard).
+interface Props { c: Record<string, string> }
+const { c } = Astro.props;
+const points = [c['home.why_1'], c['home.why_2'], c['home.why_3']].map((v) => { const [t, ...r] = (v ?? '').split('|'); return { t: t.trim(), d: r.join('|').trim() }; }).filter((p) => p.t);
+const handle = 'in.portuguese';
+---
+<section class="section why" aria-labelledby="why-title">
+  <div class="wrap grid items-center gap-12 lg:grid-cols-[1.1fr_.9fr] lg:gap-20">
+    <div>
+      <p class="kicker text-ink-muted">{c['site.followers']} learning with me on Instagram &amp; TikTok</p>
+      <h2 id="why-title" class="h-display mt-3 text-[32px] lg:text-[44px]">{c['home.why_title']}</h2>
+      <ol class="mt-8 space-y-4">
+        {points.map((p, i) => (
+          <li class="why-pt">
+            <span class="why-n" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+            <div><h3 class="text-[19px] font-semibold leading-snug">{p.t}</h3><p class="mt-1 text-[16px] text-ink-muted">{p.d}</p></div>
+          </li>
+        ))}
+      </ol>
+    </div>
+    <a href={c['home.ig_link']} target="_blank" rel="noopener" class="ig" aria-label="Open this post on Instagram">
+      <div class="ig-head">
+        <span class="ig-ava"><span>in</span></span>
+        <span class="min-w-0"><b>{handle}</b><small>Lisboa, Portugal</small></span>
+        <svg class="ig-logo" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17.3" cy="6.7" r="1.2" fill="currentColor"/></svg>
+      </div>
+      <img src={c['home.ig_image']} alt="" class="ig-img" loading="lazy" />
+      <div class="ig-acts" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.4-7.5-10A4.4 4.4 0 0 1 12 7.8a4.4 4.4 0 0 1 7.5 2.7c0 5.6-7.5 10-7.5 10z" fill="#E04B3F"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </div>
+      <p class="ig-cap"><b>{handle}</b> {c['home.ig_caption']}</p>
+      <span class="ig-cta">Follow on Instagram →</span>
+    </a>
+  </div>
+</section>
+<style is:global>
+  .why-pt { display: flex; gap: 18px; align-items: flex-start; padding: 20px 22px; border-radius: 24px; background: rgb(255 253 242 / .75); box-shadow: inset 0 1px 0 rgb(255 255 255 / .8), 0 18px 40px -30px rgb(26 71 52 / .35); }
+  .why-n { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--color-green-900); color: var(--color-yellow-300); font-family: var(--font-display); font-size: 15px; }
+  .why-pt:nth-child(2) .why-n { background: var(--color-red-600); color: #FFFDF2; }
+  .why-pt:nth-child(3) .why-n { background: var(--color-yellow-300); color: var(--color-green-900); }
+  .ig { display: block; width: min(100%, 400px); margin-inline: auto; border-radius: 28px; background: #FFFDF2; padding: 14px 14px 18px; transform: rotate(2deg); box-shadow: 0 30px 60px -30px rgb(18 56 42 / .45), inset 0 0 0 1px rgb(26 71 52 / .08); transition: transform .25s; }
+  .ig:hover { transform: rotate(0deg) translateY(-4px); }
+  .ig-head { display: flex; align-items: center; gap: 10px; padding: 2px 4px 12px; }
+  .ig-head b { display: block; font-size: 14px; } .ig-head small { display: block; font-size: 12px; color: var(--color-ink-muted); }
+  .ig-ava { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; padding: 2px; background: conic-gradient(#F7E89C, #E04B3F, #B7201C, #F7E89C); }
+  .ig-ava span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--color-green-900); color: var(--color-yellow-300); font-family: var(--font-display); font-size: 12px; box-shadow: 0 0 0 2px #FFFDF2; }
+  .ig-logo { width: 22px; height: 22px; margin-left: auto; color: var(--color-green-900); }
+  .ig-img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 30%; border-radius: 18px; }
+  .ig-acts { display: flex; gap: 14px; padding: 12px 4px 6px; color: var(--color-green-900); } .ig-acts svg { width: 24px; height: 24px; }
+  .ig-cap { padding: 0 4px; font-size: 14px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .ig-cta { display: inline-block; margin: 12px 4px 0; font-size: 14px; font-weight: 600; color: var(--color-red-800); }
+  @media (prefers-reduced-motion: reduce) { .ig { transition: none; } }
+</style>

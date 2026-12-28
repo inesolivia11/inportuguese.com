@@ -1,0 +1,115 @@
+---
+// Student area welcome card: the view from the window of tram 28.
+// The street slides past, the sign shows the student's next stop, and the bubble is the phrase of the day
+// (tap to hear it). After dark (the student's own clock) the street switches to its evening look.
+import { phraseOfTheDay } from '../data/phrases';
+interface Props { next: string; href: string }
+const { next, href } = Astro.props;
+const ph = phraseOfTheDay();
+const shops = ['PASTELARIA', 'FLORISTA', 'FARMÁCIA', 'LIVRARIA', 'TASCA', 'MERCEARIA'];
+const fronts = ['#FBF6E9', '#F1D57A', 'tile', '#EBC1AE', '#A9C7A6', '#FBF6E9'];
+const W = 200;
+const block = (o: number) => fronts.map((f, i) => {
+  const x = o + i * W, tall = i % 2 ? 70 : 40;
+  return `<g transform="translate(${x} 0)">
+    <rect x="0" y="${tall}" width="${W}" height="${300 - tall}" fill="${f === 'tile' ? 'url(#tw-tile)' : f}" class="tw-wall"/>
+    <rect x="0" y="${tall - 14}" width="${W}" height="14" fill="#C9483B" class="tw-roof"/>
+    ${[0, 1].map((r) => [0, 1, 2].map((c) => `<g transform="translate(${26 + c * 54} ${tall + 22 + r * 64})"><rect width="34" height="46" rx="2" class="tw-win"/><rect x="-7" width="7" height="46" fill="#6D874B"/><rect x="34" width="7" height="46" fill="#6D874B"/><path d="M17 0v46M0 23h34" stroke="#F3EEDD" stroke-width="2"/></g>`).join('')).join('')}
+    <rect x="10" y="212" width="${W - 20}" height="22" rx="3" fill="#1A4734"/>
+    <text x="${W / 2}" y="228" text-anchor="middle" class="tw-sign">${shops[i]}</text>
+    <path d="M10 234h${W - 20}l-6 18H16z" fill="url(#tw-awn)"/>
+    <rect x="${W / 2 - 22}" y="252" width="44" height="48" fill="#12382A" opacity=".85"/>
+  </g>`;
+}).join('');
+const street = `<svg viewBox="0 0 2400 300" preserveAspectRatio="xMinYMax slice" aria-hidden="true" class="tw-street">
+  <defs>
+    <pattern id="tw-tile" width="22" height="22" patternUnits="userSpaceOnUse"><rect width="22" height="22" fill="#F8F5EC"/><path d="M11 3l8 8-8 8-8-8z" fill="none" stroke="#3A5683" stroke-width="2"/><circle cx="11" cy="11" r="2" fill="#3A5683"/></pattern>
+    <pattern id="tw-awn" width="20" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#C9483B"/><rect x="10" width="10" height="10" fill="#FBF6E9"/></pattern>
+  </defs>
+  ${block(0)}${block(1200)}
+</svg>`;
+---
+<section class="tw" data-tw aria-label="Your Student area">
+  <div class="tw-board"><span class="tw-num">28</span><span class="tw-dest">Próxima paragem: <a href={href}>{next}</a></span></div>
+  <div class="tw-window">
+    <div class="tw-view">
+      <div class="tw-sky"></div>
+      <div class="tw-strip" set:html={street} />
+      <div class="tw-pave"></div>
+      <div class="tw-glare" aria-hidden="true"></div>
+      <span class="tw-bar tw-bar-v" aria-hidden="true"></span><span class="tw-bar tw-bar-h" aria-hidden="true"></span>
+      <button type="button" class="tw-bubble" data-audio={ph.audio} aria-label={`Hear it: ${ph.pt}`}>
+        <span class="tw-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg></span>
+        <span><b lang="pt-PT">{ph.pt}</b><i>{ph.en}</i></span>
+      </button>
+    </div>
+    <span class="tw-handle" aria-hidden="true"></span><span class="tw-handle r" aria-hidden="true"></span>
+  </div>
+  <div class="tw-rail" aria-hidden="true"></div>
+  <p class="tw-foot"><span>Frase do dia · {ph.where}</span><span class="tw-line">Linha 28 · Lisboa</span></p>
+</section>
+<style is:global>
+  .tw { --frame: #1F4A37; --sky: #FCF3D2; position: relative; border-radius: 34px; padding: 22px 22px 18px; color: #FEF5CB;
+    background: linear-gradient(180deg, #2B5A44, var(--frame) 40%, #183D2D); box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 24px 50px -28px rgb(18 56 42 / .6); }
+  .tw-board { display: flex; align-items: center; gap: 12px; margin: 0 auto 18px; width: fit-content; max-width: 100%; padding: 8px 18px 8px 8px; border-radius: 14px; background: #10281E; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06); }
+  .tw-num { flex: none; display: grid; place-items: center; min-width: 48px; height: 36px; border-radius: 9px; background: #F7E89C; color: #12382A; font-family: var(--font-display); font-size: 18px; box-shadow: 0 0 18px rgb(247 232 156 / .35); }
+  .tw-dest { font-family: var(--font-display); text-transform: uppercase; letter-spacing: .06em; font-size: clamp(12px, 1.6vw, 16px); color: #F7E89C; line-height: 1.25; min-width: 0; }
+  .tw-dest a { color: #FFFDF2; text-decoration: underline; text-decoration-color: rgb(247 232 156 / .5); text-underline-offset: 4px; }
+  .tw-window { position: relative; border-radius: 30px; padding: 10px; background: #173C2C; box-shadow: inset 0 2px 6px rgb(0 0 0 / .35); }
+  .tw-view { position: relative; height: clamp(220px, 30vw, 300px); border-radius: 22px; overflow: hidden; background: var(--sky); }
+  .tw-strip { position: absolute; inset: auto 0 34px 0; height: 88%; }
+  .tw-street { height: 100%; width: auto; display: block; animation: tw-go 70s linear infinite; }
+  .tw-street .tw-win { fill: #24493A; }
+  .tw-sign { font: 700 11px/1 var(--font-sans); letter-spacing: .22em; fill: #FEF5CB; }
+  @keyframes tw-go { to { transform: translateX(-50%); } }
+  .tw-pave { position: absolute; inset: auto 0 0 0; height: 36px; background: #C9C8BC;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='36'%3E%3Cpath d='M0 20c10-8 20 8 30 0s20 8 30 0' fill='none' stroke='%238C9A8E' stroke-width='2'/%3E%3C/svg%3E"); animation: tw-pave 3.5s linear infinite; }
+  @keyframes tw-pave { to { background-position: -60px 0; } }
+  .tw-glare { position: absolute; inset: 0; background: linear-gradient(115deg, transparent 18%, rgb(255 255 255 / .28) 22%, transparent 30%, transparent 40%, rgb(255 255 255 / .16) 43%, transparent 50%); pointer-events: none; }
+  .tw-bar { position: absolute; background: #1A4734; box-shadow: 0 0 0 1px rgb(0 0 0 / .15); pointer-events: none; }
+  .tw-bar-v { left: 50%; top: 0; bottom: 0; width: 12px; translate: -50% 0; }
+  .tw-bar-h { left: 0; right: 0; top: 24%; height: 12px; }
+  .tw-bubble { position: absolute; right: 6%; top: 34%; max-width: min(360px, 78%); display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 18px 12px 12px; border-radius: 18px; background: #FFFDF2; color: #1A4734; border: 2px solid #1A4734; box-shadow: 0 12px 26px -14px rgb(18 56 42 / .6); cursor: pointer; transition: transform .15s; }
+  .tw-bubble:hover { transform: translateY(-2px); }
+  .tw-bubble b { display: block; font-family: var(--font-display); font-weight: 400; font-size: clamp(14px, 1.8vw, 20px); line-height: 1.2; }
+  .tw-bubble i { display: block; margin-top: 3px; font-size: 13px; color: #4A5F55; }
+  .tw-play { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #B7201C; color: #FFFDF2; }
+  .tw-play svg { width: 16px; height: 16px; }
+  .tw-bubble.on .tw-play { background: #1A4734; animation: tw-pulse 1s ease-in-out infinite; }
+  @keyframes tw-pulse { 50% { box-shadow: 0 0 0 7px rgb(26 71 52 / .18); } }
+  .tw-handle { position: absolute; bottom: -9px; left: 24%; width: 58px; height: 16px; border-radius: 6px; background: linear-gradient(#F2DA86, #C9A94D); box-shadow: 0 3px 4px rgb(0 0 0 / .25); }
+  .tw-handle.r { left: auto; right: 24%; }
+  .tw-rail { height: 14px; margin: 26px 4px 0; border-radius: 99px; background: linear-gradient(#F4DD8B, #C8A84B); box-shadow: 0 4px 6px -2px rgb(0 0 0 / .35); }
+  .tw-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; margin: 14px 6px 0; font-size: 14px; color: rgb(254 245 203 / .8); }
+  .tw-foot span:first-child { color: #F7E89C; font-weight: 600; }
+  /* Evening */
+  .tw.night { --sky: #23314F; }
+  .tw.night .tw-view { background: linear-gradient(#1C2944, #3A4A6E); }
+  .tw.night .tw-wall, .tw.night .tw-roof { filter: brightness(.55) saturate(.8); }
+  .tw.night .tw-street .tw-win { fill: #F7D774; filter: drop-shadow(0 0 4px #F7D774); }
+  .tw.night .tw-pave { background-color: #6E7286; }
+  .tw.night .tw-glare { opacity: .4; }
+  @media (max-width: 640px) {
+    .tw { padding: 14px 12px 12px; border-radius: 26px; }
+    .tw-window { padding: 7px; border-radius: 22px; } .tw-view { border-radius: 16px; }
+    .tw-view { height: 260px; }
+    .tw-bubble { right: 5%; left: 5%; max-width: none; top: auto; bottom: 48px; }
+    .tw-bar-h { top: 18%; }
+    .tw-handle { width: 40px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .tw-street, .tw-pave { animation: none; } }
+</style>
+<script>
+  document.querySelectorAll<HTMLElement>('[data-tw]').forEach((tw) => {
+    const h = new Date().getHours();
+    if (h >= 19 || h < 7) tw.classList.add('night');
+    const b = tw.querySelector<HTMLButtonElement>('.tw-bubble')!;
+    let a: HTMLAudioElement | null = null;
+    b.addEventListener('click', () => {
+      if (a && !a.paused) { a.pause(); a.currentTime = 0; b.classList.remove('on'); return; }
+      a ??= new Audio(b.dataset.audio);
+      a.onended = () => b.classList.remove('on');
+      b.classList.add('on'); a.play().catch(() => b.classList.remove('on'));
+    });
+  });
+</script>

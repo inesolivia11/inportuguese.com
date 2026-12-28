@@ -16,12 +16,13 @@ const style = `--pk-bg:${t.bg};--pk-ink:${t.ink};background-color:color-mix(in s
     <div class="pk-book" aria-hidden="true">
       <p class="pk-title h-display">{p.short}</p>
       <span class="pk-brand">in·portuguese</span>
+      <span class="pk-ribbon"></span>
     </div>
   )}
   {p.level && (
     <span class="pk-pill"><span class="pk-dots">{dots.map((c) => <i style={`background:${c}`} />)}</span>{p.level}</span>
   )}
-  {p.audio && !big && <span class="absolute right-4 top-4 rounded-full bg-cream-50/90 px-3 py-0.5 text-[12px] font-semibold text-green-900">Audio included</span>}
+  {p.audio && !big && <span class="pk-audio"><i></i>Audio included</span>}
 </div>
 <style is:global>
   .pk-book { position: absolute; left: 18%; right: 17%; top: 10%; bottom: -8%; background: var(--pk-bg); color: var(--pk-ink); border-radius: 5px 9px 0 0; transform: rotate(-2.5deg);
@@ -29,6 +30,10 @@ const style = `--pk-bg:${t.bg};--pk-ink:${t.ink};background-color:color-mix(in s
   .pk-title { position: absolute; left: 13%; right: 9%; top: 34%; font-size: clamp(17px, 2.1vw, 24px); line-height: 1.05; letter-spacing: .01em; }
   .pk-brand { position: absolute; left: 13%; bottom: 17%; font-size: 12px; opacity: .85; letter-spacing: .02em; }
   .pk-pill { position: absolute; left: calc(18% + 22px); top: calc(10% + 14px); display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; background: #FFFDF2; color: #1A4734; font-size: 13px; font-weight: 700; padding: 2px 10px 2px 8px; transform: rotate(-2.5deg); }
+  .pk-ribbon { position: absolute; right: 16%; top: -2px; width: 14px; height: 30%; background: linear-gradient(180deg, var(--color-red-600), var(--color-coral-500)); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 86%, 0 100%); box-shadow: 0 2px 0 rgb(0 0 0 / .1); }
+  .pk-big .pk-ribbon { width: 22px; }
+  .pk-audio { position: absolute; right: 16px; top: 16px; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; background: rgb(254 245 203 / .92); padding: 3px 11px 3px 9px; font-size: 12px; font-weight: 600; color: var(--color-green-900); }
+  .pk-audio i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-coral-500); box-shadow: 0 0 0 3px rgb(224 75 63 / .2); }
   .pk-dots { display: inline-flex; }
   .pk-dots i { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1.5px #FFFDF2; }
   .pk-dots i + i { margin-left: -3px; }

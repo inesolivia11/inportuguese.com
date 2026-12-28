@@ -42,6 +42,17 @@ const links = [
 <style>
   /* Glassy bar: content shows through, blurred, like iOS */
   .site-header { background: rgb(26 71 52 / .72); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); border-bottom: 1px solid rgb(254 245 203 / .10); }
+  /* Phones: the bar takes the tone of the band under it (cream or green), with a slow, soft fade. */
+  @media (max-width: 1023px) {
+    .site-header { --ease: cubic-bezier(.33, 1, .68, 1); background: rgb(26 71 52 / .92); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+      box-shadow: 0 1px 2px rgb(0 0 0 / .14), 0 6px 14px -10px rgb(0 0 0 / .32);
+      transition: background-color .45s var(--ease), color .45s var(--ease), box-shadow .45s var(--ease), border-color .45s var(--ease); }
+    .site-header > .wrap > a:first-child { transition: color .2s var(--ease); }
+    .site-header.tone-light:not(.menu-open) { background: rgb(255 253 242 / .9); color: var(--color-green-900); border-bottom-color: rgb(26 71 52 / .12);
+      box-shadow: 0 1px 2px rgb(26 71 52 / .06), 0 6px 14px -10px rgb(26 71 52 / .2); }
+    .site-header.tone-light:not(.menu-open) > .wrap > a:first-child { color: var(--color-red-800); }
+  }
+  @media (prefers-reduced-motion: reduce) { .site-header, .site-header > .wrap > a:first-child { transition: none !important; } }
   .mobile-menu { max-height: calc(100dvh - 68px); overflow-y: auto; }
 </style>
 
@@ -53,6 +64,31 @@ const links = [
     btn.setAttribute('aria-expanded', String(!open));
     btn.setAttribute('aria-label', open ? 'Open menu' : 'Close menu');
     if (menu) { menu.hidden = open; menu.classList.toggle('hidden', open); }
+    btn.closest('.site-header')?.classList.toggle('menu-open', !open);
     document.documentElement.style.overflow = open ? '' : 'hidden';
   });
+  // Tone switch: look at what sits just below the bar (a little early, so the change lands as the band arrives).
+  const bar = document.querySelector<HTMLElement>('.site-header');
+  const phone = matchMedia('(max-width: 1023px)');
+  const light = (el: Element | null): boolean => {
+    for (let n = el; n && n !== document.body; n = n.parentElement) {
+      const c = getComputedStyle(n).backgroundColor.match(/[\d.]+/g);
+      if (!c) continue;
+      const [r, g, b, a = '1'] = c.map(Number) as unknown as number[];
+      if (Number(a) < 0.5) continue;
+      return 0.299 * r + 0.587 * g + 0.114 * b > 150;
+    }
+    return true;
+  };
+  let raf = 0;
+  const check = () => {
+    raf = 0;
+    if (!bar || !phone.matches) { bar?.classList.remove('tone-light'); return; }
+    const y = bar.offsetHeight + 10;
+    const under = document.elementsFromPoint(window.innerWidth / 2, y).find((e) => !bar.contains(e)) ?? null;
+    bar.classList.toggle('tone-light', light(under));
+  };
+  const queue = () => { if (!raf) raf = requestAnimationFrame(check); };
+  addEventListener('scroll', queue, { passive: true }); addEventListener('resize', queue); phone.addEventListener('change', queue);
+  check();
 </script>

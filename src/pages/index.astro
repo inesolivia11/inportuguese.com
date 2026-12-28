@@ -7,6 +7,7 @@ import PackCard from '../components/PackCard.astro';
 import { getPacks } from '../lib/packs';
 import { getContent } from '../lib/content';
 import ReviewWall from '../components/ReviewWall.astro';
+import WhySection from '../components/WhySection.astro';
 import { publishedReviews } from '../lib/reviews';
 export const prerender = false;
 const [packs, c, reviews] = await Promise.all([getPacks().then((x) => x.slice(0, 3)), getContent(), publishedReviews()]);
@@ -17,6 +18,8 @@ const avg = reviews.length ? (reviews.reduce((a, r) => a + r.rating, 0) / review
 <Base intro>
   <!-- HERO: the 3D Lisbon street -->
   <Diorama c={c} />
+
+  <WhySection c={c} />
 
   <!-- PACKS -->
   <section class="section" aria-labelledby="packs-title">

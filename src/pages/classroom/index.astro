@@ -5,9 +5,13 @@ import PackCard from '../../components/PackCard.astro';
 import Newsletter from '../../components/Newsletter.astro';
 import Courses from '../../components/Courses.astro';
 import { getPacks } from '../../lib/packs';
+import { currentUser } from '../../lib/server';
+import { purchasesFor } from '../../lib/student';
 import { TONES, codesOf } from '../../lib/levels';
 export const prerender = false;
 const packs = await getPacks();
+const user = await currentUser(Astro.request).catch(() => null);
+const owned = new Set(user ? (await purchasesFor(user).catch(() => [])).map((x) => x.slug) : []);
 const used = new Set(packs.flatMap((p) => codesOf(p.level)));
 const levels = TONES.filter((t) => t.code !== 'C1' || used.has('C1'));
 const finder = TONES.slice(0, 4);
@@ -30,14 +34,14 @@ const finder = TONES.slice(0, 4);
       <div class="filters -mx-5 mt-8 flex gap-2 overflow-x-auto px-5 pb-2" role="group" aria-label="Filter by level">
         <button class="chip" data-f="all" aria-pressed="true">All levels</button>
         {levels.map((t) => <button class="chip lvl" data-f={t.code} aria-pressed="false"><span class:list={['lv-badge', t.cls]}>{t.code}</span>{t.name}</button>)}
-        <button class="chip" data-f="free" aria-pressed="false">Free only</button>
+        <button class="chip chip-free" data-f="free" aria-pressed="false"><i aria-hidden="true"></i>Free only</button>
       </div>
       <ul class="packs mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {packs.map((p) => <li data-level={codesOf(p.level).join(' ')} data-free={p.priceCents === 0 ? '1' : '0'}><PackCard p={p} /></li>)}
+        {packs.map((p) => <li data-level={codesOf(p.level).join(' ')} data-free={p.priceCents === 0 ? '1' : '0'}><PackCard p={p} owned={owned.has(p.slug)} /></li>)}
         <li data-level="A1 A2 B1 B2 C1" data-free="1">
-          <a href="/free" class="card flex h-full flex-col justify-between bg-yellow-300 p-7 shadow-none">
+          <a href="/free" class="card free-card flex h-full flex-col justify-between p-7 shadow-none">
             <div><p class="kicker text-[11px]">Free</p><h3 class="h-display mt-3 text-[26px]">European Portuguese Resources</h3><p class="mt-3 text-[15px]">My favourite books, podcasts and channels, in one free PDF.</p></div>
-            <span class="btn btn-green mt-6 self-start">Get it free</span>
+            <span class="btn mt-6 self-start bg-cream-50 text-red-800">Get it free</span>
           </a>
         </li>
       </ul>
@@ -54,6 +58,12 @@ const finder = TONES.slice(0, 4);
   .chip.lvl { display: inline-flex; align-items: center; gap: 10px; padding-left: 6px; border-color: transparent; background: var(--color-paper); }
   .lv-badge { display: inline-grid; place-items: center; height: 32px; min-width: 44px; border-radius: 999px; font-family: var(--font-display); font-size: 14px; }
   .chip.lvl[aria-pressed="true"] { background: var(--color-green-900); color: #FFFDF2; }
+  .chip-free { display: inline-flex; align-items: center; gap: 8px; color: var(--color-red-800); border-color: rgb(183 32 28 / .35); }
+  .chip-free i { width: 9px; height: 9px; border-radius: 50%; background: var(--color-coral-500); }
+  .chip-free[aria-pressed="true"] { background: var(--color-red-600); border-color: var(--color-red-600); color: #FFFDF2; }
+  .chip-free[aria-pressed="true"] i { background: #FFFDF2; }
+  .free-card { color: #FFFDF2; background: linear-gradient(160deg, var(--color-red-600) 0%, var(--color-coral-500) 55%, #f2b48c 100%); }
+  .free-card .kicker { color: rgb(255 253 242 / .85); }
 </style>
 <script>
   const chips = document.querySelectorAll<HTMLButtonElement>('.chip');

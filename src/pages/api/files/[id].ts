@@ -28,14 +28,35 @@ export const GET: APIRoute = async ({ request, params }) => {
     share = await E.DB.prepare('SELECT id FROM shares WHERE user_id = ? AND file_id = ? LIMIT 1').bind(user.id, id).first<{ id: number }>();
     if (!bought && !share) return back();
   }
+  // Range requests let the in-page video and audio players seek without downloading the whole file.
+  const inline = url.searchParams.has('view');
+  const m = inline ? /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') ?? '') : null;
+  if (m) {
+    const head = await E.FILES.head(file.r2_key);
+    if (!head) return back();
+    const total = head.size;
+    let start = m[1] ? Number(m[1]) : Math.max(0, total - Number(m[2]));
+    let end = m[1] && m[2] ? Math.min(Number(m[2]), total - 1) : total - 1;
+    if (start >= total || start > end) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${total}` } });
+    const part = await E.FILES.get(file.r2_key, { range: { offset: start, length: end - start + 1 } });
+    if (!part) return back();
+    const h = new Headers();
+    head.writeHttpMetadata(h);
+    h.set('content-range', `bytes ${start}-${end}/${total}`);
+    h.set('content-length', String(end - start + 1));
+    h.set('accept-ranges', 'bytes');
+    h.set('cache-control', 'private, no-store');
+    return new Response(part.body, { status: 206, headers: h });
+  }
   const obj = await E.FILES.get(file.r2_key);
   if (!obj) return back();
   if (share) await E.DB.prepare('UPDATE shares SET downloaded_at = COALESCE(downloaded_at, ?) WHERE id = ?').bind(now(), share.id).run();
 
-  const inline = url.searchParams.has('view');
   const headers = new Headers();
   obj.writeHttpMetadata(headers);
   headers.set('content-disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(file.name)}`);
   headers.set('cache-control', 'private, no-store');
+  headers.set('accept-ranges', 'bytes');
+  headers.set('content-length', String(obj.size));
   return new Response(obj.body, { headers });
 };
