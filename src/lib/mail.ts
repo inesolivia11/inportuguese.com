@@ -14,6 +14,8 @@ const BODY = `Inter,'Helvetica Neue',Arial,sans-serif`;
 // Gmail and Outlook ignore web fonts, so the headlines, the signature and the code digits are
 // pictures drawn in Unbounded (public/img/email). The words stay as alt text if pictures are off.
 const TITLES: Record<string, number> = { 'a-new-file-from-ines': 366, 'no-student-area-yet': 371, 'nova-avaliacao': 281, 'your-free-pdf-is-here': 377, 'your-pack-is-ready': 334, 'your-sign-in-code': 316 };
+const LABELS: Record<string, number> = { 'avaliacoes': 88, 'courses': 66, 'free-pdf': 66, 'group-classes': 114, 'order-confirmed': 132, 'shared-with-me': 121, 'sign-in': 54, 'student-area': 106 };
+const BUTTONS: Record<string, number> = { 'browse-the-classroom': 213, 'download-the-pdf': 186, 'go-to-my-student-area': 211, 'open-my-student-area': 212, 'open-my-files': 154, 'see-lessons-and-prices': 217, 'ver-e-aprovar': 152 };
 const slug = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export function layout(o: { label: string; title: string; intro: string; body: string; signoff?: boolean }) {
@@ -30,7 +32,7 @@ export function layout(o: { label: string; title: string; intro: string; body: s
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
 <tr><td style="background:#1A4734;border-radius:24px 24px 0 0;padding:30px 34px 32px">
 <a href="${site}" style="text-decoration:none"><img src="${site}/img/email-logo.png" width="120" height="24" alt="in.portuguese" style="display:block;border:0"></a>
-<p style="margin:30px 0 8px;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#F7E89C">${esc(o.label)}</p>
+${LABELS[slug(o.label)] ? `<p style="margin:30px 0 10px;line-height:14px"><img src="${site}/img/email/l-${slug(o.label)}.png" width="${LABELS[slug(o.label)]}" height="14" alt="${esc(o.label)}" style="display:block;border:0;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#F7E89C"></p>` : `<p style="margin:30px 0 8px;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#F7E89C">${esc(o.label)}</p>`}
 ${title}
 <p style="margin:14px 0 0;font-size:15px;line-height:1.55;color:#FFFDF2">${o.intro}</p>
 </td></tr>
@@ -63,5 +65,6 @@ export const codeBox = (code: string) => {
   return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 10px"><tr><td style="background:#FEF5CB;border-radius:16px;padding:14px 22px;border:1px solid #F2E3A0">${digits}</td></tr></table>`
     + `<p style="margin:0 0 20px;font-size:13px;color:#4A5F55">To copy it: <span style="font-weight:700;letter-spacing:.12em;color:#1A4734">${code}</span></p>`;
 };
-export const button = (href: string, label: string) =>
-  `<p style="margin:6px 0 22px"><a href="${href}" style="display:inline-block;background:#1A4734;color:#F7E89C;text-decoration:none;font-weight:600;font-size:14px;padding:13px 22px;border-radius:99px">${esc(label)} &rarr;</a></p>`;
+export const button = (href: string, label: string) => BUTTONS[slug(label)]
+  ? `<p style="margin:6px 0 22px"><a href="${href}" style="display:inline-block;text-decoration:none;border-radius:99px;background:#1A4734"><img src="${E.SITE_URL}/img/email/b-${slug(label)}.png" width="${BUTTONS[slug(label)]}" height="46" alt="${esc(label)} &rarr;" style="display:block;border:0;border-radius:99px;font-weight:600;font-size:14px;color:#F7E89C;background:#1A4734;line-height:46px;text-align:center"></a></p>`
+  : `<p style="margin:6px 0 22px"><a href="${href}" style="display:inline-block;background:#1A4734;color:#F7E89C;text-decoration:none;font-weight:600;font-size:14px;padding:13px 22px;border-radius:99px">${esc(label)} &rarr;</a></p>`;
