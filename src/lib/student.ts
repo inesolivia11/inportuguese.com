@@ -11,11 +11,14 @@ export function fmtSize(b: number) {
   return `${Math.max(1, Math.round(b / 1e3))} KB`;
 }
 
-export async function purchasesFor(user: User): Promise<Purchase[]> {
-  const rows = (await E.DB.prepare(
+/** `preview`: for Inês (admin) in the Student area, every active pack shows as if bought, so she sees what students see. */
+export async function purchasesFor(user: User, preview = false): Promise<Purchase[]> {
+  const rows = preview && user.is_admin ? (await E.DB.prepare(
+    `SELECT slug, title, level, created_at, 1 AS paid FROM products WHERE active = 1 ORDER BY position, created_at`
+  ).all<Omit<Purchase, 'files'>>()).results : (await E.DB.prepare(
     `SELECT p.product_slug AS slug, pr.title, pr.level, MIN(p.created_at) AS created_at, MAX(CASE WHEN p.stripe_session_id LIKE 'cs_%' THEN 1 ELSE 0 END) AS paid FROM purchases p JOIN products pr ON pr.slug = p.product_slug
      WHERE p.user_id = ? GROUP BY p.product_slug ORDER BY p.created_at DESC`
-  ).bind(user.id).all<Omit<Purchase, 'files'>>()).results;
+  ).bind(user.id).all<Omit<Purchase, 'files'>>()).results);
   const out: Purchase[] = [];
   for (const r of rows) {
     const files = (await E.DB.prepare(

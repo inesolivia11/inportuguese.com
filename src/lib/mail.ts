@@ -11,9 +11,18 @@ const BODY = `Inter,'Helvetica Neue',Arial,sans-serif`;
  * the headline and the intro; then the content on a paper card; links and © under the card.
  * Built with tables and inline styles so it looks the same in Gmail, Outlook and Apple Mail.
  */
+// Gmail and Outlook ignore web fonts, so the headlines, the signature and the code digits are
+// pictures drawn in Unbounded (public/img/email). The words stay as alt text if pictures are off.
+const TITLES: Record<string, number> = { 'a-new-file-from-ines': 366, 'no-student-area-yet': 371, 'nova-avaliacao': 281, 'your-free-pdf-is-here': 377, 'your-pack-is-ready': 334, 'your-sign-in-code': 316 };
+const slug = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
 export function layout(o: { label: string; title: string; intro: string; body: string; signoff?: boolean }) {
   const site = E.SITE_URL;
-  const sign = o.signoff === false ? '' : `<p style="margin:26px 0 0;font-size:15px;line-height:1.5">Até já,<br><span style="font-family:${HEAD};font-size:17px">Inês</span></p>`;
+  const sign = o.signoff === false ? '' : `<p style="margin:26px 0 0;font-size:15px;line-height:1.5">Até já,<br><img src="${site}/img/email/sig-ines.png" width="49" height="24" alt="Inês" style="display:block;border:0;margin-top:6px;font-family:${HEAD};font-size:17px;color:#1A4734"></p>`;
+  const tw = TITLES[slug(o.title)];
+  const title = tw
+    ? `<h1 style="margin:0;font-size:27px;line-height:1.15;color:#F7E89C"><img src="${site}/img/email/t-${slug(o.title)}.png" width="${tw}" height="31" alt="${esc(o.title)}" style="display:block;border:0;max-width:100%;height:auto;font-family:${HEAD};font-weight:300;font-size:27px;text-transform:uppercase;color:#F7E89C"></h1>`
+    : `<h1 style="margin:0;font-family:${HEAD};font-weight:300;font-size:27px;line-height:1.15;text-transform:uppercase;color:#F7E89C">${esc(o.title)}</h1>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Unbounded:wght@300&display=swap" rel="stylesheet"><title>${esc(o.title)}</title></head>
 <body style="margin:0;padding:0;background:#FEF5CB;font-family:${BODY};color:#1A4734">
 <div style="display:none;max-height:0;overflow:hidden">${o.intro.replace(/<[^>]+>/g, '')}</div>
@@ -22,7 +31,7 @@ export function layout(o: { label: string; title: string; intro: string; body: s
 <tr><td style="background:#1A4734;border-radius:24px 24px 0 0;padding:30px 34px 32px">
 <a href="${site}" style="text-decoration:none"><img src="${site}/img/email-logo.png" width="120" height="24" alt="in.portuguese" style="display:block;border:0"></a>
 <p style="margin:30px 0 8px;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#F7E89C">${esc(o.label)}</p>
-<h1 style="margin:0;font-family:${HEAD};font-weight:300;font-size:27px;line-height:1.15;text-transform:uppercase;color:#F7E89C">${esc(o.title)}</h1>
+${title}
 <p style="margin:14px 0 0;font-size:15px;line-height:1.55;color:#FFFDF2">${o.intro}</p>
 </td></tr>
 <tr><td style="background:#FFFDF2;border-radius:0 0 24px 24px;padding:30px 34px 34px;font-size:15px;line-height:1.55">${o.body}${sign}</td></tr>
@@ -48,7 +57,11 @@ export const small = (t: string) => `<p style="margin:0 0 12px;font-size:13px;li
 export const item = (title: string, sub: string) =>
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border:1px solid #D9DCD8;border-radius:14px"><tr><td style="padding:14px 18px"><p style="margin:0;font-size:15px;font-weight:600">${esc(title)}</p><p style="margin:2px 0 0;font-size:13px;color:#4A5F55">${esc(sub)}</p></td></tr></table>`;
 /** The sign-in code, large, on a yellow tile */
-export const codeBox = (code: string) =>
-  `<p style="margin:0 0 18px"><span style="display:inline-block;background:#FEF5CB;border-radius:14px;padding:12px 22px;font-family:${HEAD};font-size:30px;letter-spacing:.3em;color:#1A4734">${code}</span></p>`;
+export const codeBox = (code: string) => {
+  const site = E.SITE_URL;
+  const digits = [...code].map((d) => /\d/.test(d) ? `<img src="${site}/img/email/d${d}.png" width="30" height="40" alt="${d}" style="display:inline-block;border:0;vertical-align:middle;font-family:${HEAD};font-size:30px;color:#1A4734">` : '').join('');
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 10px"><tr><td style="background:#FEF5CB;border-radius:16px;padding:14px 22px;border:1px solid #F2E3A0">${digits}</td></tr></table>`
+    + `<p style="margin:0 0 20px;font-size:13px;color:#4A5F55">To copy it: <span style="font-weight:700;letter-spacing:.12em;color:#1A4734">${code}</span></p>`;
+};
 export const button = (href: string, label: string) =>
   `<p style="margin:6px 0 22px"><a href="${href}" style="display:inline-block;background:#1A4734;color:#F7E89C;text-decoration:none;font-weight:600;font-size:14px;padding:13px 22px;border-radius:99px">${esc(label)} &rarr;</a></p>`;
