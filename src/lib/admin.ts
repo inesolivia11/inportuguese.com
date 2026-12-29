@@ -12,7 +12,7 @@ export async function adminPost(request: Request) {
   return requireAdmin(request);
 }
 
-const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const ptDate = (t?: number | null, year = true) => {
   if (!t) return '';
   const d = new Date(t * 1000);
@@ -30,7 +30,7 @@ export function kindOf(name: string) {
 }
 export const slugify = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 
-export const COUNTRIES = ['Alemanha', 'Austrália', 'Áustria', 'Bélgica', 'Brasil', 'Canadá', 'Dinamarca', 'Eslováquia', 'Espanha', 'Estados Unidos', 'Finlândia', 'França', 'Grécia', 'Hungria', 'Irlanda', 'Itália', 'Noruega', 'Países Baixos', 'Polónia', 'Portugal', 'Reino Unido', 'República Checa', 'Roménia', 'Suécia', 'Suíça', 'Ucrânia', 'Outro'];
+export const COUNTRIES = ['Australia', 'Austria', 'Belgium', 'Brazil', 'Canada', 'Czech Republic', 'Denmark', 'Finland', 'France', 'Germany', 'Greece', 'Hungary', 'Ireland', 'Italy', 'Netherlands', 'Norway', 'Poland', 'Portugal', 'Romania', 'Slovakia', 'Spain', 'Sweden', 'Switzerland', 'Ukraine', 'United Kingdom', 'United States', 'Other'];
 
 export async function sendWelcome(email: string, name: string | null) {
   const first = (name ?? '').trim().split(/\s+/)[0];

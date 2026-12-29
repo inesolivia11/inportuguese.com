@@ -26,10 +26,10 @@ const ICONS: Record<string, string> = {
 };
 export const PATTERNS: Record<string, { label: string; icons: [string, string] | null }> = {
   cafe: { label: 'Café', icons: ['cup', 'nata'] },
-  sardines: { label: 'Sardinhas', icons: ['fish', 'tile'] },
-  doctor: { label: 'Médico', icons: ['steth', 'cross'] },
-  renting: { label: 'Casa', icons: ['house', 'key'] },
-  calcada: { label: 'Calçada (ondas)', icons: null },
+  sardines: { label: 'Sardines', icons: ['fish', 'tile'] },
+  doctor: { label: 'Doctor', icons: ['steth', 'cross'] },
+  renting: { label: 'Home', icons: ['house', 'key'] },
+  calcada: { label: 'Calçada (waves)', icons: null },
 };
 export const patternKey = (k?: string | null) => (k && PATTERNS[k] ? k : 'calcada');
 

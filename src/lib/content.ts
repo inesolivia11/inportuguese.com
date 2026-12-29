@@ -7,49 +7,49 @@ export type Group = { id: string; title: string; page?: string; fields: Field[] 
 
 const WA = 'https://wa.me/351936398373';
 export const GROUPS: Group[] = [
-  { id: 'geral', title: 'Geral', fields: [
-    { key: 'site.booking_url', label: 'Link para marcar a aula grátis', type: 'url', def: WA, help: 'O botão "Book a free intro call" abre este link (Calendly, Cal.com, Google Calendar ou WhatsApp).' },
-    { key: 'site.prices_pdf', label: 'PDF de preços e condições', type: 'pdf', def: '/docs/prices.pdf' },
-    { key: 'site.followers', label: 'Seguidores (texto curto)', type: 'text', def: '75K+' },
-    { key: 'site.review_count', label: 'Número de avaliações', type: 'text', def: '38' },
+  { id: 'geral', title: 'General', fields: [
+    { key: 'site.booking_url', label: 'Link to book the free intro call', type: 'url', def: WA, help: 'The "Book a free intro call" button opens this link (Calendly, Cal.com, Google Calendar or WhatsApp).' },
+    { key: 'site.prices_pdf', label: 'Prices and terms PDF', type: 'pdf', def: '/docs/prices.pdf' },
+    { key: 'site.followers', label: 'Followers (short text)', type: 'text', def: '75K+' },
+    { key: 'site.review_count', label: 'Number of reviews', type: 'text', def: '38' },
   ] },
-  { id: 'inicio', title: 'Página inicial', page: '/', fields: [
-    { key: 'home.title', label: 'Título principal', type: 'text', def: 'Português **do dia a dia.**', help: 'Use **assim** para a parte a negrito.' },
-    { key: 'home.en', label: 'Frase em inglês por baixo do título', type: 'text', def: 'Everyday Portuguese, the way Portugal speaks it.' },
-    { key: 'home.lede', label: 'Texto de apresentação', type: 'textarea', def: 'Not textbook Portuguese. What people actually say at the café, on the tram and from the window next door. Learn it with courses, audio and flashcards made by Inês.' },
-    { key: 'home.why_title', label: 'Porquê: título', type: 'text', def: 'Why in.portuguese' },
-    { key: 'home.why_1', label: 'Porquê: ponto 1', type: 'textarea', def: 'Real European Portuguese|The words people actually use in Lisbon and Porto, not textbook Brazilian or old-fashioned phrases.' , help: 'Título|texto' },
-    { key: 'home.why_2', label: 'Porquê: ponto 2', type: 'textarea', def: 'Made by a native teacher|Every pack, recording and lesson is written and voiced by me, Inês.', help: 'Título|texto' },
-    { key: 'home.why_3', label: 'Porquê: ponto 3', type: 'textarea', def: 'Learn a little every day|Short lessons, audio and flashcards that fit around your life.', help: 'Título|texto' },
-    { key: 'home.ig_image', label: 'Post do Instagram: imagem', type: 'image', def: '/img/9533.webp', help: 'A imagem do post que aparece na secção "Why in.portuguese".' },
-    { key: 'home.ig_caption', label: 'Post do Instagram: legenda', type: 'textarea', def: 'Em Lisboa, um café é uma bica ☕️ What do you call it where you live?' },
-    { key: 'home.ig_link', label: 'Post do Instagram: link', type: 'url', def: 'https://www.instagram.com/in.portuguese/' },
-    { key: 'home.lessons_title', label: 'Aulas: título', type: 'text', def: 'Prefer to learn one-to-one?' },
-    { key: 'home.lessons_text', label: 'Aulas: texto', type: 'textarea', def: 'Online lessons built around your goal: moving to Portugal, talking with family, or finally following what people say on the street.' },
-    { key: 'home.lessons_photo', label: 'Aulas: fotografia', type: 'image', def: '/img/9651.webp' },
+  { id: 'inicio', title: 'Homepage', page: '/', fields: [
+    { key: 'home.title', label: 'Main title', type: 'text', def: 'Português **do dia a dia.**', help: 'Use **like this** for the bold part.' },
+    { key: 'home.en', label: 'English line under the title', type: 'text', def: 'Everyday Portuguese, the way Portugal speaks it.' },
+    { key: 'home.lede', label: 'Intro text', type: 'textarea', def: 'Not textbook Portuguese. What people actually say at the café, on the tram and from the window next door. Learn it with courses, audio and flashcards made by Inês.' },
+    { key: 'home.why_title', label: 'Why: title', type: 'text', def: 'Why in.portuguese' },
+    { key: 'home.why_1', label: 'Why: point 1', type: 'textarea', def: 'Real European Portuguese|The words people actually use in Lisbon and Porto, not textbook Brazilian or old-fashioned phrases.' , help: 'Title|text' },
+    { key: 'home.why_2', label: 'Why: point 2', type: 'textarea', def: 'Made by a native teacher|Every pack, recording and lesson is written and voiced by me, Inês.', help: 'Title|text' },
+    { key: 'home.why_3', label: 'Why: point 3', type: 'textarea', def: 'Learn a little every day|Short lessons, audio and flashcards that fit around your life.', help: 'Title|text' },
+    { key: 'home.ig_image', label: 'Instagram post: image', type: 'image', def: '/img/9533.webp', help: 'The post image shown in the "Why in.portuguese" section.' },
+    { key: 'home.ig_caption', label: 'Instagram post: caption', type: 'textarea', def: 'Em Lisboa, um café é uma bica ☕️ What do you call it where you live?' },
+    { key: 'home.ig_link', label: 'Instagram post: link', type: 'url', def: 'https://www.instagram.com/in.portuguese/' },
+    { key: 'home.lessons_title', label: 'Lessons: title', type: 'text', def: 'Prefer to learn one-to-one?' },
+    { key: 'home.lessons_text', label: 'Lessons: text', type: 'textarea', def: 'Online lessons built around your goal: moving to Portugal, talking with family, or finally following what people say on the street.' },
+    { key: 'home.lessons_photo', label: 'Lessons: photo', type: 'image', def: '/img/9651.webp' },
   ] },
-  { id: 'aulas', title: 'Aulas', page: '/lessons/', fields: [
-    { key: 'lessons.title', label: 'Título', type: 'text', def: 'Learn one-to-one with Inês' },
-    { key: 'lessons.intro', label: 'Texto de apresentação', type: 'textarea', def: 'Online lessons built around your goal: moving to Portugal, talking with family, or finally following what people say on the street.' },
-    { key: 'lessons.photo', label: 'Fotografia', type: 'image', def: '/img/9651.webp' },
+  { id: 'aulas', title: 'Lessons', page: '/lessons/', fields: [
+    { key: 'lessons.title', label: 'Title', type: 'text', def: 'Learn one-to-one with Inês' },
+    { key: 'lessons.intro', label: 'Intro text', type: 'textarea', def: 'Online lessons built around your goal: moving to Portugal, talking with family, or finally following what people say on the street.' },
+    { key: 'lessons.photo', label: 'Photo', type: 'image', def: '/img/9651.webp' },
   ] },
-  { id: 'pdf', title: 'PDF grátis', page: '/free/', fields: [
-    { key: 'free.title', label: 'Título', type: 'text', def: 'European Portuguese Resources' },
-    { key: 'free.intro', label: 'Texto de apresentação', type: 'textarea', def: '19 pages of podcasts, music, TV, YouTube, apps, books and the CAPLE exams: everything you need to learn the Portuguese spoken in Portugal. Free when you join my weekly email.' },
-    { key: 'free.cover', label: 'Capa do PDF', type: 'image', def: '/img/free-pdf-cover.png' },
-    { key: 'free.pdf', label: 'Ficheiro PDF (é enviado por email)', type: 'pdf', def: '/downloads/european-portuguese-resources-k7q2.pdf' },
+  { id: 'pdf', title: 'Free PDF', page: '/free/', fields: [
+    { key: 'free.title', label: 'Title', type: 'text', def: 'European Portuguese Resources' },
+    { key: 'free.intro', label: 'Intro text', type: 'textarea', def: '19 pages of podcasts, music, TV, YouTube, apps, books and the CAPLE exams: everything you need to learn the Portuguese spoken in Portugal. Free when you join my weekly email.' },
+    { key: 'free.cover', label: 'PDF cover', type: 'image', def: '/img/free-pdf-cover.png' },
+    { key: 'free.pdf', label: 'PDF file (sent by email)', type: 'pdf', def: '/downloads/european-portuguese-resources-k7q2.pdf' },
   ] },
-  { id: 'sobre', title: 'Sobre mim', page: '/about/', fields: [
-    { key: 'about.title', label: 'Título', type: 'text', def: 'Senta-te, vamos conversar.' },
-    { key: 'about.subtitle', label: 'Subtítulo', type: 'text', def: "Sit down, let's talk. Here's my story, the way I'd tell it over a coffee." },
-    { key: 'about.story1', label: 'A minha história (parte 1)', type: 'textarea', help: 'Uma linha em branco = novo parágrafo. **negrito** e ==palavra== (destaque com nota).', def: `I grew up in Portugal, more specifically in Lisbon (yes, I'm an ==alfacinha== eheh) surrounded by the language, the culture, and all the little things that make this country feel like home. I never really thought about how special my language was. It was simply part of everyday life.
+  { id: 'sobre', title: 'About me', page: '/about/', fields: [
+    { key: 'about.title', label: 'Title', type: 'text', def: 'Senta-te, vamos conversar.' },
+    { key: 'about.subtitle', label: 'Subtitle', type: 'text', def: "Sit down, let's talk. Here's my story, the way I'd tell it over a coffee." },
+    { key: 'about.story1', label: 'My story (part 1)', type: 'textarea', help: 'An empty line = new paragraph. **bold** and ==word== (highlight with a note).', def: `I grew up in Portugal, more specifically in Lisbon (yes, I'm an ==alfacinha== eheh) surrounded by the language, the culture, and all the little things that make this country feel like home. I never really thought about how special my language was. It was simply part of everyday life.
 
 **Until I moved abroad.**
 
 In 2019, I moved to Warsaw, Poland, to study Medicine. Suddenly, I was thousands of kilometres away from home, surrounded by different languages, cultures, and ways of communicating. And, as you can probably imagine, I started missing Portugal. A lot.
 
 I missed the food, the people, the little expressions that don't quite translate, and especially the sound of European Portuguese.` },
-    { key: 'about.story2', label: 'A minha história (parte 2)', type: 'textarea', def: `But something unexpected happened. Some of my university colleagues were hoping to move to Portugal and pursue their medical careers there. They wanted to learn Portuguese, understand how we communicate, and eventually feel confident working with Portuguese patients.
+    { key: 'about.story2', label: 'My story (part 2)', type: 'textarea', def: `But something unexpected happened. Some of my university colleagues were hoping to move to Portugal and pursue their medical careers there. They wanted to learn Portuguese, understand how we communicate, and eventually feel confident working with Portuguese patients.
 
 **So I started helping them.**
 
@@ -72,17 +72,17 @@ Whether you're moving to Portugal, planning to build a life here, hoping to comm
 After all, I know what it's like to miss a language so much that you end up building a little community around it.
 
 ==Aos poucos==, we'll get there.` },
-    { key: 'about.glosses', label: 'Notas das palavras destacadas', type: 'textarea', help: 'Uma por linha, assim: palavra: explicação', def: `alfacinha: a nickname for people born in Lisbon (literally “little lettuce”).
+    { key: 'about.glosses', label: 'Notes for the highlighted words', type: 'textarea', help: 'One per line, like this: word: explanation', def: `alfacinha: a nickname for people born in Lisbon (literally “little lettuce”).
 desenrascar: our very Portuguese talent for figuring things out with whatever you have.
 pois: a tiny word that can mean a surprising number of things.
 aos poucos: little by little.
 beijinhos: little kisses: how friends sign off in Portugal, in texts and emails too.` },
-    { key: 'about.photo1', label: 'Fotografia ao lado da história', type: 'image', def: '/img/poland.webp' },
-    { key: 'about.photo2', label: 'Fotografia 2', type: 'image', def: '/img/9696.webp' },
-    { key: 'about.photo3', label: 'Fotografia 3', type: 'image', def: '/img/9465.webp' },
+    { key: 'about.photo1', label: 'Photo next to the story', type: 'image', def: '/img/poland.webp' },
+    { key: 'about.photo2', label: 'Photo 2', type: 'image', def: '/img/9696.webp' },
+    { key: 'about.photo3', label: 'Photo 3', type: 'image', def: '/img/9465.webp' },
   ] },
-  { id: 'links', title: 'Página de links', page: '/links/', fields: [
-    { key: 'links.photo', label: 'Fotografia redonda', type: 'image', def: '/img/9415.webp' },
+  { id: 'links', title: 'Links page', page: '/links/', fields: [
+    { key: 'links.photo', label: 'Round photo', type: 'image', def: '/img/9415.webp' },
   ] },
 ];
 export const FIELDS = Object.fromEntries(GROUPS.flatMap((g) => g.fields).map((f) => [f.key, f]));

@@ -2,7 +2,7 @@
 // A drop zone + button. Uploads each chosen file with a progress bar, then puts the results in a hidden
 // input (JSON) and, if `autosubmit`, submits the surrounding form.
 interface Props { to: 'private' | 'media'; name: string; accept?: string; multiple?: boolean; label?: string; autosubmit?: boolean }
-const { to, name, accept = '', multiple = false, label = 'Escolher ficheiro', autosubmit = false } = Astro.props;
+const { to, name, accept = '', multiple = false, label = 'Choose file', autosubmit = false } = Astro.props;
 ---
 <div class="uploader" data-to={to} data-auto={autosubmit ? '1' : ''}>
   <input type="hidden" name={name} class="up-out" />
@@ -10,7 +10,7 @@ const { to, name, accept = '', multiple = false, label = 'Escolher ficheiro', au
     <input type="file" class="sr-only" accept={accept} multiple={multiple} />
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
     <span class="text-[15px] font-semibold">{label}</span>
-    <span class="text-[13px] text-ink-muted">ou arraste para aqui · {to === 'private' ? 'vídeos grandes também' : 'até 95 MB'}</span>
+    <span class="text-[13px] text-ink-muted">or drag here · {to === 'private' ? 'big videos too' : 'up to 95 MB'}</span>
   </label>
   <ul class="up-list mt-3 space-y-2 text-[14px]"></ul>
 </div>
@@ -60,7 +60,7 @@ const { to, name, accept = '', multiple = false, label = 'Escolher ficheiro', au
       throw e;
     }
   }
-  const MSG: Record<string, string> = { too_big: 'Ficheiro demasiado grande (máx. 95 MB).', type: 'Tipo de ficheiro não aceite aqui.', rede: 'Sem ligação. Tente outra vez.' };
+  const MSG: Record<string, string> = { too_big: 'File too big (max 95 MB).', type: 'This file type isn’t accepted here.', rede: 'No connection. Please try again.' };
   document.querySelectorAll<HTMLElement>('.uploader').forEach((box) => {
     const input = box.querySelector<HTMLInputElement>('input[type=file]')!, out = box.querySelector<HTMLInputElement>('.up-out')!;
     const list = box.querySelector('.up-list')!, drop = box.querySelector<HTMLElement>('.up-drop')!;
@@ -78,7 +78,7 @@ const { to, name, accept = '', multiple = false, label = 'Escolher ficheiro', au
           const prog = (p: number) => { li.querySelector<HTMLElement>('.bar')!.style.width = `${Math.round(p * 100)}%`; li.querySelector('.pct')!.textContent = `${Math.round(p * 100)}%`; };
           const r = box.dataset.to === 'private' && f.size > 90 * 1024 * 1024 ? await uploadBig(f, prog) : await upload(f, box.dataset.to!, (p) => { li.querySelector<HTMLElement>('.bar')!.style.width = `${Math.round(p * 100)}%`; li.querySelector('.pct')!.textContent = `${Math.round(p * 100)}%`; });
           results.push(r); li.querySelector('.pct')!.textContent = '✓ carregado';
-        } catch (e) { li.querySelector('.pct')!.textContent = MSG[String(e)] ?? 'Erro no envio'; li.classList.add('text-red-600'); }
+        } catch (e) { li.querySelector('.pct')!.textContent = MSG[String(e)] ?? 'Upload failed'; li.classList.add('text-red-600'); }
       }));
       out.value = JSON.stringify(results);
       if (submit) submit.disabled = false;

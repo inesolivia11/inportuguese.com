@@ -14,17 +14,17 @@ const stats = Object.fromEntries((await E.DB.prepare(
 <Admin title="Packs" active="Packs">
   <div class="flex flex-wrap items-center justify-between gap-4">
     <h1 class="h-display text-[34px] lg:text-[44px]">Packs</h1>
-    <a href="/admin/packs/novo/" class="btn btn-green">+ Novo pack</a>
+    <a href="/admin/packs/new/" class="btn btn-green">+ New pack</a>
   </div>
-  <p class="mt-2 text-[15px] text-ink-muted">O que aparece no Classroom. A ordem aqui é a ordem no site.</p>
+  <p class="mt-2 text-[15px] text-ink-muted">What shows in the Classroom. The order here is the order on the site.</p>
   <ul class="a-card mt-6 divide-y divide-green-900/12 overflow-hidden">
     {packs.map((p) => (
       <li>
         <a href={`/admin/packs/${p.slug}/`} class="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-4 hover:bg-white sm:px-6">
           <span class={`relative h-[60px] w-[50px] shrink-0 overflow-hidden rounded-[10px] ${p.cover}`}>{p.coverImage && <img src={`/${p.coverImage}`} alt="" class="absolute inset-0 h-full w-full object-cover" />}</span>
-          <span class="min-w-0 flex-1 basis-[220px]"><b class="block text-[16px]">{p.title}</b><span class="text-[14px] text-ink-muted">{p.level || 'sem nível'} · {p.price} · {stats[p.slug]?.files ?? 0} ficheiros · {stats[p.slug]?.sales ?? 0} vendas</span></span>
-          {p.active ? <span class="a-tag bg-[#E9EDCF]">No site</span> : <span class="a-tag bg-yellow-300">Escondido</span>}
-          {(stats[p.slug]?.files ?? 0) === 0 && <span class="a-tag border border-red-600 text-red-600">Sem ficheiros</span>}
+          <span class="min-w-0 flex-1 basis-[220px]"><b class="block text-[16px]">{p.title}</b><span class="text-[14px] text-ink-muted">{p.level || 'no level'} · {p.price} · {stats[p.slug]?.files ?? 0} files · {stats[p.slug]?.sales ?? 0} sales</span></span>
+          {p.active ? <span class="a-tag bg-[#E9EDCF]">On site</span> : <span class="a-tag bg-yellow-300">Hidden</span>}
+          {(stats[p.slug]?.files ?? 0) === 0 && <span class="a-tag border border-red-600 text-red-600">No files</span>}
           <span aria-hidden="true" class="text-[18px]">›</span>
         </a>
       </li>

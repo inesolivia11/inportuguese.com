@@ -13,9 +13,9 @@ const BODY = `Inter,'Helvetica Neue',Arial,sans-serif`;
  */
 // Gmail and Outlook ignore web fonts, so the headlines, the signature and the code digits are
 // pictures drawn in Unbounded (public/img/email). The words stay as alt text if pictures are off.
-const TITLES: Record<string, number> = { 'a-new-file-from-ines': 366, 'no-student-area-yet': 371, 'nova-avaliacao': 281, 'your-free-pdf-is-here': 377, 'your-pack-is-ready': 334, 'your-sign-in-code': 316 };
-const LABELS: Record<string, number> = { 'avaliacoes': 88, 'courses': 66, 'free-pdf': 66, 'group-classes': 114, 'order-confirmed': 132, 'shared-with-me': 121, 'sign-in': 54, 'student-area': 106 };
-const BUTTONS: Record<string, number> = { 'browse-the-classroom': 213, 'download-the-pdf': 186, 'go-to-my-student-area': 211, 'open-my-student-area': 212, 'open-my-files': 154, 'see-lessons-and-prices': 217, 'ver-e-aprovar': 152 };
+const TITLES: Record<string, number> = { 'a-new-file-from-ines': 366, 'new-review': 212, 'no-student-area-yet': 371, 'your-free-pdf-is-here': 377, 'your-pack-is-ready': 334, 'your-sign-in-code': 316 };
+const LABELS: Record<string, number> = { 'reviews': 63, 'courses': 66, 'free-pdf': 66, 'group-classes': 114, 'order-confirmed': 132, 'shared-with-me': 121, 'sign-in': 54, 'student-area': 106 };
+const BUTTONS: Record<string, number> = { 'browse-the-classroom': 213, 'download-the-pdf': 186, 'go-to-my-student-area': 211, 'open-my-student-area': 212, 'open-my-files': 154, 'see-lessons-and-prices': 217, 'review-and-approve': 198 };
 const slug = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export function layout(o: { label: string; title: string; intro: string; body: string; signoff?: boolean }) {

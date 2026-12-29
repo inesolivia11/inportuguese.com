@@ -18,7 +18,7 @@ if (Astro.request.method === 'POST' && sameOrigin(Astro.request)) {
     const name = s('name', 80) || user.name || user.email.split('@')[0];
     await E.DB.prepare("INSERT INTO reviews (name, email, user_id, country, level, rating, title, text, status, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'site')")
       .bind(name, user.email, user.id, COUNTRY_LIST.some((c) => c[0] === s('country')) ? s('country') : null, LEVELS.includes(s('level')) ? s('level') : null, rating, s('title', 160) || null, text).run();
-    await sendMail(E.REPLY_TO, `Nova avaliação de ${name}`, layout({ label: 'Avaliações', title: 'Nova avaliação', intro: `${name} deixou uma avaliação de ${rating} estrelas.`, body: p('Está à espera da sua aprovação antes de aparecer no site.') + button(`${E.SITE_URL}/admin/avaliacoes/`, 'Ver e aprovar'), signoff: false }), `${name} deixou uma avaliação. Aprovar: ${E.SITE_URL}/admin/avaliacoes/`);
+    await sendMail(E.REPLY_TO, `New review from ${name}`, layout({ label: 'Reviews', title: 'New review', intro: `${name} left a ${rating}-star review.`, body: p('It’s waiting for your approval before it shows on the site.') + button(`${E.SITE_URL}/admin/reviews/`, 'Review and approve'), signoff: false }), `${name} left a review. Approve: ${E.SITE_URL}/admin/reviews/`);
     sent = true;
   }
 }
