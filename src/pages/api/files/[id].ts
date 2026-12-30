@@ -31,7 +31,9 @@ export const GET: APIRoute = async ({ request, params }) => {
     if (!bought && !share) {
       const l = await E.DB.prepare(
         `SELECT c.product_slug, l.free_preview FROM lessons l JOIN modules m ON m.id = l.module_id JOIN courses c ON c.id = m.course_id
-         WHERE l.video_file_id = ?1 OR l.id IN (SELECT lesson_id FROM lesson_files WHERE file_id = ?1) LIMIT 1`
+         WHERE c.published = 1 AND (l.video_file_id = ?1 OR l.id IN (SELECT lesson_id FROM lesson_files WHERE file_id = ?1))
+         UNION ALL SELECT c.product_slug, 0 FROM course_files cf JOIN courses c ON c.id = cf.course_id WHERE c.published = 1 AND cf.file_id = ?1
+         ORDER BY 2 DESC LIMIT 1`
       ).bind(id).first<{ product_slug: string | null; free_preview: number }>();
       if (l) lesson = !!l.free_preview || (!!l.product_slug && !!(await E.DB.prepare('SELECT 1 FROM purchases WHERE user_id = ? AND product_slug = ? LIMIT 1').bind(user.id, l.product_slug).first()));
     }

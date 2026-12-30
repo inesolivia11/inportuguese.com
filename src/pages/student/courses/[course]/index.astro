@@ -1,0 +1,170 @@
+---
+// Course page, from Inês's design: a green hero with "up next", the module list with each lesson's status,
+// and a side column with the student's progress, course materials and how to ask questions.
+import Student from '../../../../layouts/Student.astro';
+import VideoBlur from '../../../../components/VideoBlur.astro';
+import FileIcon from '../../../../components/FileIcon.astro';
+import { E, currentUser } from '../../../../lib/server';
+import { getCourse, courseView, fmtDur, fmtLong, ago } from '../../../../lib/courses';
+import { fmtSize } from '../../../../lib/student';
+export const prerender = false;
+const user = await currentUser(Astro.request);
+if (!user) return Astro.redirect(`/sign-in/?next=${encodeURIComponent(Astro.url.pathname)}`);
+const course = await getCourse(String(Astro.params.course));
+if (!course || (!course.published && !user.is_admin)) return Astro.redirect('/student/courses/');
+const v = await courseView(course, user);
+const flat = v.modules.flatMap((m) => m.lessons);
+const url = (l: { slug: string }) => `/student/courses/${course.slug}/${l.slug}/`;
+const num = (mi: number, li: number) => `${mi + 1}.${li + 1}`;
+const nextIdx = v.next ? v.modules[v.nextModule]?.lessons.findIndex((l) => l.id === v.next!.id) ?? 0 : 0;
+const started = v.done > 0 || v.watchedSec > 0;
+const materials = (await E.DB.prepare('SELECT f.id, f.name, f.kind, f.size, cf.label FROM course_files cf JOIN files f ON f.id = cf.file_id WHERE cf.course_id = ? ORDER BY cf.position').bind(course.id).all<{ id: number; name: string; kind: string; size: number; label: string | null }>()).results;
+const kindLabel = (k: string, name: string) => ({ pdf: 'PDF', audio: 'Audio', video: 'Video', image: 'Image', zip: 'ZIP' } as Record<string, string>)[k] ?? (name.split('.').pop() ?? '').toUpperCase();
+const levelName = (lv: string | null) => (lv ? `${lv} · ${lv.startsWith('A') ? 'Beginner' : lv.startsWith('B') ? 'Intermediate' : 'Advanced'}` : null);
+const r = 34, circ = 2 * Math.PI * r;
+---
+<Student title={course.title} tab="My courses" user={user} compact>
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2"><a href="/student/courses/" class="inline-flex items-center gap-2 text-[15px] font-semibold"><span aria-hidden="true">‹</span> My courses</a>
+  {!course.published && <span class="rounded-full bg-yellow-300 px-3.5 py-1 text-[14px] font-semibold">Draft · only you can see this course</span>}</div>
+
+  <div class="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
+    <div class="min-w-0">
+      <!-- Hero -->
+      <section class="cp-hero on-green rounded-[28px] bg-green-900 p-6 text-cream-50 sm:p-8">
+        <div class="grid gap-7 md:grid-cols-[1.15fr_1fr] md:items-center">
+          <div class="min-w-0">
+            <div class="flex flex-wrap gap-2">
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-[13px] font-semibold"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 8.5v5l4.3-2.5z" fill="currentColor"/></svg>Video course</span>
+              {levelName(course.level) && <span class="inline-flex items-center gap-1.5 rounded-full bg-cream-50 px-3 py-1 text-[13px] font-semibold text-green-900"><i class="h-1.5 w-1.5 rounded-full bg-green-900"></i>{levelName(course.level)}</span>}
+            </div>
+            <h1 class="h-display mt-4 text-[34px] leading-[1.02] text-yellow-300 sm:text-[44px]">{course.title}</h1>
+            {course.blurb && <p class="mt-3 text-[17px] leading-relaxed text-cream-50/90">{course.blurb}</p>}
+            <p class="mt-4 text-[15px] text-cream-50/75">{v.modules.length} module{v.modules.length === 1 ? '' : 's'} · {v.total} lesson{v.total === 1 ? '' : 's'}{v.totalSec ? ` · ${fmtLong(v.totalSec)} of video` : ''}</p>
+            <div class="mt-5">
+              <div class="flex justify-between text-[14px]"><b>Your progress</b><span class="text-cream-50/80">{v.done} of {v.total} lessons · {v.pct}%</span></div>
+              <div class="mt-2 h-2 overflow-hidden rounded-full bg-white/15"><span class="block h-full rounded-full bg-yellow-300" style={`width:${v.pct}%`}></span></div>
+            </div>
+          </div>
+          {v.next && (
+            <div>
+              <a href={url(v.next)} class="block" aria-label={`Watch ${v.next.title}`}><VideoBlur class="aspect-video" dur={fmtDur(v.next.duration_sec) || undefined} /></a>
+              <p class="kicker mt-4 text-[12px] text-cream-50/70">{started ? 'Up next' : 'Start here'} · Module {v.nextModule + 1}</p>
+              <p class="mt-1 text-[19px] font-semibold">{num(v.nextModule, nextIdx)} · {v.next.title}</p>
+              <a href={url(v.next)} class="cp-go mt-4 flex items-center justify-between rounded-full bg-yellow-300 py-2 pl-6 pr-2 text-[17px] font-semibold text-green-900">{started ? 'Continue lesson' : 'Start lesson 1'}<span class="grid h-10 w-10 place-items-center rounded-full bg-green-900/10" aria-hidden="true">→</span></a>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <!-- Lessons -->
+      <div class="mt-9 flex items-end justify-between gap-3">
+        <h2 class="h-display text-[28px]">Lessons</h2>
+        <button type="button" class="cp-expand font-semibold underline underline-offset-4">Expand all</button>
+      </div>
+      {v.modules.length === 0 && <p class="mt-4 rounded-[22px] bg-paper p-6 text-[16px] text-ink-muted">The lessons are on their way.</p>}
+      <div class="mt-4 space-y-3">
+        {v.modules.map((m, mi) => {
+          const complete = m.lessons.length > 0 && m.doneCount === m.lessons.length;
+          return (
+            <details class="cp-mod rounded-[22px] bg-paper" open={mi === v.nextModule}>
+              <summary class="flex cursor-pointer items-center gap-4 p-4 sm:px-6">
+                <span class:list={['grid h-12 w-12 shrink-0 place-items-center rounded-[12px] text-[20px]', complete ? 'bg-[#6d874b] text-white' : 'bg-[#e3e7c7] text-green-900']} aria-hidden="true">{complete ? '✓' : mi + 1}</span>
+                <span class="min-w-0 flex-1">
+                  <span class="kicker block text-[12px] text-ink-muted">Module {mi + 1}</span>
+                  <span class="block text-[19px] font-semibold leading-snug">{m.title} {m.subtitle && <span class="text-[15px] font-normal text-ink-muted">{m.subtitle}</span>}</span>
+                </span>
+                <span class="hidden text-right text-[14px] font-semibold sm:block">
+                  {complete ? 'Done' : `${m.doneCount} of ${m.lessons.length} done`}{m.sec ? ` · ${fmtLong(m.sec)}` : ''}
+                  {!complete && m.doneCount > 0 && <span class="mt-1.5 block h-1.5 w-[120px] overflow-hidden rounded-full bg-green-900/10"><span class="block h-full bg-[#6d874b]" style={`width:${(m.doneCount / m.lessons.length) * 100}%`}></span></span>}
+                </span>
+                <span class="cp-chev text-[18px]" aria-hidden="true">⌄</span>
+              </summary>
+              <ol class="border-t border-green-900/10">
+                {m.lessons.map((l, li) => {
+                  const isNext = v.next?.id === l.id && started;
+                  return (
+                    <li><a href={url(l)} class:list={['cp-row grid grid-cols-[26px_30px_1fr_auto] items-center gap-2.5 px-4 py-3 sm:grid-cols-[28px_38px_1fr_auto] sm:gap-3 sm:px-6', isNext && 'next']}>
+                      <span class:list={['cp-dot', l.done && 'done', isNext && 'now']} aria-label={l.done ? 'Done' : isNext ? 'Up next' : 'Not started'}>{l.done ? '✓' : isNext ? '▶' : ''}</span>
+                      <span class="text-[14px] text-ink-muted">{num(mi, li)}</span>
+                      <span class="min-w-0 text-[16px] font-medium">{l.title}{!v.access && l.free_preview ? <span class="ml-2 rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">FREE</span> : null}</span>
+                      <span class="flex items-center gap-3 text-[14px] text-ink-muted">{isNext && <span class="hidden rounded-full bg-green-900 px-2.5 py-0.5 text-[12px] font-semibold text-yellow-300 sm:inline">Up next</span>}{l.duration_sec ? <span class="flex items-center gap-1.5"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/></svg>{fmtDur(l.duration_sec)}</span> : null}</span>
+                    </a></li>
+                  );
+                })}
+              </ol>
+            </details>
+          );
+        })}
+      </div>
+    </div>
+
+    <aside class="space-y-5">
+      <section class="rounded-[26px] bg-paper p-6" aria-labelledby="yp">
+        <h2 id="yp" class="h-display text-[22px]">Your progress</h2>
+        <div class="mt-4 flex items-center gap-5">
+          <svg viewBox="0 0 80 80" width="88" height="88" class="shrink-0" role="img" aria-label={`${v.pct}% complete`}>
+            <circle cx="40" cy="40" r={r} fill="none" stroke="rgb(26 71 52 / .12)" stroke-width="7" />
+            <circle cx="40" cy="40" r={r} fill="none" stroke="#6d874b" stroke-width="7" stroke-linecap="round" stroke-dasharray={`${(v.pct / 100) * circ} ${circ}`} transform="rotate(-90 40 40)" />
+            <text x="40" y="46" text-anchor="middle" class="font-display" font-size="17" fill="currentColor">{v.pct}%</text>
+          </svg>
+          <div class="text-[15px] leading-relaxed">
+            <b class="block text-[16px]">{v.done} of {v.total} lessons</b>
+            {v.watchedSec > 0 && <span class="block">{fmtLong(v.watchedSec)} watched</span>}
+            <span class="block text-ink-muted">{v.lastAt ? `Last watched ${ago(v.lastAt)}` : 'Not started yet'}</span>
+          </div>
+        </div>
+      </section>
+
+      {materials.length > 0 && (
+        <section class="rounded-[26px] bg-paper p-6" aria-labelledby="cm">
+          <h2 id="cm" class="h-display text-[22px]">Course materials</h2>
+          <p class="mt-1 text-[15px] text-ink-muted">Yours to keep. Download them to study offline.</p>
+          <ul class="mt-4 space-y-2.5">
+            {materials.map((f) => (
+              <li class="flex items-center gap-3 rounded-[16px] border border-green-900/10 bg-cream-50/70 p-2.5 pl-3">
+                <FileIcon type={f.kind} name={f.name} size={34} />
+                <span class="min-w-0 flex-1"><b class="block truncate text-[15px]">{f.label || f.name.replace(/\.[^.]+$/, '')}</b><span class="text-[13px] text-ink-muted">{kindLabel(f.kind, f.name)} · {fmtSize(f.size)}</span></span>
+                {v.access ? <a href={`/api/files/${f.id}`} class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-green-900/8 hover:bg-green-900/15" aria-label={`Download ${f.label || f.name}`}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></a> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section class="rounded-[26px] bg-[#e4ead2] p-6" aria-labelledby="dq">
+        <h2 id="dq" class="h-display text-[22px]">Dúvidas? <span class="font-sans text-[15px] font-normal normal-case tracking-normal text-ink-muted">Questions?</span></h2>
+        <p class="mt-1 text-[15px]">Stuck on a lesson? Ask under the video, or just message me.</p>
+        <div class="mt-4 space-y-2.5">
+          <a href="https://wa.me/351936398373" target="_blank" rel="noopener" class="flex items-center gap-3 rounded-[16px] bg-cream-50 p-2.5 pl-3 hover:bg-white">
+            <span class="grid h-9 w-9 place-items-center rounded-full bg-green-900/8" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4.5 19.5l1.2-3.6A8 8 0 1 1 8.4 18.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
+            <span class="flex-1"><b class="block text-[15px]">WhatsApp</b><span class="text-[13px] text-ink-muted">Message me</span></span><span aria-hidden="true" class="pr-2">↗</span></a>
+          <a href="mailto:olivia@inportuguese.com" class="flex items-center gap-3 rounded-[16px] bg-cream-50 p-2.5 pl-3 hover:bg-white">
+            <span class="grid h-9 w-9 place-items-center rounded-full bg-green-900/8" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><rect x="3.5" y="5.5" width="17" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+            <span class="flex-1"><b class="block text-[15px]">Email</b><span class="text-[13px] text-ink-muted">olivia@inportuguese.com</span></span><span aria-hidden="true" class="pr-2">↗</span></a>
+        </div>
+      </section>
+    </aside>
+  </div>
+</Student>
+<style>
+  .cp-mod summary::-webkit-details-marker { display: none; } .cp-mod summary { list-style: none; }
+  .cp-mod[open] .cp-chev { transform: rotate(180deg); }
+  .cp-chev { transition: transform .2s; }
+  .cp-row { border-top: 1px solid rgb(26 71 52 / .06); }
+  .cp-row:first-child { border-top: 0; }
+  .cp-row:hover { background: rgb(26 71 52 / .04); }
+  .cp-row.next { background: var(--color-yellow-300); background: rgb(247 232 156 / .55); }
+  .cp-dot { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid rgb(26 71 52 / .35); font-size: 12px; }
+  .cp-dot.done { background: #6d874b; border-color: #6d874b; color: #fff; }
+  .cp-dot.now { background: var(--color-green-900); border-color: var(--color-green-900); color: var(--color-yellow-300); font-size: 10px; padding-left: 2px; }
+  .cp-go:hover span { background: rgb(26 71 52 / .18); }
+</style>
+<script>
+  const b = document.querySelector<HTMLButtonElement>('.cp-expand');
+  b?.addEventListener('click', () => {
+    const all = [...document.querySelectorAll<HTMLDetailsElement>('.cp-mod')];
+    const open = !all.every((d) => d.open);
+    all.forEach((d) => (d.open = open));
+    b.textContent = open ? 'Collapse all' : 'Expand all';
+  });
+</script>

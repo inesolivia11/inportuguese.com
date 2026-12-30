@@ -1,6 +1,9 @@
 ---
-// A lesson: video (resumes where the student stopped), notes, materials, the course outline, and questions under the class.
+// Lesson player, from Inês's design (option C): the course outline on the left, the lesson title with
+// Previous / Complete and continue, the video (a soft blurred picture until she uploads it), and tabs below:
+// lesson notes, the student's own notes, questions for the whole class, and materials.
 import Student from '../../../../layouts/Student.astro';
+import VideoBlur from '../../../../components/VideoBlur.astro';
 import FileIcon from '../../../../components/FileIcon.astro';
 import { E, currentUser } from '../../../../lib/server';
 import { getCourse, courseView, fmtDur } from '../../../../lib/courses';
@@ -15,14 +18,19 @@ const v = await courseView(course, user);
 const flat = v.modules.flatMap((m) => m.lessons);
 const i = flat.findIndex((l) => l.slug === ls);
 const lesson = flat[i];
-if (!lesson) return Astro.redirect('/student/courses/');
+if (!lesson) return Astro.redirect(`/student/courses/${course.slug}/`);
+const mi = v.modules.findIndex((m) => m.id === lesson.module_id);
+const mod = v.modules[mi];
+const li = mod.lessons.findIndex((l) => l.id === lesson.id);
 const open = v.access || !!lesson.free_preview;
 const prog = await E.DB.prepare('SELECT position_sec FROM lesson_progress WHERE user_id = ? AND lesson_id = ?').bind(user.id, lesson.id).first<{ position_sec: number }>();
 const files = (await E.DB.prepare('SELECT f.id, f.name, f.kind, f.size FROM lesson_files lf JOIN files f ON f.id = lf.file_id WHERE lf.lesson_id = ? ORDER BY lf.position').bind(lesson.id).all<{ id: number; name: string; kind: string; size: number }>()).results;
+const myNote = (await E.DB.prepare('SELECT body FROM lesson_notes WHERE user_id = ? AND lesson_id = ?').bind(user.id, lesson.id).first<{ body: string }>())?.body ?? '';
 const comments = open ? (await E.DB.prepare(
   `SELECT c.id, c.parent_id, c.body, c.created_at, u.name, u.email, u.is_admin FROM lesson_comments c JOIN users u ON u.id = c.user_id
    WHERE c.lesson_id = ? AND c.hidden = 0 ORDER BY c.created_at`
 ).bind(lesson.id).all<{ id: number; parent_id: number | null; body: string; created_at: number; name: string | null; email: string; is_admin: number }>()).results : [];
+const topQ = comments.filter((c) => !c.parent_id);
 const who = (c: { name: string | null; email: string; is_admin: number }) => (c.is_admin ? 'Inês' : (c.name || c.email.split('@')[0]).split(/\s+/)[0]);
 const prev = flat[i - 1], next = flat[i + 1];
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -33,119 +41,211 @@ const md = (t: string) => esc(t).split(/\n{2,}/).map((p) => {
   return `<p>${inl(p).replace(/\n/g, '<br>')}</p>`;
 }).join('');
 const url = (l: { slug: string }) => `/student/courses/${course.slug}/${l.slug}/`;
+const tabs = [
+  lesson.body ? { id: 'about', label: 'Lesson notes' } : null,
+  { id: 'mine', label: 'My notes', n: myNote ? 1 : 0 },
+  { id: 'questions', label: 'Questions', n: topQ.length },
+  { id: 'materials', label: 'Materials', n: files.length },
+].filter(Boolean) as { id: string; label: string; n?: number }[];
 ---
-<Student title={lesson.title} tab="My courses" user={user}>
-  <nav class="mb-5 text-[14px] text-ink-muted"><a href="/student/courses/" class="underline underline-offset-4">My courses</a> / {course.title}</nav>
-  <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10">
-    <article class="min-w-0" data-lesson={lesson.id}>
-      {open ? (
-        lesson.video_file_id ? (
-          <video class="lp-video aspect-video w-full rounded-[24px] bg-green-950" controls playsinline preload="metadata" controlslist="nodownload"
-            src={`/api/files/${lesson.video_file_id}?view`} data-start={prog?.position_sec ?? 0}></video>
-        ) : null
-      ) : (
-        <div class="grid aspect-video place-items-center rounded-[24px] bg-green-900 px-6 text-center text-cream-50">
-          <div><p class="h-display text-[24px] text-yellow-300">Join the course to watch</p><a href="/classroom/#courses" class="btn btn-yellow mt-5">See the course</a></div>
+<Student title={lesson.title} tab="My courses" user={user} compact>
+  <div class="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-8">
+    <!-- Outline -->
+    <aside class="order-2 lg:order-1 lg:sticky lg:top-24 lg:self-start">
+      <div class="overflow-hidden rounded-[26px] bg-paper">
+        <div class="p-5">
+          <a href={`/student/courses/${course.slug}/`} class="inline-flex items-center gap-2 text-[15px] font-semibold"><span aria-hidden="true">‹</span> Course page</a>
+          <p class="h-display mt-3 text-[22px] leading-tight">{course.title}</p>
+          <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-green-900/10"><span class="block h-full rounded-full bg-[#6d874b]" style={`width:${v.pct}%`}></span></div>
+          <p class="mt-2 text-[14px] text-ink-muted">{v.done} of {v.total} lessons · {v.pct}% complete</p>
         </div>
-      )}
-      <div class="mt-6 flex flex-wrap items-start justify-between gap-4">
-        <div class="min-w-0">
-          <p class="kicker text-[12px] text-ink-muted">Lesson {i + 1} of {flat.length}{lesson.duration_sec ? ` · ${fmtDur(lesson.duration_sec)}` : ''}</p>
-          <h1 class="h-display mt-2 text-[28px] lg:text-[36px]">{lesson.title}</h1>
-        </div>
-        {open && <button type="button" class="lp-done btn" aria-pressed={String(lesson.done)}><span class="lp-tick" aria-hidden="true">✓</span><span class="lp-lbl">{lesson.done ? 'Completed' : 'Mark as complete'}</span></button>}
-      </div>
-      {lesson.summary && <p class="mt-3 text-[17px] text-ink-muted">{lesson.summary}</p>}
-      {open && lesson.body && <div class="lp-body mt-6" set:html={md(lesson.body)} />}
-      {open && files.length > 0 && (
-        <section class="mt-8"><h2 class="text-[17px] font-semibold">Materials</h2>
-          <ul class="mt-3 divide-y divide-green-900/15 overflow-hidden rounded-[20px] border border-green-900/15 bg-paper/60">
-            {files.map((f) => <li class="flex items-center gap-4 px-5 py-3.5"><FileIcon type={f.kind} name={f.name} size={36} /><p class="min-w-0 flex-1 text-[15px]">{f.name} <span class="text-[13px] text-ink-muted">· {fmtSize(f.size)}</span></p><a href={`/api/files/${f.id}`} class="font-semibold underline underline-offset-4">Download</a></li>)}
-          </ul>
-        </section>
-      )}
-      <div class="mt-8 flex flex-wrap justify-between gap-3">
-        {prev ? <a href={url(prev)} class="btn border-[1.5px] border-green-900">← {prev.title}</a> : <span></span>}
-        {next && <a href={url(next)} class="btn btn-green">Next: {next.title} →</a>}
-      </div>
-      {open && (
-        <section class="mt-12" aria-labelledby="q-title">
-          <h2 id="q-title" class="h-display text-[24px]">Questions about this class</h2>
-          <p class="mt-1 text-[15px] text-ink-muted">Everyone in the course can see these, so your question might help someone else too.</p>
-          <form class="lp-ask mt-5">
-            <label for="q-body" class="sr-only">Your question</label>
-            <textarea id="q-body" required maxlength="2000" rows="3" placeholder="Ask Inês or the class…" class="w-full rounded-[20px] border-[1.5px] border-green-900/40 bg-paper p-4 text-[16px]"></textarea>
-            <button class="btn btn-green mt-3">Post question</button>
-          </form>
-          <ul class="mt-6 space-y-4">
-            {comments.filter((c) => !c.parent_id).map((c) => (
-              <li class="rounded-[20px] bg-paper p-5">
-                <p class="text-[14px]"><b class:list={[c.is_admin && 'text-red-800']}>{who(c)}</b>{c.is_admin ? ' · Teacher' : ''} <span class="text-ink-muted">· {fmtDate(c.created_at)}</span></p>
-                <div class="mt-1 whitespace-pre-line text-[15px]">{c.body}</div>
-                {comments.filter((r) => r.parent_id === c.id).map((r) => (
-                  <div class="mt-3 border-l-2 border-green-900/20 pl-4"><p class="text-[14px]"><b class:list={[r.is_admin && 'text-red-800']}>{who(r)}</b> <span class="text-ink-muted">· {fmtDate(r.created_at)}</span></p><p class="mt-1 whitespace-pre-line text-[15px]">{r.body}</p></div>
-                ))}
-                <button type="button" class="lp-reply mt-2 text-[14px] font-semibold underline underline-offset-4" data-parent={c.id}>Reply</button>
-                {user.is_admin && <button type="button" class="lp-hide ml-4 text-[14px] text-ink-muted underline" data-id={c.id}>Hide</button>}
-              </li>
-            ))}
-            {comments.length === 0 && <li class="text-[15px] text-ink-muted">No questions yet. Be the first!</li>}
-          </ul>
-        </section>
-      )}
-    </article>
-    <aside class="lg:sticky lg:top-24 lg:self-start">
-      <div class="rounded-[24px] bg-paper p-5">
-        <p class="font-semibold">{course.title}</p>
-        <div class="mt-3 flex items-center gap-3"><div class="h-2.5 flex-1 overflow-hidden rounded-full bg-green-900/10"><span class="block h-full rounded-full bg-green-900" style={`width:${v.pct}%`}></span></div><b class="text-[13px]">{v.done}/{v.total}</b></div>
-        {v.modules.map((m, mi) => (
-          <div class="mt-5"><p class="kicker text-[11px] text-ink-muted">Module {mi + 1} · {m.title}</p>
-            <ol class="mt-2 space-y-1">
-              {m.lessons.map((l) => (
+        {v.modules.map((m, k) => (
+          <details class="lp-mod border-t border-green-900/10" open={k === mi}>
+            <summary class="flex cursor-pointer items-center gap-3 px-5 py-3.5">
+              <span class="min-w-0 flex-1"><span class="kicker block text-[11px] text-ink-muted">Module {k + 1} · {m.doneCount} of {m.lessons.length}</span>
+                <span class="block text-[16px] font-semibold leading-snug">{m.title} {m.subtitle && <span class="text-[13px] font-normal text-ink-muted">{m.subtitle}</span>}</span></span>
+              <span class="lp-chev" aria-hidden="true">⌄</span>
+            </summary>
+            <ol class="pb-2">
+              {m.lessons.map((l, j) => (
                 <li><a href={url(l)} aria-current={l.id === lesson.id ? 'page' : undefined} class:list={['lp-item', l.id === lesson.id && 'on']}>
-                  <span class:list={['lp-dot', l.done && 'done']} aria-hidden="true">{l.done ? '✓' : ''}</span><span class="min-w-0 flex-1">{l.title}</span>{l.free_preview && !v.access ? <span class="text-[11px] font-bold text-red-600">FREE</span> : null}<span class="text-[12px] text-ink-muted">{fmtDur(l.duration_sec)}</span></a></li>
+                  <span class:list={['lp-dot', l.done && 'done', l.id === lesson.id && 'now']} aria-hidden="true">{l.done ? '✓' : l.id === lesson.id ? '▶' : ''}</span>
+                  <span class="min-w-0 flex-1"><span class="block text-[15px] leading-snug">{k + 1}.{j + 1} · {l.title}{!v.access && l.free_preview ? <span class="ml-1.5 text-[11px] font-bold text-red-600">FREE</span> : null}</span>
+                    {l.duration_sec ? <span class="block text-[13px] text-ink-muted">{fmtDur(l.duration_sec)}</span> : null}</span>
+                </a></li>
               ))}
             </ol>
-          </div>
+          </details>
         ))}
       </div>
     </aside>
+
+    <!-- Lesson -->
+    <article class="order-1 min-w-0 lg:order-2" data-lesson={lesson.id} data-next={next ? url(next) : ''}>
+      <p class="kicker text-[12px] text-ink-muted">Module {mi + 1} · {mod.title} · Lesson {li + 1} of {mod.lessons.length}{lesson.duration_sec ? ` · ${fmtDur(lesson.duration_sec)}` : ''}</p>
+      <h1 class="h-display mt-2 text-[28px] leading-[1.05] lg:text-[38px]">{mi + 1}.{li + 1} · {lesson.title}</h1>
+      {lesson.summary && <p class="mt-2 text-[17px] text-ink-muted">{lesson.summary}</p>}
+      {open && (
+        <div class="mt-4 flex flex-wrap gap-3">
+          {prev ? <a href={url(prev)} class="btn border-[1.5px] border-green-900 bg-cream-50/60"><span aria-hidden="true">‹</span> Previous</a> : null}
+          <button type="button" class="lp-cc btn btn-green gap-3 !pr-2" aria-pressed={String(lesson.done)}>
+            <span class="lp-cc-l">{lesson.done ? (next ? 'Completed · Next lesson' : 'Completed') : next ? 'Complete and continue' : 'Mark as complete'}</span>
+            <span class="grid h-9 w-9 place-items-center rounded-full bg-white/12" aria-hidden="true">{next ? '→' : '✓'}</span>
+          </button>
+        </div>
+      )}
+
+      <div class="mt-5">
+        {!open ? (
+          <VideoBlur big class="aspect-video" play={false}>
+            <div class="absolute inset-0 grid place-items-center p-6 text-center"><div>
+              <p class="h-display text-[24px] text-yellow-300">Join the course to watch</p>
+              <a href="/classroom/" class="btn btn-yellow mt-5">See the course</a></div></div>
+          </VideoBlur>
+        ) : lesson.video_file_id ? (
+          <video class="lp-video aspect-video w-full rounded-[26px] bg-green-950" controls playsinline preload="metadata" controlslist="nodownload"
+            src={`/api/files/${lesson.video_file_id}?view`} data-start={prog?.position_sec ?? 0}></video>
+        ) : (
+          <VideoBlur big class="aspect-video" label="Video coming soon" />
+        )}
+        {open && lesson.video_file_id && (
+          <div class="mt-3 flex flex-wrap items-center gap-2 text-[14px]">
+            <button type="button" class="lp-back rounded-full border border-green-900/25 px-3 py-1.5 font-semibold hover:bg-white">↺ 5 s</button>
+            <span class="text-ink-muted">Speed</span>
+            {[0.75, 1, 1.25, 1.5].map((s) => <button type="button" class:list={['lp-rate rounded-full border border-green-900/25 px-3 py-1.5 font-semibold hover:bg-white', s === 1 && 'on']} data-rate={s}>{s}×</button>)}
+          </div>
+        )}
+      </div>
+
+      {open && (
+        <div class="mt-8">
+          <div class="lp-tabs flex gap-6 overflow-x-auto border-b border-green-900/15" role="tablist">
+            {tabs.map((t, k) => (
+              <button type="button" role="tab" id={`t-${t.id}`} aria-controls={`p-${t.id}`} aria-selected={String(k === 0)} class="lp-tab shrink-0">
+                {t.label}{t.n ? <span class="ml-2 rounded-full bg-green-900/10 px-2 py-0.5 text-[12px]">{t.n}</span> : null}
+              </button>
+            ))}
+          </div>
+
+          {lesson.body && <div id="p-about" role="tabpanel" aria-labelledby="t-about" class="lp-body pt-2" set:html={md(lesson.body)} />}
+
+          <div id="p-mine" role="tabpanel" aria-labelledby="t-mine" class="pt-5" hidden={tabs[0].id !== 'mine'}>
+            <p class="text-[15px] text-ink-muted">Only you can see these. They save by themselves.</p>
+            <textarea class="lp-note mt-3 w-full rounded-[20px] border-[1.5px] border-green-900/30 bg-paper p-4 text-[16px] leading-relaxed" rows="6" maxlength="10000" aria-label="My notes" placeholder="Words to remember, questions for later…">{myNote}</textarea>
+            <p class="lp-saved mt-1 h-5 text-[13px] text-ink-muted" aria-live="polite"></p>
+          </div>
+
+          <div id="p-questions" role="tabpanel" aria-labelledby="t-questions" class="pt-5" hidden>
+            <p class="text-[15px] text-ink-muted">Everyone in the course can see these, so your question might help someone else too.</p>
+            <form class="lp-ask mt-4">
+              <label for="q-body" class="sr-only">Your question</label>
+              <textarea id="q-body" required maxlength="2000" rows="3" placeholder="Ask Inês or the class…" class="w-full rounded-[20px] border-[1.5px] border-green-900/30 bg-paper p-4 text-[16px]"></textarea>
+              <button class="btn btn-green mt-3">Post question</button>
+            </form>
+            <ul class="mt-6 space-y-4">
+              {topQ.map((c) => (
+                <li class="rounded-[20px] bg-paper p-5">
+                  <p class="text-[14px]"><b class:list={[c.is_admin && 'text-red-800']}>{who(c)}</b>{c.is_admin ? ' · Teacher' : ''} <span class="text-ink-muted">· {fmtDate(c.created_at)}</span></p>
+                  <div class="mt-1 whitespace-pre-line text-[15px]">{c.body}</div>
+                  {comments.filter((r) => r.parent_id === c.id).map((r) => (
+                    <div class="mt-3 border-l-2 border-green-900/20 pl-4"><p class="text-[14px]"><b class:list={[r.is_admin && 'text-red-800']}>{who(r)}</b>{r.is_admin ? ' · Teacher' : ''} <span class="text-ink-muted">· {fmtDate(r.created_at)}</span></p><p class="mt-1 whitespace-pre-line text-[15px]">{r.body}</p></div>
+                  ))}
+                  <button type="button" class="lp-reply mt-2 text-[14px] font-semibold underline underline-offset-4" data-parent={c.id}>Reply</button>
+                  {user.is_admin ? <button type="button" class="lp-hide ml-4 text-[14px] text-ink-muted underline" data-id={c.id}>Hide</button> : null}
+                </li>
+              ))}
+              {topQ.length === 0 && <li class="text-[15px] text-ink-muted">No questions yet. Be the first!</li>}
+            </ul>
+          </div>
+
+          <div id="p-materials" role="tabpanel" aria-labelledby="t-materials" class="pt-5" hidden>
+            {files.length ? (
+              <ul class="grid gap-3 sm:grid-cols-2">
+                {files.map((f) => (
+                  <li class="flex items-center gap-3 rounded-[18px] bg-paper p-3 pl-4"><FileIcon type={f.kind} name={f.name} size={34} />
+                    <span class="min-w-0 flex-1"><b class="block truncate text-[15px]">{f.name}</b><span class="text-[13px] text-ink-muted">{fmtSize(f.size)}</span></span>
+                    <a href={`/api/files/${f.id}`} class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-green-900/8 hover:bg-green-900/15" aria-label={`Download ${f.name}`}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
+                ))}
+              </ul>
+            ) : <p class="text-[15px] text-ink-muted">No materials for this lesson.</p>}
+          </div>
+        </div>
+      )}
+    </article>
   </div>
 </Student>
 <style>
+  .lp-mod summary::-webkit-details-marker { display: none; } .lp-mod summary { list-style: none; }
+  .lp-mod[open] .lp-chev { transform: rotate(180deg); } .lp-chev { transition: transform .2s; }
+  .lp-item { display: flex; align-items: center; gap: 12px; padding: 9px 20px; }
+  .lp-item:hover { background: rgb(26 71 52 / .05); }
+  .lp-item.on { background: rgb(247 232 156 / .7); font-weight: 600; }
+  .lp-dot { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid rgb(26 71 52 / .35); font-size: 11px; }
+  .lp-dot.done { background: #6d874b; border-color: #6d874b; color: #fff; }
+  .lp-dot.now { background: var(--color-green-900); border-color: var(--color-green-900); color: var(--color-yellow-300); font-size: 9px; padding-left: 2px; }
+  .lp-tab { padding: 10px 0 12px; font-size: 17px; font-weight: 600; color: var(--color-ink-muted); border-bottom: 2.5px solid transparent; margin-bottom: -1px; }
+  .lp-tab[aria-selected="true"] { color: var(--color-green-900); border-color: var(--color-green-900); }
+  .lp-rate.on { background: var(--color-green-900); color: var(--color-yellow-300); border-color: var(--color-green-900); }
   .lp-body :global(ul) { margin-top: .9em; padding-left: 1.2em; list-style: disc; font-size: 17px; line-height: 1.65; }
   .lp-body :global(li) { margin-top: .25em; }
   .lp-body :global(p) { margin-top: .9em; font-size: 17px; line-height: 1.65; }
-  .lp-done { border: 1.5px solid var(--color-green-900); gap: 8px; }
-  .lp-done[aria-pressed="true"] { background: var(--color-green-900); color: var(--color-yellow-300); }
-  .lp-tick { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 12px; }
-  .lp-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; font-size: 15px; }
-  .lp-item:hover { background: rgb(26 71 52 / .06); }
-  .lp-item.on { background: var(--color-yellow-300); font-weight: 600; }
-  .lp-dot { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid rgb(26 71 52 / .35); font-size: 12px; }
-  .lp-dot.done { background: var(--color-green-900); border-color: var(--color-green-900); color: var(--color-yellow-300); }
 </style>
 <script>
   const art = document.querySelector<HTMLElement>('[data-lesson]')!;
-  const id = Number(art.dataset.lesson);
+  const id = Number(art.dataset.lesson), nextUrl = art.dataset.next;
   const send = (body: Record<string, unknown>) => fetch('/api/learn/progress', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lesson: id, ...body }), keepalive: true });
   const v = document.querySelector<HTMLVideoElement>('.lp-video');
-  const done = document.querySelector<HTMLButtonElement>('.lp-done');
-  const setDone = (on: boolean) => { if (!done) return; done.setAttribute('aria-pressed', String(on)); done.querySelector('.lp-lbl')!.textContent = on ? 'Completed' : 'Mark as complete'; };
   if (v) {
     const start = Number(v.dataset.start) || 0;
     v.addEventListener('loadedmetadata', () => { if (start > 5 && start < v.duration - 10) v.currentTime = start; }, { once: true });
     let last = 0;
     v.addEventListener('timeupdate', () => { if (Math.abs(v.currentTime - last) > 15) { last = v.currentTime; send({ position: v.currentTime }); } });
     v.addEventListener('pause', () => send({ position: v.currentTime }));
-    v.addEventListener('ended', () => { send({ position: 0, complete: true }); setDone(true); });
-  } else send({ position: 0 });
-  done?.addEventListener('click', () => { const on = done.getAttribute('aria-pressed') !== 'true'; setDone(on); send({ position: v?.currentTime ?? 0, complete: on }); });
-  const post = async (body: Record<string, unknown>) => { const r = await fetch('/api/learn/comments', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lesson: id, ...body }) }); if (r.ok) location.reload(); };
+    v.addEventListener('ended', () => send({ position: 0, complete: true }));
+    document.querySelector('.lp-back')?.addEventListener('click', () => { v.currentTime = Math.max(0, v.currentTime - 5); });
+    document.querySelectorAll<HTMLButtonElement>('.lp-rate').forEach((b) => b.addEventListener('click', () => {
+      v.playbackRate = Number(b.dataset.rate);
+      document.querySelectorAll('.lp-rate').forEach((x) => x.classList.toggle('on', x === b));
+    }));
+  } else if (art.querySelector('.lp-cc')) send({ position: 0 });
+
+  // Complete and continue
+  const cc = document.querySelector<HTMLButtonElement>('.lp-cc');
+  cc?.addEventListener('click', async () => {
+    const wasDone = cc.getAttribute('aria-pressed') === 'true';
+    if (!wasDone) await send({ position: v?.currentTime ?? 0, complete: true });
+    if (nextUrl) location.href = nextUrl;
+    else { cc.setAttribute('aria-pressed', 'true'); cc.querySelector('.lp-cc-l')!.textContent = 'Completed'; }
+  });
+
+  // Tabs
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('.lp-tab')];
+  const show = (t: HTMLButtonElement) => tabs.forEach((x) => {
+    const on = x === t; x.setAttribute('aria-selected', String(on));
+    const p = document.getElementById(x.getAttribute('aria-controls')!); if (p) p.hidden = !on;
+  });
+  tabs.forEach((t) => t.addEventListener('click', () => show(t)));
+  if (tabs[0]) show(tabs[0]);
+  if (location.hash === '#questions') { const q = tabs.find((t) => t.id === 't-questions'); if (q) show(q); }
+
+  // My notes: save a moment after typing stops
+  const note = document.querySelector<HTMLTextAreaElement>('.lp-note'), saved = document.querySelector('.lp-saved');
+  let timer: number | undefined;
+  note?.addEventListener('input', () => {
+    if (saved) saved.textContent = 'Saving…';
+    clearTimeout(timer);
+    timer = window.setTimeout(async () => {
+      const r = await fetch('/api/learn/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lesson: id, body: note.value }) });
+      if (saved) saved.textContent = r.ok ? 'Saved' : 'Couldn’t save. Check your connection.';
+    }, 700);
+  });
+
+  // Questions
+  const post = async (body: Record<string, unknown>) => { const r = await fetch('/api/learn/comments', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lesson: id, ...body }) }); if (r.ok) { location.hash = 'questions'; location.reload(); } };
   document.querySelector<HTMLFormElement>('.lp-ask')?.addEventListener('submit', (e) => { e.preventDefault(); const t = (e.target as HTMLFormElement).querySelector('textarea')!; if (t.value.trim()) post({ body: t.value }); });
   document.querySelectorAll<HTMLButtonElement>('.lp-reply').forEach((b) => b.addEventListener('click', () => {
     const f = document.createElement('form'); f.className = 'mt-3';
-    f.innerHTML = '<textarea rows="2" maxlength="2000" class="w-full rounded-[16px] border-[1.5px] border-green-900/40 bg-cream-50 p-3 text-[15px]" aria-label="Your reply"></textarea><button class="btn btn-green mt-2 !min-h-[40px] text-[14px]">Reply</button>';
+    f.innerHTML = '<textarea rows="2" maxlength="2000" class="w-full rounded-[16px] border-[1.5px] border-green-900/30 bg-cream-50 p-3 text-[15px]" aria-label="Your reply"></textarea><button class="btn btn-green mt-2 !min-h-[40px] text-[14px]">Reply</button>';
     b.replaceWith(f); const t = f.querySelector('textarea')!; t.focus();
     f.addEventListener('submit', (e) => { e.preventDefault(); if (t.value.trim()) post({ body: t.value, parent: Number(b.dataset.parent) }); });
   }));

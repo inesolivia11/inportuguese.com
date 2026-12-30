@@ -2,8 +2,8 @@
 // My courses: continue where you left off, and progress through each course.
 import Student from '../../../layouts/Student.astro';
 import { currentUser } from '../../../lib/server';
-import { myCourses, lastLesson, fmtDur } from '../../../lib/courses';
-import { toneOf } from '../../../lib/levels';
+import VideoBlur from '../../../components/VideoBlur.astro';
+import { myCourses, lastLesson, fmtDur, fmtLong } from '../../../lib/courses';
 export const prerender = false;
 const user = await currentUser(Astro.request);
 if (!user) return Astro.redirect('/sign-in/?next=/student/courses/');
@@ -13,54 +13,58 @@ const points = done * 10;
 const ranks = [[0, 'Turista'], [50, 'Visitante'], [150, 'Vizinho'], [400, 'Residente'], [800, 'Alfacinha']] as const;
 const rank = [...ranks].reverse().find(([p]) => points >= p)![1];
 const nextRank = ranks.find(([p]) => p > points);
+const inProgress = courses.filter((c) => c.done > 0 || c.watchedSec > 0);
+const fresh = courses.filter((c) => !(c.done > 0 || c.watchedSec > 0));
 ---
 <Student title="My courses" tab="My courses" user={user}>
-  {last && (
-    <a href={`/student/courses/${last.course}/${last.slug}/`} class="cont mb-8 flex flex-wrap items-center gap-5 rounded-[var(--radius-card)] p-6 sm:p-7">
-      <span class="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-yellow-300 text-green-900"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg></span>
-      <div class="min-w-0 flex-1">
-        <p class="kicker text-[12px] text-yellow-300">Continue where you left off</p>
-        <p class="mt-1 text-[19px] font-semibold leading-snug">{last.title}</p>
-        <p class="text-[14px] opacity-80">{last.course_title}{last.position_sec > 5 ? ` · at ${fmtDur(last.position_sec)}` : ''}</p>
-      </div>
-      <span class="btn btn-yellow">Resume</span>
-    </a>
-  )}
-  <div class="mb-8 grid gap-4 sm:grid-cols-3">
-    <div class="stat"><p class="kicker text-[11px] text-ink-muted">Lessons completed</p><p class="mt-1 font-display text-[34px]">{done}</p></div>
-    <div class="stat"><p class="kicker text-[11px] text-ink-muted">Points</p><p class="mt-1 font-display text-[34px]">{points}</p></div>
-    <div class="stat"><p class="kicker text-[11px] text-ink-muted">Your level</p><p class="mt-1 font-display text-[26px] uppercase">{rank}</p>{nextRank && <p class="text-[13px] text-ink-muted">{nextRank[0] - points} points to {nextRank[1]}</p>}</div>
-  </div>
   {courses.length === 0 ? (
     <div class="grid place-items-center rounded-[var(--radius-card)] border border-dashed border-green-900/30 px-6 py-16 text-center">
       <h2 class="h-display text-[24px]">No courses yet</h2>
       <p class="mt-2 max-w-[380px] text-[15px] text-ink-muted">The full courses, level by level, are coming soon. They'll appear here as soon as you join one.</p>
-      <a href="/classroom/#courses" class="btn btn-green mt-6">See the courses</a>
+      <a href="/classroom/" class="btn btn-green mt-6">See the classroom</a>
     </div>
   ) : (
-    <ul class="grid gap-6 md:grid-cols-2">
-      {courses.map((c) => {
-        const t = toneOf(c.level);
-        return (
-          <li class="overflow-hidden rounded-[var(--radius-card)] bg-paper shadow-[0_18px_40px_-26px_rgb(26_71_52/.3)]">
-            <div class="relative flex aspect-[16/7] items-end p-6" style={`background:${t.bg};color:${t.ink}`}>
-              {c.cover_image && <img src={`/${c.cover_image}`} alt="" class="absolute inset-0 h-full w-full object-cover" />}
-              {!c.published && <span class="absolute right-4 top-4 rounded-full bg-red-600 px-3 py-1 text-[12px] font-semibold text-white">Draft · only you see it</span>}
-              <p class="h-display relative text-[26px] leading-none">{c.title}</p>
-            </div>
-            <div class="p-6">
-              <p class="kicker text-[11px] text-ink-muted">{c.level} · {c.total} lessons</p>
-              <div class="mt-4 flex items-center gap-3"><div class="bar flex-1"><span style={`width:${c.pct}%`}></span></div><b class="text-[14px]">{c.pct}%</b></div>
-              {c.next && <a href={`/student/courses/${c.slug}/${c.next.slug}/`} class="btn btn-green mt-5">{c.done ? 'Continue' : 'Start the course'}</a>}
-            </div>
-          </li>
-        );
-      })}
-    </ul>
+    <div class="space-y-7">
+      {[['In progress', inProgress], ['Just bought', fresh]].map(([label, list]) => (list as typeof courses).length > 0 && (
+        <section>
+          <p class="kicker text-[12px] text-ink-muted">{label as string}</p>
+          <ul class="mt-3 space-y-4">
+            {(list as typeof courses).map((c, k) => {
+              const started = c.done > 0 || c.watchedSec > 0;
+              const nextIdx = c.next ? c.modules[c.nextModule]?.lessons.findIndex((l) => l.id === c.next!.id) ?? 0 : 0;
+              const resume = last && last.course === c.slug && c.next && last.slug === c.next.slug && last.duration_sec ? Math.min(100, (last.position_sec / last.duration_sec) * 100) : undefined;
+              return (
+                <li class="cc grid items-center gap-5 rounded-[26px] p-3 sm:grid-cols-[230px_1fr_auto] sm:p-4 sm:pr-6">
+                  <a href={`/student/courses/${c.slug}/`} aria-label={c.title}>
+                    {c.cover_image
+                      ? <div class="relative aspect-video overflow-hidden rounded-[18px]"><img src={`/${c.cover_image}`} alt="" class="absolute inset-0 h-full w-full object-cover" /></div>
+                      : <VideoBlur class="aspect-video" tone={k} progress={started ? resume ?? c.pct : undefined} dur={started && c.next?.duration_sec && resume !== undefined ? `${fmtDur(Math.max(0, c.next.duration_sec - (last?.position_sec ?? 0)))} left of ${fmtDur(c.next.duration_sec)}` : undefined} />}
+                  </a>
+                  <div class="min-w-0 px-2 sm:px-0">
+                    <p class="kicker text-[12px] text-ink-muted">{started ? 'Continue your course' : 'Your new course'}</p>{!c.published && <span class="mt-1.5 inline-block whitespace-nowrap rounded-full bg-yellow-300 px-2.5 py-0.5 text-[12px] font-semibold text-green-900">Draft · only you see it</span>}
+                    <a href={`/student/courses/${c.slug}/`} class="h-display mt-1 block text-[26px] leading-[1.05] hover:underline">{c.title}</a>
+                    {c.next && <p class="mt-2 text-[15px]">{started ? <>Up next: <b>{c.nextModule + 1}.{nextIdx + 1} · {c.next.title}</b></> : <>{c.total} lesson{c.total === 1 ? '' : 's'}{c.totalSec ? ` · ${fmtLong(c.totalSec)}` : ''}. Start with <b>1.1 · {c.next.title}</b>{c.next.duration_sec ? `, it's ${Math.max(1, Math.round(c.next.duration_sec / 60))} minutes.` : '.'}</>}</p>}
+                    {started && <div class="mt-3 flex items-center gap-3"><div class="h-1.5 w-full max-w-[220px] overflow-hidden rounded-full bg-green-900/10"><span class="block h-full rounded-full bg-[#6d874b]" style={`width:${c.pct}%`}></span></div><span class="whitespace-nowrap text-[13px] text-ink-muted">{c.done} of {c.total} lessons</span></div>}
+                  </div>
+                  {c.next && <a href={`/student/courses/${c.slug}/${c.next.slug}/`} class="btn btn-green mx-2 mb-2 gap-3 !pr-2 sm:m-0">{started ? 'Continue' : 'Start lesson 1'}<span class="grid h-8 w-8 place-items-center rounded-full bg-white/12" aria-hidden="true">→</span></a>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )}
+  {courses.length > 0 && (
+    <div class="mt-10 grid gap-4 sm:grid-cols-3">
+      <div class="stat"><p class="kicker text-[11px] text-ink-muted">Lessons completed</p><p class="mt-1 font-display text-[34px]">{done}</p></div>
+      <div class="stat"><p class="kicker text-[11px] text-ink-muted">Points</p><p class="mt-1 font-display text-[34px]">{points}</p></div>
+      <div class="stat"><p class="kicker text-[11px] text-ink-muted">Your level</p><p class="mt-1 font-display text-[26px] uppercase">{rank}</p>{nextRank && <p class="text-[13px] text-ink-muted">{nextRank[0] - points} points to {nextRank[1]}</p>}</div>
+    </div>
   )}
 </Student>
 <style>
-  .cont { background: var(--color-green-900); color: #FEF5CB; box-shadow: 0 22px 44px -22px rgb(26 71 52 / .45); }
+  .cc { background: var(--color-paper); box-shadow: inset 0 1px 0 rgb(255 255 255 / .8), 0 18px 40px -28px rgb(26 71 52 / .35); }
   .stat { border-radius: 24px; background: var(--color-paper); padding: 18px 22px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .8), 0 18px 40px -30px rgb(26 71 52 / .35); }
   .bar { height: 10px; border-radius: 99px; background: rgb(26 71 52 / .1); overflow: hidden; }
   .bar span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--color-sage-600), var(--color-green-900)); }

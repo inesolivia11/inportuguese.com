@@ -62,7 +62,7 @@ if (await adminPost(Astro.request)) {
   if (!isNew && action === 'remove_file') {
     const fid = Number(fd.get('file'));
     await E.DB.prepare('DELETE FROM product_files WHERE product_slug = ? AND file_id = ?').bind(slugParam, fid).run();
-    const used = await E.DB.prepare('SELECT (SELECT COUNT(*) FROM shares WHERE file_id = ?) + (SELECT COUNT(*) FROM product_files WHERE file_id = ?) AS n').bind(fid, fid).first<{ n: number }>();
+    const used = await E.DB.prepare('SELECT (SELECT COUNT(*) FROM shares WHERE file_id = ?1) + (SELECT COUNT(*) FROM product_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lessons WHERE video_file_id = ?1) + (SELECT COUNT(*) FROM course_files WHERE file_id = ?1) AS n').bind(fid).first<{ n: number }>();
     if (used?.n === 0) { const f = await E.DB.prepare('SELECT r2_key FROM files WHERE id = ?').bind(fid).first<{ r2_key: string }>(); if (f) { await E.FILES.delete(f.r2_key); await E.DB.prepare('DELETE FROM files WHERE id = ?').bind(fid).run(); } }
     return back(slugParam, 'File removed from the pack');
   }
@@ -78,7 +78,7 @@ if (await adminPost(Astro.request)) {
     await E.DB.prepare('DELETE FROM product_files WHERE product_slug = ?').bind(slugParam).run();
     await E.DB.prepare('DELETE FROM products WHERE slug = ?').bind(slugParam).run();
     for (const { file_id } of fids) {
-      const used = await E.DB.prepare('SELECT (SELECT COUNT(*) FROM shares WHERE file_id = ?) + (SELECT COUNT(*) FROM product_files WHERE file_id = ?) AS n').bind(file_id, file_id).first<{ n: number }>();
+      const used = await E.DB.prepare('SELECT (SELECT COUNT(*) FROM shares WHERE file_id = ?1) + (SELECT COUNT(*) FROM product_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lessons WHERE video_file_id = ?1) + (SELECT COUNT(*) FROM course_files WHERE file_id = ?1) AS n').bind(file_id).first<{ n: number }>();
       if (used?.n === 0) { const f = await E.DB.prepare('SELECT r2_key FROM files WHERE id = ?').bind(file_id).first<{ r2_key: string }>(); if (f) { await E.FILES.delete(f.r2_key); await E.DB.prepare('DELETE FROM files WHERE id = ?').bind(file_id).run(); } }
     }
     return Astro.redirect(`/admin/packs/?ok=${encodeURIComponent('Pack deleted')}`);

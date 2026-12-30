@@ -18,7 +18,7 @@ let l = await getL();
 if (!l) return Astro.redirect(`/admin/courses/${cs}/`);
 const back = (msg: string) => Astro.redirect(`${here}?ok=${encodeURIComponent(msg)}`);
 const dropIfUnused = async (fid: number) => {
-  const used = await E.DB.prepare('SELECT (SELECT COUNT(*) FROM shares WHERE file_id = ?1) + (SELECT COUNT(*) FROM product_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lessons WHERE video_file_id = ?1) AS n').bind(fid).first<{ n: number }>();
+  const used = await E.DB.prepare('SELECT (SELECT COUNT(*) FROM shares WHERE file_id = ?1) + (SELECT COUNT(*) FROM product_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lessons WHERE video_file_id = ?1) + (SELECT COUNT(*) FROM course_files WHERE file_id = ?1) AS n').bind(fid).first<{ n: number }>();
   if (used?.n === 0) { const f = await E.DB.prepare('SELECT r2_key FROM files WHERE id = ?').bind(fid).first<{ r2_key: string }>(); if (f) { await E.FILES.delete(f.r2_key); await E.DB.prepare('DELETE FROM files WHERE id = ?').bind(fid).run(); } }
 };
 let error = '';

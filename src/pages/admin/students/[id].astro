@@ -16,7 +16,7 @@ const back = (msg: string) => Astro.redirect(`/admin/students/${id}/?ok=${encode
 
 // Remove a file from R2 and the database if nothing else uses it
 async function dropFileIfUnused(fileId: number) {
-  const used = await E.DB.prepare('SELECT (SELECT COUNT(*) FROM shares WHERE file_id = ?) + (SELECT COUNT(*) FROM product_files WHERE file_id = ?) AS n').bind(fileId, fileId).first<{ n: number }>();
+  const used = await E.DB.prepare('SELECT (SELECT COUNT(*) FROM shares WHERE file_id = ?1) + (SELECT COUNT(*) FROM product_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lessons WHERE video_file_id = ?1) + (SELECT COUNT(*) FROM course_files WHERE file_id = ?1) AS n').bind(fileId).first<{ n: number }>();
   if (used && used.n === 0) {
     const f = await E.DB.prepare('SELECT r2_key FROM files WHERE id = ?').bind(fileId).first<{ r2_key: string }>();
     if (f) { await E.FILES.delete(f.r2_key); await E.DB.prepare('DELETE FROM files WHERE id = ?').bind(fileId).run(); }

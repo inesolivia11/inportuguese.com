@@ -1,8 +1,8 @@
 ---
 import Base from './Base.astro';
 import { E, type User } from '../lib/server';
-interface Props { title: string; tab?: 'My courses' | 'My purchases' | 'Shared with me' | 'Account'; user: User }
-const { title, tab, user } = Astro.props;
+interface Props { title: string; tab?: 'My courses' | 'My purchases' | 'Shared with me' | 'Account'; user: User; compact?: boolean }
+const { title, tab, user, compact = false } = Astro.props;
 const [{ n: bought }, { n: fresh }] = await Promise.all([
   E.DB.prepare('SELECT COUNT(DISTINCT product_slug) AS n FROM purchases WHERE user_id = ?').bind(user.id).first<{ n: number }>().then((r) => r ?? { n: 0 }),
   E.DB.prepare('SELECT COUNT(*) AS n FROM shares WHERE user_id = ? AND downloaded_at IS NULL').bind(user.id).first<{ n: number }>().then((r) => r ?? { n: 0 }),
@@ -17,8 +17,8 @@ const tabs = [
 ---
 <Base title={`${title} · Student area · in.portuguese`}>
   <section class="on-green bg-green-900 text-cream-50">
-    <div class="wrap pt-8 lg:pt-12">
-      <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+    <div class:list={['wrap', compact ? 'pt-3 lg:pt-4' : 'pt-8 lg:pt-12']}>
+      {!compact && <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <p class="kicker text-yellow-300">Student area</p>
           <h1 class="h-display mt-2 text-[32px] text-yellow-300 sm:text-[44px] lg:text-[54px]">Olá{first ? `, ${first}` : ''}!</h1>
@@ -26,9 +26,9 @@ const tabs = [
         <form method="post" action="/api/auth/sign-out" class="hidden pb-2 text-[15px] lg:block">
           Signed in as {user.email} · <button class="font-semibold underline underline-offset-4 hover:text-yellow-300">Sign out</button>
         </form>
-      </div>
+      </div>}
       <!-- Desktop: folder tabs sitting on the cream page -->
-      <nav class="mt-8 hidden gap-1 lg:flex" aria-label="Student area">
+      <nav class:list={[compact ? 'mt-0' : 'mt-8', 'hidden gap-1 lg:flex']} aria-label="Student area">
         {tabs.map((t) => (
           <a href={t.href} aria-current={tab === t.label ? 'page' : undefined}
             class:list={['flex items-center gap-2 rounded-t-[22px] px-6 py-3.5 text-[16px] font-semibold', tab === t.label ? 'bg-cream-50 text-green-900' : 'text-cream-50 hover:text-yellow-300']}>
@@ -37,7 +37,7 @@ const tabs = [
           </a>
         ))}
       </nav>
-      <div class="h-6 lg:hidden"></div>
+      <div class:list={[compact ? 'h-2' : 'h-6', 'lg:hidden']}></div>
     </div>
   </section>
   <!-- Mobile: pills that scroll sideways -->
@@ -49,7 +49,7 @@ const tabs = [
       </a>
     ))}
   </nav>
-  <section class="pb-16 pt-8 lg:pb-24 lg:pt-12">
+  <section class:list={['pb-16 lg:pb-24', compact ? 'pt-6 lg:pt-8' : 'pt-8 lg:pt-12']}>
     <div class="wrap"><slot /></div>
   </section>
   <div class="toast pointer-events-none fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 translate-y-24 items-center gap-2 rounded-full bg-green-900 px-5 py-3 text-[15px] font-medium text-cream-50 opacity-0 transition-all duration-200" role="status" aria-live="polite">

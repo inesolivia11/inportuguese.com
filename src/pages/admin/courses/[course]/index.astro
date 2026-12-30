@@ -45,11 +45,11 @@ if (await adminPost(Astro.request)) {
   }
   if (a === 'add_module' && s('title', 120)) {
     const pos = (await E.DB.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM modules WHERE course_id = ?').bind(c.id).first<{ p: number }>())!.p;
-    await E.DB.prepare('INSERT INTO modules (course_id, title, position) VALUES (?, ?, ?)').bind(c.id, s('title', 120), pos).run();
+    await E.DB.prepare('INSERT INTO modules (course_id, title, subtitle, position) VALUES (?, ?, ?, ?)').bind(c.id, s('title', 120), s('subtitle', 80) || null, pos).run();
     return back('Module created');
   }
   if (a === 'rename_module' && (await modOk(n('module'))) && s('title', 120)) {
-    await E.DB.prepare('UPDATE modules SET title = ? WHERE id = ?').bind(s('title', 120), n('module')).run();
+    await E.DB.prepare('UPDATE modules SET title = ?, subtitle = ? WHERE id = ?').bind(s('title', 120), s('subtitle', 80) || null, n('module')).run();
     return back('Module renamed');
   }
   if ((a === 'module_up' || a === 'module_down') && (await modOk(n('module')))) { await swap('modules', 'course_id = ?', [c.id], n('module'), a === 'module_up' ? 'up' : 'down'); return back('Order saved'); }
@@ -71,6 +71,21 @@ if (await adminPost(Astro.request)) {
     if (l) await swap('lessons', 'module_id = ?', [l.module_id], n('lesson'), a === 'lesson_up' ? 'up' : 'down');
     return back('Order saved');
   }
+  if (a === 'add_materials') {
+    let files: { id: number }[] = [];
+    try { files = JSON.parse(String(fd.get('files') || '[]')); } catch {}
+    let pos = (await E.DB.prepare('SELECT COALESCE(MAX(position), 0) AS p FROM course_files WHERE course_id = ?').bind(c.id).first<{ p: number }>())!.p;
+    for (const f of files) if (Number.isInteger(f.id)) await E.DB.prepare('INSERT OR IGNORE INTO course_files (course_id, file_id, position) VALUES (?, ?, ?)').bind(c.id, f.id, ++pos).run();
+    return back(files.length === 1 ? 'Material added' : `${files.length} materials added`);
+  }
+  if (a === 'label_material') {
+    await E.DB.prepare('UPDATE course_files SET label = ? WHERE course_id = ? AND file_id = ?').bind(s('label', 80) || null, c.id, n('file')).run();
+    return back('Name saved');
+  }
+  if (a === 'remove_material') {
+    await E.DB.prepare('DELETE FROM course_files WHERE course_id = ? AND file_id = ?').bind(c.id, n('file')).run();
+    return back('Material removed');
+  }
   if (a === 'move_up' || a === 'move_down') { await swap('courses', '1 = ?', [1], c.id, a === 'move_up' ? 'up' : 'down'); return back('Position updated'); }
   if (a === 'delete') {
     if (c.published) return back('Unpublish the course before deleting it.');
@@ -80,7 +95,8 @@ if (await adminPost(Astro.request)) {
 }
 
 const products = (await E.DB.prepare('SELECT slug, title, active FROM products ORDER BY position, created_at').all<{ slug: string; title: string; active: number }>()).results;
-const mods = (await E.DB.prepare('SELECT id, title FROM modules WHERE course_id = ? ORDER BY position, id').bind(c.id).all<{ id: number; title: string }>()).results;
+const mods = (await E.DB.prepare('SELECT id, title, subtitle FROM modules WHERE course_id = ? ORDER BY position, id').bind(c.id).all<{ id: number; title: string; subtitle: string | null }>()).results;
+const materials = (await E.DB.prepare('SELECT f.id, f.name, f.kind, f.size, cf.label FROM course_files cf JOIN files f ON f.id = cf.file_id WHERE cf.course_id = ? ORDER BY cf.position').bind(c.id).all<{ id: number; name: string; kind: string; size: number; label: string | null }>()).results;
 const lessons = (await E.DB.prepare(
   `SELECT l.id, l.module_id, l.title, l.duration_sec, l.free_preview, l.video_file_id, (SELECT COUNT(*) FROM lesson_files lf WHERE lf.lesson_id = l.id) AS mats,
      (SELECT COUNT(*) FROM lesson_comments k WHERE k.lesson_id = l.id AND k.hidden = 0) AS qs
@@ -107,7 +123,7 @@ const firstLesson = lessons.find((l) => l.module_id === mods[0]?.id);
             <div class="flex flex-wrap items-center gap-3 border-b border-green-900/12 px-5 py-4 sm:px-6">
               <p class="kicker text-[11px] text-ink-muted">Module {mi + 1}</p>
               <form method="post" class="flex min-w-[200px] flex-1 items-center gap-2"><input type="hidden" name="action" value="rename_module" /><input type="hidden" name="module" value={m.id} />
-                <input name="title" value={m.title} maxlength="120" aria-label="Module name" class="w-full rounded-[10px] border border-transparent bg-transparent px-2 py-1 font-display text-[20px] hover:border-green-900/20 focus:border-green-900 focus:bg-white" /><button class="text-[13px] font-semibold underline">Save</button></form>
+                <input name="title" value={m.title} maxlength="120" aria-label="Module name" class="min-w-0 flex-1 rounded-[10px] border border-transparent bg-transparent px-2 py-1 font-display text-[20px] hover:border-green-900/20 focus:border-green-900 focus:bg-white" /><input name="subtitle" value={m.subtitle ?? ''} maxlength="80" placeholder="English name, e.g. First steps" aria-label="English name of the module" class="w-[190px] rounded-[10px] border border-green-900/15 bg-white/70 px-2 py-1 text-[14px] focus:border-green-900" /><button class="text-[13px] font-semibold underline">Save</button></form>
               <form method="post" class="flex items-center gap-1"><input type="hidden" name="module" value={m.id} />
                 <button name="action" value="module_up" disabled={mi === 0} class="grid h-8 w-8 place-items-center rounded-full hover:bg-white disabled:opacity-30" aria-label="Move module up">↑</button>
                 <button name="action" value="module_down" disabled={mi === mods.length - 1} class="grid h-8 w-8 place-items-center rounded-full hover:bg-white disabled:opacity-30" aria-label="Move module down">↓</button>
@@ -135,7 +151,8 @@ const firstLesson = lessons.find((l) => l.module_id === mods[0]?.id);
         );
       })}
       <form method="post" class="a-card flex flex-wrap items-end gap-3 p-5"><input type="hidden" name="action" value="add_module" />
-        <div class="min-w-[220px] flex-1"><label class="a-label" for="nm">New module</label><input id="nm" name="title" required maxlength="120" class="a-field" placeholder="Module: At the café" /></div>
+        <div class="min-w-[200px] flex-1"><label class="a-label" for="nm">New module</label><input id="nm" name="title" required maxlength="120" class="a-field" placeholder="No café" /></div>
+        <div class="min-w-[160px] flex-1"><label class="a-label" for="ns">English name <span class="font-normal text-ink-muted">(optional)</span></label><input id="ns" name="subtitle" maxlength="80" class="a-field" placeholder="At the café" /></div>
         <button class="btn a-btn-line">+ Create module</button></form>
     </section>
 
@@ -156,6 +173,24 @@ const firstLesson = lessons.find((l) => l.module_id === mods[0]?.id);
         <p class="a-help -mt-3">While it’s a draft, only you can see it in the Student area.</p>
         <button class="btn btn-green w-full" type="submit">Save</button>
       </form>
+      <section class="a-card overflow-hidden" aria-labelledby="cmh">
+        <div class="p-6"><h2 id="cmh" class="font-display text-[22px]">Course materials <span class="text-[15px] text-ink-muted">{materials.length}</span></h2>
+          <p class="mt-1 text-[14px] text-ink-muted">The workbook, all the audio, transcripts… Shown on the course page for students to download.</p>
+          <form method="post" class="mt-4"><input type="hidden" name="action" value="add_materials" /><Uploader to="private" name="files" multiple autosubmit label="Add materials" /><button type="submit" class="sr-only">Add</button></form></div>
+        {materials.length > 0 && (
+          <ul class="divide-y divide-green-900/12 border-t border-green-900/12">
+            {materials.map((f) => (
+              <li class="px-6 py-3">
+                <form method="post" class="flex items-center gap-2"><input type="hidden" name="action" value="label_material" /><input type="hidden" name="file" value={f.id} />
+                  <input name="label" value={f.label ?? ''} maxlength="80" placeholder={f.name.replace(/\.[^.]+$/, '')} aria-label={`Name shown for ${f.name}`} class="min-w-0 flex-1 rounded-[10px] border border-green-900/15 bg-white/70 px-2 py-1.5 text-[14px]" />
+                  <button class="text-[13px] font-semibold underline">Save</button>
+                  <button name="action" value="remove_material" class="grid h-8 w-8 place-items-center rounded-full text-red-600 hover:bg-white" aria-label={`Remove ${f.name}`} onclick="return confirm('Remove this material from the course?')">✕</button></form>
+                <p class="mt-1 truncate text-[12px] text-ink-muted">{f.name}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <section class="a-card p-6"><h2 class="font-display text-[22px]">Position</h2>
         <form method="post" class="mt-3 flex gap-2"><button name="action" value="move_up" class="btn a-btn-line flex-1">↑ Move up</button><button name="action" value="move_down" class="btn a-btn-line flex-1">↓ Move down</button></form></section>
       <details class="a-card p-6"><summary class="cursor-pointer font-semibold text-red-600">Delete course</summary>

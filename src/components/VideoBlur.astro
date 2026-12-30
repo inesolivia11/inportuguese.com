@@ -1,0 +1,22 @@
+---
+// The soft, blurred "video" picture from Inês's course design, used until a lesson has its video
+// (and as the thumbnail on course cards). Pass `big` for the player size.
+interface Props { class?: string; label?: string; dur?: string; play?: boolean; big?: boolean; progress?: number; tone?: number }
+const { class: cls = '', label, dur, play = true, big = false, progress, tone = 0 } = Astro.props;
+const tones = [
+  'radial-gradient(38% 52% at 22% 30%, rgb(214 206 140 / .7), transparent 70%), radial-gradient(36% 50% at 78% 26%, rgb(110 150 80 / .65), transparent 70%), radial-gradient(30% 42% at 62% 82%, rgb(180 60 40 / .55), transparent 70%)',
+  'radial-gradient(38% 52% at 70% 28%, rgb(214 206 140 / .6), transparent 70%), radial-gradient(40% 52% at 26% 68%, rgb(110 150 80 / .6), transparent 70%), radial-gradient(28% 40% at 86% 86%, rgb(91 120 166 / .4), transparent 70%)',
+];
+---
+<div class:list={['vb relative overflow-hidden', big ? 'rounded-[26px]' : 'rounded-[18px]', cls]} style={`--vb:${tones[tone % tones.length]}`}>
+  <div class="vb-blobs" aria-hidden="true"></div>
+  {label && <span class="absolute left-4 top-4 rounded-[8px] bg-black/45 px-2.5 py-1 text-[12px] font-bold uppercase tracking-[.06em] text-cream-50">{label}</span>}
+  {play && <span class:list={['vb-play absolute inset-0 m-auto grid place-items-center rounded-full bg-yellow-300 text-green-900', big ? 'h-[84px] w-[84px]' : 'h-[54px] w-[54px]']} aria-hidden="true"><svg viewBox="0 0 24 24" class:list={[big ? 'h-8 w-8' : 'h-5 w-5', 'ml-1']}><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg></span>}
+  {dur && <span class="absolute bottom-3 right-3 rounded-[8px] bg-black/60 px-2 py-0.5 text-[13px] font-bold text-white">{dur}</span>}
+  {progress !== undefined && <span class="absolute inset-x-0 bottom-0 h-[5px] bg-white/25"><span class="block h-full bg-yellow-300" style={`width:${progress}%`}></span></span>}
+  <slot />
+</div>
+<style>
+  .vb { background: linear-gradient(150deg, #2f4a35, #1c3326 60%, #22302a); isolation: isolate; }
+  .vb-blobs { position: absolute; inset: -10%; background: var(--vb); filter: blur(22px); z-index: -1; }
+</style>
