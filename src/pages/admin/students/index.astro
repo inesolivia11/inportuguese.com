@@ -18,13 +18,13 @@ const rows = (await E.DB.prepare(
 ---
 <Admin title="Students" active="Students">
   <div class="flex flex-wrap items-center justify-between gap-4">
-    <h1 class="h-display text-[34px] lg:text-[44px]">Alunos</h1>
+    <h1 class="h-display text-[34px] lg:text-[44px]">Students</h1>
     <a href="/admin/students/new/" class="btn btn-green">+ Add student</a>
   </div>
   <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
     <form class="relative w-full max-w-[380px]" role="search">
       <svg class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-      <label class="sr-only" for="q">Procurar</label>
+      <label class="sr-only" for="q">Search</label>
       <input id="q" name="q" value={q} placeholder="Name or email" class="a-field !pl-11" />
     </form>
     <p class="text-[15px] text-ink-muted">{rows.length} {rows.length === 1 ? 'student' : 'students'}</p>
@@ -41,10 +41,10 @@ const rows = (await E.DB.prepare(
         <li>
           <a href={`/admin/students/${r.id}/`} class="flex flex-wrap items-center gap-x-6 gap-y-1 px-5 py-4 hover:bg-white sm:px-6">
             <span class="min-w-0 flex-1 basis-[220px]"><b class="block truncate text-[16px]">{r.name || r.email}</b>{r.name && <span class="block truncate text-[14px] text-ink-muted">{r.email}</span>}</span>
-            <span class="basis-[200px] text-[14px] text-ink-muted">{r.files} {r.files === 1 ? 'ficheiro' : 'ficheiros'} · {r.last_login_at ? `last signed in ${ptDate(r.last_login_at, false)}` : 'nunca entrou'}</span>
+            <span class="basis-[200px] text-[14px] text-ink-muted">{r.files} {r.files === 1 ? 'file' : 'files'} · {r.last_login_at ? `last signed in ${ptDate(r.last_login_at, false)}` : 'never signed in'}</span>
             <span class="flex basis-[200px] flex-wrap gap-2">
               {r.unseen > 0 && <span class="a-tag bg-yellow-300">{r.unseen} por abrir</span>}
-              {r.packs > 0 && <span class="a-tag border border-green-900">Cliente</span>}
+              {r.packs > 0 && <span class="a-tag border border-green-900">Customer</span>}
             </span>
             <span aria-hidden="true" class="text-[18px]">›</span>
           </a>

@@ -1,4 +1,4 @@
-// Country list for students and reviews: ISO code, Portuguese name (dashboard), English name (site)
+// Country list for students and reviews: ISO code, Portuguese name (unused now), English name (dashboard and site)
 export const COUNTRY_LIST: [string, string, string][] = [
   ['DE', 'Alemanha', 'Germany'], ['AU', 'Austrália', 'Australia'], ['AT', 'Áustria', 'Austria'], ['BE', 'Bélgica', 'Belgium'], ['BR', 'Brasil', 'Brazil'], ['BG', 'Bulgária', 'Bulgaria'],
   ['CA', 'Canadá', 'Canada'], ['CZ', 'Chéquia', 'Czechia'], ['DK', 'Dinamarca', 'Denmark'], ['SK', 'Eslováquia', 'Slovakia'], ['ES', 'Espanha', 'Spain'],

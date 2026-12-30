@@ -151,8 +151,8 @@ const price = raw ? (raw.price_cents / 100).toFixed(2).replace('.00', '').replac
                   <div class="min-w-0 flex-1"><p class="break-words text-[14px] font-semibold">{f.name}</p><p class="text-[12px] text-ink-muted">{fmtSize(f.size)}</p></div>
                   <form method="post" class="flex items-center gap-1">
                     <input type="hidden" name="file" value={f.id} />
-                    <button name="action" value="up" disabled={i === 0} class="grid h-8 w-8 place-items-center rounded-full hover:bg-white disabled:opacity-30" aria-label={`Subir ${f.name}`}>↑</button>
-                    <button name="action" value="down" disabled={i === files.length - 1} class="grid h-8 w-8 place-items-center rounded-full hover:bg-white disabled:opacity-30" aria-label={`Descer ${f.name}`}>↓</button>
+                    <button name="action" value="up" disabled={i === 0} class="grid h-8 w-8 place-items-center rounded-full hover:bg-white disabled:opacity-30" aria-label={`Move ${f.name} up`}>↑</button>
+                    <button name="action" value="down" disabled={i === files.length - 1} class="grid h-8 w-8 place-items-center rounded-full hover:bg-white disabled:opacity-30" aria-label={`Move ${f.name} down`}>↓</button>
                     <button name="action" value="remove_file" class="grid h-8 w-8 place-items-center rounded-full text-red-600 hover:bg-white" aria-label={`Remove ${f.name}`} onclick="return confirm('Remove this file from the pack?')">✕</button>
                   </form>
                 </li>

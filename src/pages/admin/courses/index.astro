@@ -8,7 +8,7 @@ if (await adminPost(Astro.request)) {
   const fd = await Astro.request.formData();
   const title = String(fd.get('title') ?? '').trim().slice(0, 120);
   if (title) {
-    let slug = slugify(title) || `curso-${Date.now()}`;
+    let slug = slugify(title) || `course-${Date.now()}`;
     if (await E.DB.prepare('SELECT 1 FROM courses WHERE slug = ?').bind(slug).first()) slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
     const pos = (await E.DB.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM courses').first<{ p: number }>())!.p;
     await E.DB.prepare('INSERT INTO courses (slug, title, position) VALUES (?, ?, ?)').bind(slug, title, pos).run();

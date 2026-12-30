@@ -24,8 +24,8 @@ if (await adminPost(Astro.request)) {
   <form method="post" class="a-card mt-6 max-w-[600px] space-y-5 p-6 sm:p-8">
     {error && <p class="rounded-[16px] bg-yellow-300 px-4 py-3 text-[15px]" role="alert">{error}</p>}
     <div><label class="a-label" for="em">Email</label><input id="em" name="email" type="email" required value={email} class="a-field" autocomplete="off" /><p class="a-help">The email the student will sign in with.</p></div>
-    <div><label class="a-label" for="nm">Name <span class="font-normal text-ink-muted">(opcional)</span></label><input id="nm" name="name" value={name} class="a-field" /><p class="a-help">Shown in the Student area ("Olá, Maria") and in emails.</p></div>
-    <div><label class="a-label" for="ct">Country <span class="font-normal text-ink-muted">(opcional)</span></label><select id="ct" name="country" class="a-field"><option value="">—</option>{COUNTRIES.map((c) => <option selected={c === country}>{c}</option>)}</select></div>
+    <div><label class="a-label" for="nm">Name <span class="font-normal text-ink-muted">(optional)</span></label><input id="nm" name="name" value={name} class="a-field" /><p class="a-help">Shown in the Student area ("Olá, Maria") and in emails.</p></div>
+    <div><label class="a-label" for="ct">Country <span class="font-normal text-ink-muted">(optional)</span></label><select id="ct" name="country" class="a-field"><option value="">—</option>{COUNTRIES.map((c) => <option selected={c === country}>{c}</option>)}</select></div>
     <label class="flex items-start gap-3 text-[15px]"><input type="checkbox" name="welcome" checked class="mt-1 h-5 w-5 accent-[#1A4734]" />Send a welcome email with the sign-in link</label>
     <div class="flex items-center gap-5 border-t border-green-900/15 pt-5"><button class="btn btn-green" type="submit">Add student</button><a href="/admin/students/" class="font-semibold underline underline-offset-4">Cancel</a></div>
   </form>

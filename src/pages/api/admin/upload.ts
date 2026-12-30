@@ -17,7 +17,7 @@ export const PUT: APIRoute = async ({ request, url }) => {
     return json({ partNumber: part.partNumber, etag: part.etag });
   }
   const to = url.searchParams.get('to');
-  const name = (url.searchParams.get('name') ?? 'ficheiro').replace(/[\\/\u0000-\u001f]/g, '_').slice(0, 140);
+  const name = (url.searchParams.get('name') ?? 'file').replace(/[\\/\u0000-\u001f]/g, '_').slice(0, 140);
   const size = Number(request.headers.get('content-length') ?? 0);
   if (!request.body || !size) return json({ error: 'empty' }, 400);
   if (size > MAX) return json({ error: 'too_big' }, 413);
@@ -52,7 +52,7 @@ export const POST: APIRoute = async ({ request, url }) => {
   if (!sameOrigin(request) || !(await requireAdmin(request))) return json({ error: 'forbidden' }, 403);
   const mp = url.searchParams.get('mp');
   if (mp === 'create') {
-    const name = (url.searchParams.get('name') ?? 'ficheiro').replace(/[\\/\u0000-\u001f]/g, '_').slice(0, 140);
+    const name = (url.searchParams.get('name') ?? 'file').replace(/[\\/\u0000-\u001f]/g, '_').slice(0, 140);
     const size = Number(url.searchParams.get('size') ?? 0);
     if (size > BIG_MAX) return json({ error: 'too_big' }, 413);
     const type = url.searchParams.get('type') || 'application/octet-stream';

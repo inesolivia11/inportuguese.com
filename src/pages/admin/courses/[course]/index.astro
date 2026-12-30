@@ -60,7 +60,7 @@ if (await adminPost(Astro.request)) {
   }
   if (a === 'add_lesson' && (await modOk(n('module'))) && s('title', 140)) {
     const mod = n('module');
-    let ls = slugify(s('title', 140)) || `aula-${Date.now()}`;
+    let ls = slugify(s('title', 140)) || `lesson-${Date.now()}`;
     if (await E.DB.prepare('SELECT 1 FROM lessons l JOIN modules m ON m.id = l.module_id WHERE m.course_id = ? AND l.slug = ?').bind(c.id, ls).first()) ls = `${ls}-${Date.now().toString(36).slice(-4)}`;
     const pos = (await E.DB.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM lessons WHERE module_id = ?').bind(mod).first<{ p: number }>())!.p;
     const row = await E.DB.prepare('INSERT INTO lessons (module_id, slug, title, position) VALUES (?, ?, ?, ?) RETURNING id').bind(mod, ls, s('title', 140), pos).first<{ id: number }>();

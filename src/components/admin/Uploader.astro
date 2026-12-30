@@ -77,7 +77,7 @@ const { to, name, accept = '', multiple = false, label = 'Choose file', autosubm
         try {
           const prog = (p: number) => { li.querySelector<HTMLElement>('.bar')!.style.width = `${Math.round(p * 100)}%`; li.querySelector('.pct')!.textContent = `${Math.round(p * 100)}%`; };
           const r = box.dataset.to === 'private' && f.size > 90 * 1024 * 1024 ? await uploadBig(f, prog) : await upload(f, box.dataset.to!, (p) => { li.querySelector<HTMLElement>('.bar')!.style.width = `${Math.round(p * 100)}%`; li.querySelector('.pct')!.textContent = `${Math.round(p * 100)}%`; });
-          results.push(r); li.querySelector('.pct')!.textContent = '✓ carregado';
+          results.push(r); li.querySelector('.pct')!.textContent = '✓ uploaded';
         } catch (e) { li.querySelector('.pct')!.textContent = MSG[String(e)] ?? 'Upload failed'; li.classList.add('text-red-600'); }
       }));
       out.value = JSON.stringify(results);
