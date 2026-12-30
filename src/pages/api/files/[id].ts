@@ -37,7 +37,16 @@ export const GET: APIRoute = async ({ request, params }) => {
       ).bind(id).first<{ product_slug: string | null; free_preview: number }>();
       if (l) lesson = !!l.free_preview || (!!l.product_slug && !!(await E.DB.prepare('SELECT 1 FROM purchases WHERE user_id = ? AND product_slug = ? LIMIT 1').bind(user.id, l.product_slug).first()));
     }
-    if (!bought && !share && !lesson) return back();
+    // 1-1 lessons: the student the lesson belongs to can open its materials, homework and their own hand-ins.
+    let mine = false;
+    if (!bought && !share && !lesson) {
+      mine = !!(await E.DB.prepare(
+        `SELECT 1 FROM private_lesson_files plf JOIN private_lessons l ON l.id = plf.lesson_id WHERE plf.file_id = ?1 AND l.user_id = ?2
+         UNION ALL SELECT 1 FROM homework_submissions h JOIN private_lessons l ON l.id = h.lesson_id WHERE h.file_id = ?1 AND l.user_id = ?2 LIMIT 1`
+      ).bind(id, user.id).first());
+      if (mine) await E.DB.prepare('UPDATE private_lesson_files SET opened_at = COALESCE(opened_at, unixepoch()) WHERE file_id = ? AND lesson_id IN (SELECT id FROM private_lessons WHERE user_id = ?)').bind(id, user.id).run();
+    }
+    if (!bought && !share && !lesson && !mine) return back();
   }
   // Range requests let the in-page video and audio players seek without downloading the whole file.
   const inline = url.searchParams.has('view');

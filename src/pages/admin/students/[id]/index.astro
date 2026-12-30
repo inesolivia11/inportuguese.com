@@ -1,10 +1,11 @@
 ---
-import Admin from '../../../layouts/Admin.astro';
-import Uploader from '../../../components/admin/Uploader.astro';
-import FileIcon from '../../../components/FileIcon.astro';
-import { E } from '../../../lib/server';
-import { requireAdmin, adminPost, ptDate, COUNTRIES, sendWelcome, sendShared } from '../../../lib/admin';
-import { fmtSize } from '../../../lib/student';
+import Admin from '../../../../layouts/Admin.astro';
+import Uploader from '../../../../components/admin/Uploader.astro';
+import FileIcon from '../../../../components/FileIcon.astro';
+import { E } from '../../../../lib/server';
+import { requireAdmin, adminPost, ptDate, COUNTRIES, sendWelcome, sendShared } from '../../../../lib/admin';
+import { fmtSize } from '../../../../lib/student';
+import { myLessons, dayParts } from '../../../../lib/private';
 export const prerender = false;
 const id = Number(Astro.params.id);
 if (!(await requireAdmin(Astro.request))) return Astro.redirect(`/sign-in/?next=/admin/students/${id}/`);
@@ -16,7 +17,7 @@ const back = (msg: string) => Astro.redirect(`/admin/students/${id}/?ok=${encode
 
 // Remove a file from R2 and the database if nothing else uses it
 async function dropFileIfUnused(fileId: number) {
-  const used = await E.DB.prepare('SELECT (SELECT COUNT(*) FROM shares WHERE file_id = ?1) + (SELECT COUNT(*) FROM product_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lessons WHERE video_file_id = ?1) + (SELECT COUNT(*) FROM course_files WHERE file_id = ?1) AS n').bind(fileId).first<{ n: number }>();
+  const used = await E.DB.prepare('SELECT (SELECT COUNT(*) FROM shares WHERE file_id = ?1) + (SELECT COUNT(*) FROM product_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lessons WHERE video_file_id = ?1) + (SELECT COUNT(*) FROM course_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM private_lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM homework_submissions WHERE file_id = ?1) AS n').bind(fileId).first<{ n: number }>();
   if (used && used.n === 0) {
     const f = await E.DB.prepare('SELECT r2_key FROM files WHERE id = ?').bind(fileId).first<{ r2_key: string }>();
     if (f) { await E.FILES.delete(f.r2_key); await E.DB.prepare('DELETE FROM files WHERE id = ?').bind(fileId).run(); }
@@ -65,9 +66,19 @@ if (await adminPost(Astro.request)) {
   if (action === 'delete' && String(fd.get('confirm') ?? '').trim().toLowerCase() === u.email.toLowerCase()) {
     const paid = await E.DB.prepare("SELECT 1 FROM purchases WHERE user_id = ? AND stripe_session_id NOT LIKE 'manual:%'").bind(id).first();
     if (paid) return back('This student has paid purchases: by law, the purchase records must be kept.');
-    const fileIds = (await E.DB.prepare('SELECT file_id FROM shares WHERE user_id = ?').bind(id).all<{ file_id: number }>()).results;
+    const fileIds = (await E.DB.prepare(
+      `SELECT file_id FROM shares WHERE user_id = ?1
+       UNION SELECT plf.file_id FROM private_lesson_files plf JOIN private_lessons l ON l.id = plf.lesson_id WHERE l.user_id = ?1
+       UNION SELECT h.file_id FROM homework_submissions h JOIN private_lessons l ON l.id = h.lesson_id WHERE l.user_id = ?1`
+    ).bind(id).all<{ file_id: number }>()).results;
     await E.DB.batch([
       E.DB.prepare('DELETE FROM shares WHERE user_id = ?').bind(id),
+      E.DB.prepare('DELETE FROM private_lesson_messages WHERE lesson_id IN (SELECT id FROM private_lessons WHERE user_id = ?1) OR user_id = ?1').bind(id),
+      E.DB.prepare('DELETE FROM homework_submissions WHERE lesson_id IN (SELECT id FROM private_lessons WHERE user_id = ?)').bind(id),
+      E.DB.prepare('DELETE FROM private_lesson_files WHERE lesson_id IN (SELECT id FROM private_lessons WHERE user_id = ?)').bind(id),
+      E.DB.prepare('DELETE FROM private_lessons WHERE user_id = ?').bind(id),
+      E.DB.prepare('DELETE FROM lesson_progress WHERE user_id = ?').bind(id),
+      E.DB.prepare('DELETE FROM lesson_notes WHERE user_id = ?').bind(id),
       E.DB.prepare('DELETE FROM purchases WHERE user_id = ?').bind(id),
       E.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
       E.DB.prepare('DELETE FROM login_codes WHERE email = ?').bind(u.email),
@@ -84,15 +95,45 @@ const shares = (await E.DB.prepare(
 const purchases = (await E.DB.prepare(
   'SELECT p.id, p.product_slug, p.created_at, p.amount_cents, p.stripe_session_id, pr.title FROM purchases p JOIN products pr ON pr.slug = p.product_slug WHERE p.user_id = ? ORDER BY p.created_at DESC'
 ).bind(id).all<{ id: number; product_slug: string; created_at: number; amount_cents: number | null; stripe_session_id: string; title: string }>()).results;
+const lessons1 = await myLessons(id);
 const packs = (await E.DB.prepare('SELECT slug, title FROM products ORDER BY position').all<{ slug: string; title: string }>()).results.filter((p) => !purchases.some((x) => x.product_slug === p.slug));
 ---
 <Admin title={u.name || u.email} active="Students">
   <a href="/admin/students/" class="text-[15px] font-semibold">← Students</a>
   <h1 class="h-display mt-4 break-words text-[32px] lg:text-[44px]">{u.name || u.email}</h1>
   {u.name && <p class="text-[17px]">{u.email}</p>}
-  <p class="text-[14px] text-ink-muted">Adicionado a {ptDate(u.created_at)} · {u.last_login_at ? `last signed in ${ptDate(u.last_login_at)}` : 'hasn’t signed in yet'}</p>
+  <p class="text-[14px] text-ink-muted">Added {ptDate(u.created_at)} · {u.last_login_at ? `last signed in ${ptDate(u.last_login_at)}` : 'hasn’t signed in yet'}</p>
 
   <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div class="min-w-0 space-y-6">
+    <section class="a-card min-w-0 overflow-hidden" aria-labelledby="pl">
+      <div class="flex flex-wrap items-start justify-between gap-3 p-6 sm:p-7">
+        <div>
+          <h2 id="pl" class="font-display text-[22px]">1-1 lessons <span class="text-[15px] text-ink-muted">{lessons1.length}</span></h2>
+          <p class="mt-1 text-[14px] text-ink-muted">One page per lesson: summary, materials, homework and questions. The student sees them in the "Lessons" tab.</p>
+        </div>
+        <a href={`/admin/students/${id}/lessons/new/`} class="btn btn-green shrink-0">+ New lesson</a>
+      </div>
+      {lessons1.length > 0 && (
+        <ul class="divide-y divide-green-900/12 border-t border-green-900/12">
+          {lessons1.map((l) => {
+            const d = dayParts(l.lesson_date);
+            return (
+              <li>
+                <a href={`/admin/students/${id}/lessons/${l.id}/`} class="flex flex-wrap items-center gap-4 px-6 py-4 hover:bg-white/40 sm:px-7">
+                  <span class="grid h-12 w-12 shrink-0 place-items-center rounded-[14px] bg-yellow-300 text-center leading-none"><b class="font-display text-[18px]">{d.day}</b><span class="text-[11px] font-semibold uppercase">{d.mon}</span></span>
+                  <span class="min-w-0 flex-1 basis-[200px]"><b class="block break-words">{l.title}</b><span class="text-[13px] text-ink-muted">{d.long}</span></span>
+                  <span class="flex flex-wrap gap-2">
+                    {l.homework > 0 && (l.handed > 0 ? <span class="a-tag bg-green-900 text-white">✓ Homework handed in</span> : <span class="a-tag border border-green-900">Homework set</span>)}
+                    {l.msgs > 0 && <span class="a-tag border border-green-900">{l.msgs} {l.msgs === 1 ? 'message' : 'messages'}</span>}
+                  </span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
     <section class="a-card min-w-0 overflow-hidden" aria-labelledby="fx">
       <div class="p-6 sm:p-7">
         <h2 id="fx" class="font-display text-[22px]">Shared files <span class="text-[15px] text-ink-muted">{shares.length}</span></h2>
@@ -112,7 +153,7 @@ const packs = (await E.DB.prepare('SELECT slug, title FROM products ORDER BY pos
               <FileIcon type={s.kind} name={s.name} size={36} />
               <div class="min-w-0 flex-1 basis-[200px]">
                 <p class="break-words font-semibold">{s.name}</p>
-                <p class="text-[13px] text-ink-muted">{ptDate(s.created_at)} · {fmtSize(s.size)} · {s.downloaded_at ? <span>✓ Aberto a {ptDate(s.downloaded_at, false)}</span> : <span class="font-semibold text-green-900">Not opened yet</span>}</p>
+                <p class="text-[13px] text-ink-muted">{ptDate(s.created_at)} · {fmtSize(s.size)} · {s.downloaded_at ? <span>✓ Opened {ptDate(s.downloaded_at, false)}</span> : <span class="font-semibold text-green-900">Not opened yet</span>}</p>
                 {s.note && <p class="mt-1 text-[14px] italic">“{s.note}”</p>}
               </div>
               <a href={`/api/files/${s.file_id}`} class="text-[14px] font-semibold underline underline-offset-4">Download</a>
@@ -122,6 +163,7 @@ const packs = (await E.DB.prepare('SELECT slug, title FROM products ORDER BY pos
         </ul>
       )}
     </section>
+    </div>
 
     <div class="space-y-6">
       <section class="a-card p-6" aria-labelledby="dt">
@@ -131,7 +173,7 @@ const packs = (await E.DB.prepare('SELECT slug, title FROM products ORDER BY pos
         <div class="mt-5 border-t border-green-900/15 pt-5">
           <p class="font-semibold">Welcome email</p>
           <p class="mt-1 text-[14px] text-ink-muted">It has the link for the student to sign in to the Student area.</p>
-          {u.welcome_sent_at && <p class="mt-1 text-[13px] text-ink-muted">Enviado a {ptDate(u.welcome_sent_at)}</p>}
+          {u.welcome_sent_at && <p class="mt-1 text-[13px] text-ink-muted">Sent {ptDate(u.welcome_sent_at)}</p>}
           <form method="post" class="mt-3"><input type="hidden" name="action" value="welcome" /><button class="btn a-btn-line w-full">✉ {u.welcome_sent_at ? 'Send again' : 'Send'}</button></form>
         </div>
       </section>

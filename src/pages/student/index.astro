@@ -1,5 +1,9 @@
 ---
-// The Student area opens on My purchases.
+// The Student area opens on Lessons for Inês's private students, otherwise on My purchases.
+import { E, currentUser } from '../../lib/server';
 export const prerender = false;
-return Astro.redirect('/student/purchases/');
+const user = await currentUser(Astro.request);
+if (!user) return Astro.redirect('/sign-in/?next=/student/');
+const has1 = !user.is_admin && (await E.DB.prepare('SELECT 1 FROM private_lessons WHERE user_id = ? LIMIT 1').bind(user.id).first());
+return Astro.redirect(has1 ? '/student/lessons/' : '/student/purchases/');
 ---

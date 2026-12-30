@@ -1,0 +1,249 @@
+---
+// Inês's editor for one 1-1 lesson page (or a new one when lid = "new").
+import Admin from '../../../../../layouts/Admin.astro';
+import Uploader from '../../../../../components/admin/Uploader.astro';
+import FileIcon from '../../../../../components/FileIcon.astro';
+import { E } from '../../../../../lib/server';
+import { requireAdmin, adminPost, ptDate } from '../../../../../lib/admin';
+import { fmtSize } from '../../../../../lib/student';
+import { getLesson, lessonFiles, handIns, messages, isoDay, fromDay, dayParts, mailStudentLesson, mailStudentReply, type PLesson } from '../../../../../lib/private';
+export const prerender = false;
+
+const id = Number(Astro.params.id), lidRaw = String(Astro.params.lid), isNew = lidRaw === 'new';
+if (!(await requireAdmin(Astro.request))) return Astro.redirect(`/sign-in/?next=/admin/students/${id}/lessons/${lidRaw}/`);
+const u = await E.DB.prepare('SELECT id, email, name, is_admin FROM users WHERE id = ?').bind(id).first<{ id: number; email: string; name: string | null; is_admin: number }>();
+if (!u || u.is_admin) return Astro.redirect('/admin/students/');
+let l: PLesson | null = null;
+if (!isNew) { l = await getLesson(Number(lidRaw)); if (!l || l.user_id !== id) return Astro.redirect(`/admin/students/${id}/`); }
+const here = (lid: number, msg: string, hash = '') => Astro.redirect(`/admin/students/${id}/lessons/${lid}/?ok=${encodeURIComponent(msg)}${hash}`);
+
+async function dropFileIfUnused(fileId: number) {
+  const used = await E.DB.prepare('SELECT (SELECT COUNT(*) FROM shares WHERE file_id = ?1) + (SELECT COUNT(*) FROM product_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lessons WHERE video_file_id = ?1) + (SELECT COUNT(*) FROM course_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM private_lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM homework_submissions WHERE file_id = ?1) AS n').bind(fileId).first<{ n: number }>();
+  if (used && used.n === 0) {
+    const f = await E.DB.prepare('SELECT r2_key FROM files WHERE id = ?').bind(fileId).first<{ r2_key: string }>();
+    if (f) { await E.FILES.delete(f.r2_key); await E.DB.prepare('DELETE FROM files WHERE id = ?').bind(fileId).run(); }
+  }
+}
+const parseFiles = (v: FormDataEntryValue | null) => { try { return (JSON.parse(String(v || '[]')) as { id: number }[]).filter((f) => Number.isInteger(f.id)); } catch { return []; } };
+
+let error = '';
+if (await adminPost(Astro.request)) {
+  const fd = await Astro.request.formData();
+  const action = String(fd.get('action'));
+  if (action === 'save') {
+    const title = String(fd.get('title') ?? '').trim().slice(0, 140);
+    const date = fromDay(String(fd.get('date') ?? ''));
+    const summary = String(fd.get('summary') ?? '').trim().slice(0, 8000) || null;
+    const due = fromDay(String(fd.get('due') ?? ''));
+    if (!title || !date) error = 'Please add a title and the lesson date.';
+    else {
+      let lid = l?.id ?? 0;
+      if (isNew) {
+        lid = (await E.DB.prepare('INSERT INTO private_lessons (user_id, lesson_date, title, summary, homework_due) VALUES (?, ?, ?, ?, ?) RETURNING id').bind(id, date, title, summary, due).first<{ id: number }>())!.id;
+        let pos = 0;
+        for (const f of parseFiles(fd.get('materials'))) await E.DB.prepare("INSERT OR IGNORE INTO private_lesson_files (lesson_id, file_id, role, position) VALUES (?, ?, 'material', ?)").bind(lid, f.id, pos++).run();
+        for (const f of parseFiles(fd.get('homework'))) await E.DB.prepare("INSERT OR IGNORE INTO private_lesson_files (lesson_id, file_id, role, position) VALUES (?, ?, 'homework', ?)").bind(lid, f.id, pos++).run();
+      } else {
+        await E.DB.prepare('UPDATE private_lessons SET lesson_date = ?, title = ?, summary = ?, homework_due = ?, updated_at = unixepoch() WHERE id = ?').bind(date, title, summary, due, lid).run();
+      }
+      let msg = isNew ? 'Lesson page created' : 'Saved';
+      if (fd.get('notify')) {
+        const ok = await mailStudentLesson(u.email, (await getLesson(lid))!);
+        msg += ok ? ' · email sent to the student' : ' · the email wasn’t sent, please try again';
+      }
+      return here(lid, msg);
+    }
+  }
+  if (l && (action === 'add_material' || action === 'add_homework')) {
+    const role = action === 'add_material' ? 'material' : 'homework';
+    const max = (await E.DB.prepare('SELECT COALESCE(MAX(position), 0) AS m FROM private_lesson_files WHERE lesson_id = ?').bind(l.id).first<{ m: number }>())?.m ?? 0;
+    let pos = max + 1;
+    const files = parseFiles(fd.get('files'));
+    for (const f of files) await E.DB.prepare('INSERT OR IGNORE INTO private_lesson_files (lesson_id, file_id, role, position) VALUES (?, ?, ?, ?)').bind(l.id, f.id, role, pos++).run();
+    return here(l.id, files.length ? (role === 'material' ? 'Materials added' : 'Homework added') : 'Choose a file first', role === 'material' ? '#materials' : '#homework');
+  }
+  if (l && action === 'remove_file') {
+    const fid = Number(fd.get('file'));
+    await E.DB.prepare('DELETE FROM private_lesson_files WHERE lesson_id = ? AND file_id = ?').bind(l.id, fid).run();
+    await dropFileIfUnused(fid);
+    return here(l.id, 'File removed');
+  }
+  if (l && action === 'reply') {
+    const body = String(fd.get('body') ?? '').trim().slice(0, 3000);
+    if (body) {
+      await E.DB.prepare('INSERT INTO private_lesson_messages (lesson_id, user_id, body) VALUES (?, ?, ?)').bind(l.id, (await requireAdmin(Astro.request))!.id, body).run();
+      await mailStudentReply(u.email, l).catch(() => {});
+    }
+    return here(l.id, body ? 'Reply sent' : 'Write a reply first', '#questions');
+  }
+  if (l && action === 'remove_msg') {
+    await E.DB.prepare('DELETE FROM private_lesson_messages WHERE id = ? AND lesson_id = ?').bind(Number(fd.get('msg')), l.id).run();
+    return here(l.id, 'Message removed', '#questions');
+  }
+  if (l && action === 'delete' && fd.get('confirm')) {
+    const ids = [
+      ...(await E.DB.prepare('SELECT file_id FROM private_lesson_files WHERE lesson_id = ?').bind(l.id).all<{ file_id: number }>()).results,
+      ...(await E.DB.prepare('SELECT file_id FROM homework_submissions WHERE lesson_id = ?').bind(l.id).all<{ file_id: number }>()).results,
+    ];
+    await E.DB.batch([
+      E.DB.prepare('DELETE FROM private_lesson_messages WHERE lesson_id = ?').bind(l.id),
+      E.DB.prepare('DELETE FROM homework_submissions WHERE lesson_id = ?').bind(l.id),
+      E.DB.prepare('DELETE FROM private_lesson_files WHERE lesson_id = ?').bind(l.id),
+      E.DB.prepare('DELETE FROM private_lessons WHERE id = ?').bind(l.id),
+    ]);
+    for (const f of ids) await dropFileIfUnused(f.file_id);
+    return Astro.redirect(`/admin/students/${id}/?ok=${encodeURIComponent('Lesson page deleted')}`);
+  }
+}
+
+const files = l ? await lessonFiles(l.id) : [];
+const mats = files.filter((f) => f.role === 'material'), hw = files.filter((f) => f.role === 'homework');
+const hands = l ? await handIns(l.id) : [];
+const msgs = l ? await messages(l.id) : [];
+// Opening the lesson here counts as reading the student's questions and hand-ins.
+if (l) await E.DB.batch([
+  E.DB.prepare('UPDATE homework_submissions SET seen_at = unixepoch() WHERE lesson_id = ? AND seen_at IS NULL').bind(l.id),
+  E.DB.prepare('UPDATE private_lesson_messages SET seen_at = unixepoch() WHERE lesson_id = ? AND seen_at IS NULL AND user_id = ?').bind(l.id, id),
+]);
+const today = isoDay(Math.floor(Date.now() / 1000));
+const who = u.name || u.email;
+const timeOf = (t: number) => new Date(t * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon' });
+---
+<Admin title={l ? l.title : 'New lesson'} active="Students">
+  <a href={`/admin/students/${id}/`} class="text-[15px] font-semibold">← {who}</a>
+  <h1 class="h-display mt-4 break-words text-[30px] lg:text-[40px]">{l ? l.title : 'New lesson page'}</h1>
+  <p class="text-[14px] text-ink-muted">{l ? `${dayParts(l.lesson_date).long} · only ${who} can see this page` : `For ${who}. You can add materials and homework now or later.`}</p>
+  {error && <p class="mt-4 rounded-[16px] bg-red-600/10 px-4 py-3 font-semibold text-red-700">{error}</p>}
+
+  <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div class="min-w-0 space-y-6">
+      <form method="post" class="a-card space-y-4 p-6 sm:p-7">
+        <input type="hidden" name="action" value="save" />
+        <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_190px]">
+          <div><label class="a-label" for="ti">Title</label><input id="ti" name="title" required maxlength="140" value={l?.title ?? ''} class="a-field" placeholder="e.g. Lição 2 — Ser e estar" /></div>
+          <div><label class="a-label" for="dt">Lesson date</label><input id="dt" name="date" type="date" required value={l ? isoDay(l.lesson_date) : today} class="a-field" /></div>
+        </div>
+        <div>
+          <label class="a-label" for="sm">Summary</label>
+          <textarea id="sm" name="summary" maxlength="8000" class="a-field !min-h-[170px]" placeholder={'What we did today, things to remember, what comes next.\n\nTip: start a line with "- " for a list, **bold**, *italic*.'}>{l?.summary ?? ''}</textarea>
+        </div>
+        <div class="max-w-[260px]"><label class="a-label" for="du">Homework due <span class="font-normal text-ink-muted">(optional)</span></label><input id="du" name="due" type="date" value={isoDay(l?.homework_due ?? null)} class="a-field" /></div>
+        {isNew && (
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div><p class="a-label">Materials</p><Uploader to="private" name="materials" multiple label="Choose files" /></div>
+            <div><p class="a-label">Homework (exercises)</p><Uploader to="private" name="homework" multiple label="Choose files" /></div>
+          </div>
+        )}
+        <label class="flex items-start gap-3 text-[15px]"><input type="checkbox" name="notify" checked={isNew} class="mt-1 h-5 w-5 accent-[#1A4734]" />Email {u.name ? u.name.split(/\s+/)[0] : 'the student'} a link to this lesson</label>
+        <button class="btn btn-green" type="submit">{isNew ? 'Create lesson page' : 'Save'}</button>
+      </form>
+
+      {l && (
+        <>
+          <section id="materials" class="a-card overflow-hidden">
+            <div class="p-6 sm:p-7">
+              <h2 class="font-display text-[22px]">Materials <span class="text-[15px] text-ink-muted">{mats.length}</span></h2>
+              <p class="mt-1 text-[14px] text-ink-muted">Lesson notes, vocabulary, audio. The student can download them.</p>
+              <form method="post" class="mt-4 space-y-3"><input type="hidden" name="action" value="add_material" /><Uploader to="private" name="files" multiple label="Add materials" autosubmit /></form>
+            </div>
+            <ul class="divide-y divide-green-900/12 border-t border-green-900/12">
+              {mats.map((f) => (
+                <li class="flex flex-wrap items-center gap-4 px-6 py-3.5 sm:px-7">
+                  <FileIcon type={f.kind} name={f.name} size={34} />
+                  <span class="min-w-0 flex-1 basis-[180px]"><b class="block break-words">{f.name}</b><span class="text-[13px] text-ink-muted">{fmtSize(f.size)} · {f.opened_at ? `✓ Opened ${ptDate(f.opened_at, false)}` : 'Not opened yet'}</span></span>
+                  <a href={`/api/files/${f.id}`} class="text-[14px] font-semibold underline underline-offset-4">Download</a>
+                  <form method="post" onsubmit="return confirm('Remove this file from the lesson?')"><input type="hidden" name="action" value="remove_file" /><input type="hidden" name="file" value={f.id} /><button class="text-[14px] font-semibold text-red-600 underline underline-offset-4">Remove</button></form>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section id="homework" class="a-card overflow-hidden">
+            <div class="p-6 sm:p-7">
+              <h2 class="font-display text-[22px]">Homework (TPC)</h2>
+              <p class="mt-1 text-[14px] text-ink-muted">{l.homework_due ? `Due ${dayParts(l.homework_due).short}. ` : ''}The exercises to download. The student hands in their work on the lesson page.</p>
+              <form method="post" class="mt-4"><input type="hidden" name="action" value="add_homework" /><Uploader to="private" name="files" multiple label="Add exercises" autosubmit /></form>
+            </div>
+            {hw.length > 0 && (
+              <ul class="divide-y divide-green-900/12 border-t border-green-900/12">
+                {hw.map((f) => (
+                  <li class="flex flex-wrap items-center gap-4 px-6 py-3.5 sm:px-7">
+                    <FileIcon type={f.kind} name={f.name} size={34} />
+                    <span class="min-w-0 flex-1 basis-[180px]"><b class="block break-words">{f.name}</b><span class="text-[13px] text-ink-muted">{fmtSize(f.size)} · {f.opened_at ? `✓ Downloaded ${ptDate(f.opened_at, false)}` : 'Not downloaded yet'}</span></span>
+                    <a href={`/api/files/${f.id}`} class="text-[14px] font-semibold underline underline-offset-4">Download</a>
+                    <form method="post" onsubmit="return confirm('Remove this file from the lesson?')"><input type="hidden" name="action" value="remove_file" /><input type="hidden" name="file" value={f.id} /><button class="text-[14px] font-semibold text-red-600 underline underline-offset-4">Remove</button></form>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div class="border-t border-green-900/12 p-6 sm:p-7">
+              <h3 class="font-semibold">Handed in by the student</h3>
+              {hands.length === 0 ? <p class="mt-1 text-[14px] text-ink-muted">Nothing yet.</p> : (
+                <ul class="mt-3 space-y-2">
+                  {hands.map((h) => (
+                    <li class="flex flex-wrap items-center gap-3 rounded-[16px] bg-white/60 px-4 py-3">
+                      <FileIcon type={h.kind} name={h.name} size={30} />
+                      <span class="min-w-0 flex-1 basis-[180px]"><b class="block break-words">{h.name}</b><span class="text-[13px] text-ink-muted">Handed in {ptDate(h.created_at)} · {fmtSize(h.size)}</span></span>
+                      {!h.seen_at && <span class="a-tag bg-yellow-300">New</span>}
+                      <a href={`/api/files/${h.file_id}`} class="text-[14px] font-semibold underline underline-offset-4">Download</a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+
+          <section id="questions" class="a-card p-6 sm:p-7">
+            <h2 class="font-display text-[22px]">Questions & comments <span class="text-[15px] text-ink-muted">{msgs.length}</span></h2>
+            {msgs.length === 0 && <p class="mt-1 text-[14px] text-ink-muted">No messages yet. The student can ask questions under the lesson.</p>}
+            <ul class="mt-4 space-y-3">
+              {msgs.map((m) => (
+                <li class:list={['flex flex-col', m.is_admin ? 'items-end' : 'items-start']}>
+                  <span class="text-[12px] text-ink-muted"><b class="text-ink">{m.is_admin ? 'You' : who}</b> · {ptDate(m.created_at, false)}, {timeOf(m.created_at)}</span>
+                  <p class:list={['mt-1 max-w-[85%] whitespace-pre-line break-words rounded-[18px] px-4 py-2.5 text-[15px]', m.is_admin ? 'bg-green-900 text-cream-50' : 'bg-yellow-300']}>{m.body}</p>
+                  <form method="post" onsubmit="return confirm('Remove this message?')"><input type="hidden" name="action" value="remove_msg" /><input type="hidden" name="msg" value={m.id} /><button class="mt-1 text-[12px] text-ink-muted underline">Remove</button></form>
+                </li>
+              ))}
+            </ul>
+            <form method="post" class="mt-4 space-y-3">
+              <input type="hidden" name="action" value="reply" />
+              <label class="a-label" for="rp">{msgs.length ? 'Reply' : 'Write a message'}</label>
+              <textarea id="rp" name="body" maxlength="3000" required class="a-field !min-h-[90px]" placeholder="The student gets an email with a link."></textarea>
+              <button class="btn btn-green">Send</button>
+            </form>
+          </section>
+        </>
+      )}
+    </div>
+
+    <aside class="space-y-6">
+      {l && (
+        <section class="a-card p-6">
+          <h2 class="font-display text-[20px]">Student view</h2>
+          <p class="mt-1 text-[14px] text-ink-muted">This is the page {u.name ? u.name.split(/\s+/)[0] : 'the student'} sees in the "Lessons" tab.</p>
+          <a href={`/student/lessons/${l.id}/`} target="_blank" rel="noopener" class="btn a-btn-line mt-4 w-full">Preview ↗</a>
+        </section>
+      )}
+      <section class="a-card p-6">
+        <h2 class="font-display text-[20px]">How it works</h2>
+        <ul class="mt-2 list-disc space-y-1.5 pl-5 text-[14px]">
+          <li>Create one page after each lesson.</li>
+          <li>Add the materials and the homework exercises.</li>
+          <li>The student downloads, hands in their work (PDF, Word or a photo) and can ask you questions.</li>
+          <li>You get an email for each hand-in and question.</li>
+        </ul>
+      </section>
+      {l && (
+        <details class="a-card p-6">
+          <summary class="cursor-pointer font-semibold text-red-600">Delete this lesson page</summary>
+          <form method="post" class="mt-4 space-y-3">
+            <input type="hidden" name="action" value="delete" />
+            <p class="text-[14px]">Deletes the page, its files, the hand-ins and the messages. This can’t be undone.</p>
+            <label class="flex items-start gap-3 text-[14px]"><input type="checkbox" name="confirm" required class="mt-0.5 h-5 w-5 accent-[#C1272D]" />Yes, delete it</label>
+            <button class="btn w-full bg-red-600 text-white">Delete for good</button>
+          </form>
+        </details>
+      )}
+    </aside>
+  </div>
+</Admin>

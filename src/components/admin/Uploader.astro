@@ -22,8 +22,8 @@ const { to, name, accept = '', multiple = false, label = 'Choose file', autosubm
       x.open('PUT', `/api/admin/upload?to=${to}&name=${encodeURIComponent(file.name)}`);
       x.setRequestHeader('content-type', file.type || 'application/octet-stream');
       x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
-      x.onload = () => { try { const d = JSON.parse(x.responseText); x.status < 300 ? resolve(d) : reject(d.error || 'erro'); } catch { reject('erro'); } };
-      x.onerror = () => reject('rede');
+      x.onload = () => { try { const d = JSON.parse(x.responseText); x.status < 300 ? resolve(d) : reject(d.error || 'error'); } catch { reject('error'); } };
+      x.onerror = () => reject('network');
       x.send(file);
     });
   }
@@ -32,7 +32,7 @@ const { to, name, accept = '', multiple = false, label = 'Choose file', autosubm
   async function uploadBig(file: File, onProgress: (p: number) => void): Promise<Out> {
     const type = file.type || 'application/octet-stream';
     const c = await fetch(`/api/admin/upload?mp=create&name=${encodeURIComponent(file.name)}&size=${file.size}&type=${encodeURIComponent(type)}`, { method: 'POST' });
-    const start = await c.json(); if (!c.ok) throw start.error || 'erro';
+    const start = await c.json(); if (!c.ok) throw start.error || 'error';
     const parts: { partNumber: number; etag: string }[] = [];
     const total = Math.ceil(file.size / PART);
     try {
@@ -45,22 +45,22 @@ const { to, name, accept = '', multiple = false, label = 'Choose file', autosubm
               const x = new XMLHttpRequest();
               x.open('PUT', `/api/admin/upload?mp=part&key=${encodeURIComponent(start.key)}&uploadId=${encodeURIComponent(start.uploadId)}&n=${n}`);
               x.upload.onprogress = (e) => e.lengthComputable && onProgress(((n - 1) * PART + e.loaded) / file.size);
-              x.onload = () => { try { const d = JSON.parse(x.responseText); x.status < 300 ? res(d) : rej(d.error || 'erro'); } catch { rej('erro'); } };
-              x.onerror = () => rej('rede'); x.send(blob);
+              x.onload = () => { try { const d = JSON.parse(x.responseText); x.status < 300 ? res(d) : rej(d.error || 'error'); } catch { rej('error'); } };
+              x.onerror = () => rej('network'); x.send(blob);
             });
           } catch (e) { if (++tries >= 3) throw e; await new Promise((w) => setTimeout(w, 1500 * tries)); }
         }
         parts.push(r as { partNumber: number; etag: string });
       }
       const done = await fetch('/api/admin/upload?mp=complete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: start.key, uploadId: start.uploadId, parts, size: file.size }) });
-      const d = await done.json(); if (!done.ok) throw d.error || 'erro';
+      const d = await done.json(); if (!done.ok) throw d.error || 'error';
       onProgress(1); return d;
     } catch (e) {
       fetch('/api/admin/upload?mp=abort', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: start.key, uploadId: start.uploadId }) });
       throw e;
     }
   }
-  const MSG: Record<string, string> = { too_big: 'File too big (max 95 MB).', type: 'This file type isn’t accepted here.', rede: 'No connection. Please try again.' };
+  const MSG: Record<string, string> = { too_big: 'File too big (max 95 MB).', type: 'This file type isn’t accepted here.', network: 'No connection. Please try again.' };
   document.querySelectorAll<HTMLElement>('.uploader').forEach((box) => {
     const input = box.querySelector<HTMLInputElement>('input[type=file]')!, out = box.querySelector<HTMLInputElement>('.up-out')!;
     const list = box.querySelector('.up-list')!, drop = box.querySelector<HTMLElement>('.up-drop')!;

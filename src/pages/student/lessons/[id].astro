@@ -1,0 +1,262 @@
+---
+// One 1-1 lesson page, from Inês's design: summary, 01 Materials, 02 TPC (download + hand in), 03 Questions & comments,
+// and a "This lesson" checklist on the side.
+import Student from '../../../layouts/Student.astro';
+import FileIcon from '../../../components/FileIcon.astro';
+import { E, currentUser } from '../../../lib/server';
+import { fmtSize } from '../../../lib/student';
+import { getLesson, lessonFiles, handIns, messages, canSee, dayParts, md, HAND_FILES } from '../../../lib/private';
+export const prerender = false;
+
+const lid = Number(Astro.params.id);
+const user = await currentUser(Astro.request);
+if (!user) return Astro.redirect(`/sign-in/?next=/student/lessons/${lid}/`);
+const l = await getLesson(lid);
+if (!l || !canSee(user, l)) return Astro.redirect('/student/lessons/');
+const preview = l.user_id !== user.id;
+const [files, hands, msgs] = await Promise.all([lessonFiles(l.id), handIns(l.id), messages(l.id)]);
+const mats = files.filter((f) => f.role === 'material'), hw = files.filter((f) => f.role === 'homework');
+if (!preview) await E.DB.prepare('UPDATE private_lesson_messages SET seen_at = unixepoch() WHERE lesson_id = ? AND seen_at IS NULL AND user_id != ?').bind(l.id, user.id).run();
+
+const d = dayParts(l.lesson_date);
+const due = l.homework_due ? dayParts(l.homework_due) : null;
+const hasHw = hw.length > 0 || !!l.homework_due;
+const opened = (fs: typeof files) => fs.length > 0 && fs.every((f) => f.opened_at);
+const steps = [
+  ...(mats.length ? [{ label: mats.length === 1 ? 'Open the material' : `Open the ${mats.length} materials`, done: opened(mats), href: '#materials' }] : []),
+  ...(hw.length ? [{ label: 'Download the exercises', done: opened(hw), href: '#homework' }] : []),
+  ...(hasHw ? [{ label: 'Hand in your TPC', done: hands.length > 0, href: '#homework', sub: due ? `Due ${due.short}` : '' }] : []),
+];
+const doneN = steps.filter((s) => s.done).length;
+const last = msgs.at(-1);
+const waiting = !!last && !last.is_admin;
+const dateOf = (t: number) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Lisbon' });
+const fileSub = (f: { opened_at: number | null; size: number }) => `${f.opened_at ? '✓ Downloaded · ' : ''}${fmtSize(f.size)}`;
+---
+<Student title={l.title} tab="Lessons" user={user} compact>
+  {preview && <p class="mb-5 rounded-[16px] bg-yellow-300 px-4 py-3 text-[15px]"><b>Preview:</b> this is what your student sees. Hand-ins and questions are turned off here. <a class="font-semibold underline" href={`/admin/students/${l.user_id}/lessons/${l.id}/`}>Back to the editor</a></p>}
+  <a href="/student/lessons/" class="inline-flex items-center gap-1.5 text-[15px] font-semibold underline underline-offset-4">← All lessons</a>
+
+  <div class="mt-5 grid gap-8 lg:grid-cols-[minmax(0,1fr)_330px] lg:gap-10">
+    <div class="min-w-0">
+      <!-- Lesson card -->
+      <header class="ls-hero relative overflow-hidden rounded-[28px] bg-green-900 p-6 text-cream-50 shadow-[0_22px_44px_-26px_rgb(26_71_52/.7)] sm:p-8">
+        <div class="relative z-10 flex items-start gap-4 sm:gap-6">
+          <span class="grid h-[70px] w-[62px] shrink-0 place-items-center rounded-[14px] bg-yellow-300 py-1.5 text-center leading-none text-green-900 sm:h-[86px] sm:w-[76px]">
+            <span class="text-[11px] font-semibold uppercase sm:text-[12px]">{d.dow}</span><b class="font-display text-[26px] sm:text-[34px]">{d.day}</b><span class="text-[11px] font-semibold uppercase sm:text-[12px]">{d.mon}</span>
+          </span>
+          <div class="min-w-0">
+            <p class="kicker text-yellow-300">{d.long}</p>
+            <h1 class="h-display mt-2 break-words text-[24px] uppercase leading-[1.1] text-yellow-300 sm:text-[34px] lg:text-[38px]">{l.title}</h1>
+          </div>
+        </div>
+        {(mats.length > 0 || hasHw || msgs.length > 0) && (
+          <div class="relative z-10 mt-6 flex flex-wrap gap-2 border-t border-cream-50/20 pt-5 text-[13px]">
+            {mats.length > 0 && <a href="#materials" class="ls-chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg> {mats.length} {mats.length === 1 ? 'material' : 'materials'}</a>}
+            {hasHw && <a href="#homework" class:list={['ls-chip', !hands.length && 'ls-chip-due']}>{hands.length ? '✓ TPC handed in' : `TPC${due ? ` due ${due.short}` : ' to do'}`}</a>}
+            {msgs.length > 0 && <a href="#questions" class="ls-chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg> {msgs.length} {msgs.length === 1 ? 'message' : 'messages'}</a>}
+          </div>
+        )}
+      </header>
+
+      {l.summary && (
+        <section class="mt-6 rounded-[24px] bg-paper p-6 shadow-[0_14px_32px_-24px_rgb(26_71_52/.45)] sm:p-7">
+          <div class="border-l-[3px] border-sage-600 pl-5">
+            <p class="kicker text-ink-muted">Summary</p>
+            <div class="ls-body mt-2" set:html={md(l.summary)} />
+          </div>
+        </section>
+      )}
+
+      {mats.length > 0 && (
+        <section id="materials" class="mt-10 scroll-mt-24">
+          <div class="flex flex-wrap items-end justify-between gap-3 border-b border-green-900/20 pb-3">
+            <h2 class="flex items-baseline gap-3"><span class="font-display text-[26px] font-light text-sage-600">01</span><span class="font-display text-[20px]">Materials</span></h2>
+            {mats.length > 1 && <button type="button" class="dl-all inline-flex items-center gap-1.5 text-[14px] font-semibold underline underline-offset-4" data-ids={mats.map((f) => f.id).join(',')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg> Download all ({mats.length} files)</button>}
+          </div>
+          <ul class="mt-4 grid gap-3 sm:grid-cols-2">
+            {mats.map((f) => (
+              <li class="ls-file"><FileIcon type={f.kind} name={f.name} size={40} /><span class="min-w-0 flex-1"><b class="block break-words text-[15px]">{f.name}</b><span class="ls-sub text-[13px] text-ink-muted">{fileSub(f)}</span></span><a href={`/api/files/${f.id}`} data-dl class="ls-dl" aria-label={`Download ${f.name}`}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {hasHw && (
+        <section id="homework" class="mt-10 scroll-mt-24">
+          <div class="flex flex-wrap items-end justify-between gap-3 border-b border-green-900/20 pb-3">
+            <h2 class="flex flex-wrap items-baseline gap-x-3"><span class="font-display text-[26px] font-light text-sage-600">02</span><span class="font-display text-[20px]">TPC</span><span class="text-[17px] text-ink-muted">· trabalhos para casa</span></h2>
+            {hands.length > 0 ? <span class="rounded-full bg-green-900 px-3 py-1 text-[13px] font-semibold text-cream-50">✓ Handed in</span> : due && <span class="rounded-full bg-yellow-300 px-3 py-1 text-[13px] font-semibold">Due {due.short}</span>}
+          </div>
+          <ol class="ls-steps mt-5">
+            {hw.length > 0 && (
+              <li>
+                <span class:list={['ls-dot', opened(hw) && 'on']}>{opened(hw) ? '✓' : '1'}</span>
+                <h3 class="font-semibold">Download the exercises</h3>
+                <ul class="mt-3 space-y-3">
+                  {hw.map((f) => (
+                    <li class="ls-file"><FileIcon type={f.kind} name={f.name} size={40} /><span class="min-w-0 flex-1"><b class="block break-words text-[15px]">{f.name}</b><span class="ls-sub text-[13px] text-ink-muted">{fileSub(f)}</span></span><a href={`/api/files/${f.id}`} data-dl class="ls-dl" aria-label={`Download ${f.name}`}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a></li>
+                  ))}
+                </ul>
+              </li>
+            )}
+            <li>
+              <span class:list={['ls-dot', hands.length > 0 && 'on']}>{hands.length ? '✓' : hw.length ? '2' : '1'}</span>
+              <h3 class="font-semibold">Hand in your work</h3>
+              <ul class="hand-list mt-3 space-y-3">
+                {hands.map((h) => (
+                  <li class="ls-file" data-hid={h.id}>
+                    <FileIcon type={h.kind} name={h.name} size={40} />
+                    <span class="min-w-0 flex-1"><b class="block break-words text-[15px]">{h.name}</b><span class="text-[13px] text-ink-muted">Handed in {dateOf(h.created_at)} · {fmtSize(h.size)}</span></span>
+                    <a href={`/api/files/${h.file_id}`} class="ls-dl" aria-label={`Download ${h.name}`}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a>
+                    {!preview && <button type="button" class="ls-dl hand-del" aria-label={`Remove ${h.name}`}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>}
+                  </li>
+                ))}
+              </ul>
+              {hands.length < HAND_FILES && (
+                <div class="hand-drop mt-3" data-lesson={l.id} data-left={HAND_FILES - hands.length} data-off={preview ? '1' : ''}>
+                  <label class="flex cursor-pointer flex-col items-center gap-1.5 rounded-[22px] border-[1.5px] border-dashed border-green-900/35 bg-paper px-5 py-8 text-center hover:border-green-900">
+                    <input type="file" class="sr-only" multiple accept=".pdf,.doc,.docx,.odt,.rtf,.txt,.pages,.jpg,.jpeg,.png,.heic,.m4a,.mp3" disabled={preview} />
+                    <span class="grid h-10 w-10 place-items-center rounded-full bg-yellow-300 " aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg></span>
+                    <b class="mt-1 text-[15px]">{hands.length ? 'Hand in another file' : 'Hand in your work'}</b>
+                    <span class="text-[13px] text-ink-muted">PDF, Word or a photo · up to 10 MB each · {HAND_FILES - hands.length} of {HAND_FILES} available</span>
+                    <span class="btn btn-green mt-3 !min-h-[44px] !px-5 text-[15px]">Choose files</span>
+                  </label>
+                  <p class="hand-msg mt-2 text-[14px] font-semibold" role="status" aria-live="polite"></p>
+                </div>
+              )}
+            </li>
+          </ol>
+        </section>
+      )}
+
+      <section id="questions" class="mt-10 scroll-mt-24">
+        <div class="border-b border-green-900/20 pb-3">
+          <h2 class="flex items-baseline gap-3"><span class="font-display text-[26px] font-light text-sage-600">{hasHw ? '03' : mats.length ? '02' : '01'}</span><span class="font-display text-[20px]">Questions & comments</span></h2>
+        </div>
+        <ul class="mt-5 space-y-4">
+          {msgs.map((m) => {
+            const mine = m.user_id === l.user_id;
+            return (
+              <li class:list={['flex flex-col', mine ? 'items-end' : 'items-start']}>
+                <span class="text-[12px] text-ink-muted"><b class="text-green-900">{mine ? (preview ? 'Student' : 'You') : 'Inês'}</b> · {dateOf(m.created_at)}</span>
+                <p class:list={['mt-1 max-w-[85%] whitespace-pre-line break-words rounded-[18px] px-4 py-2.5 text-[15px]', mine ? 'bg-yellow-300' : 'bg-green-900 text-cream-50']}>{m.body}</p>
+              </li>
+            );
+          })}
+        </ul>
+        {waiting && <p class="mt-4 flex items-center gap-2 text-[14px] text-ink-muted"><span class="grid h-7 w-7 place-items-center rounded-full border border-green-900/30" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span>Waiting for a reply · it will appear here</p>}
+        <form class="ask mt-5" data-lesson={l.id}>
+          <label for="ask" class="text-[15px] font-semibold">Ask a question</label>
+          <div class="mt-2 rounded-[22px] border-[1.5px] border-green-900 bg-paper p-3 focus-within:shadow-[0_0_0_3px_rgb(109_135_75/.35)]">
+            <textarea id="ask" name="body" required maxlength="3000" rows="3" class="w-full resize-y bg-transparent px-2 py-1 text-[16px] outline-none" placeholder={'e.g. In exercise 2, why is it “estou” and not “sou”?'} disabled={preview}></textarea>
+            <div class="flex items-center justify-between gap-3 px-2 pt-1">
+              <span class="text-[13px] text-ink-muted">I'll reply on this page.</span>
+              <button class="btn btn-green !min-h-[42px] !px-5 text-[15px]" disabled={preview}>Send <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 20 4l-6 16-3-7z"/></svg></button>
+            </div>
+          </div>
+          <p class="ask-msg mt-2 text-[14px] font-semibold text-red-600" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+    </div>
+
+    <aside class="space-y-5 lg:sticky lg:top-6 lg:self-start">
+      {steps.length > 0 && (
+        <div class="rounded-[var(--radius-card)] bg-paper p-6 shadow-[0_14px_32px_-24px_rgb(26_71_52/.45)]">
+          <div class="flex items-baseline justify-between gap-3"><h2 class="h-display text-[20px]">This lesson</h2><span class="text-[13px] text-ink-muted">{doneN} of {steps.length} done</span></div>
+          <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-green-900/12"><div class="h-full rounded-full bg-sage-600" style={`width:${Math.round((doneN / steps.length) * 100)}%`}></div></div>
+          <ul class="mt-4 space-y-3">
+            {steps.map((s) => (
+              <li><a href={s.href} class="flex items-start gap-3 text-[15px]"><span class:list={['ls-tick', s.done && 'on']} aria-hidden="true">{s.done ? '✓' : ''}</span><span>{s.label}{s.sub && <span class="block text-[13px] text-ink-muted">{s.sub}</span>}<span class="sr-only">{s.done ? ' (done)' : ' (to do)'}</span></span></a></li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div class="rounded-[var(--radius-card)] bg-yellow-300 p-6">
+        <h2 class="h-display text-[22px]">Your lessons</h2>
+        <p class="mt-2 text-[15px]">Book your next lesson or change a time through the booking page.</p>
+        <a href="/lessons/" class="btn btn-green mt-4 w-full">Book a lesson</a>
+      </div>
+      <div class="rounded-[var(--radius-card)] border border-green-900/20 p-6">
+        <p class="font-semibold">Something missing?</p>
+        <p class="mt-2 text-[15px]">Write to me at <a href="mailto:olivia@inportuguese.com" class="underline underline-offset-4">olivia@inportuguese.com</a> and I'll sort it out.</p>
+      </div>
+    </aside>
+  </div>
+</Student>
+<style>
+  .ls-hero::before, .ls-hero::after { content: ""; position: absolute; border-radius: 50%; pointer-events: none; }
+  .ls-hero::before { right: -120px; bottom: -150px; width: 460px; height: 300px; background: radial-gradient(closest-side, rgb(126 163 87 / .5), transparent); }
+  .ls-hero::after { right: -40px; top: -90px; width: 300px; height: 220px; border: 1.5px solid rgb(126 163 87 / .35); }
+  .ls-chip { display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px; border: 1px solid rgb(254 245 203 / .35); padding: .35rem .8rem; font-weight: 500; white-space: nowrap; }
+  .ls-chip:hover { background: rgb(254 245 203 / .1); }
+  .ls-chip-due { border: 0; background: var(--color-yellow-300); color: var(--color-green-900); font-weight: 600; }
+  .ls-body :global(p) { margin-top: .8em; font-size: 16px; line-height: 1.65; }
+  .ls-body :global(p:first-child) { margin-top: 0; }
+  .ls-body :global(ul) { margin-top: .8em; padding-left: 1.2em; list-style: disc; font-size: 16px; line-height: 1.65; }
+  .ls-file { display: flex; align-items: center; gap: .9rem; border-radius: 18px; background: var(--color-paper); padding: .8rem .9rem .8rem 1rem; box-shadow: 0 10px 24px -20px rgb(26 71 52 / .5); }
+  .ls-dl { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 999px; border: 1.5px solid var(--color-green-900); font-size: 17px; line-height: 1; }
+  @media (max-width: 639px) { .ls-dl { width: 36px; height: 36px; } .ls-file { gap: .7rem; padding: .75rem; } }
+  .ls-dl:hover { background: var(--color-green-900); color: var(--color-cream-50); }
+  .ls-steps { position: relative; }
+  .ls-steps > li { position: relative; padding-left: 2.6rem; padding-bottom: 1.6rem; }
+  .ls-steps > li:last-child { padding-bottom: 0; }
+  .ls-steps > li::before { content: ""; position: absolute; left: 13px; top: 30px; bottom: 4px; width: 1.5px; background: rgb(26 71 52 / .18); }
+  .ls-steps > li:last-child::before { display: none; }
+  .ls-dot { position: absolute; left: 0; top: -2px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; border: 1.5px solid var(--color-green-900); font-size: 13px; font-weight: 700; background: var(--color-cream-50); }
+  .ls-dot.on { background: var(--color-green-900); color: var(--color-cream-50); }
+  .ls-tick { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: 999px; border: 1.5px solid rgb(26 71 52 / .4); font-size: 12px; font-weight: 700; }
+  .ls-tick.on { border-color: var(--color-green-900); background: var(--color-green-900); color: var(--color-cream-50); }
+  .hand-drop.drag label { border-color: var(--color-green-900); background: #fff; }
+</style>
+<script>
+  // Download all: one file after another (browsers allow this when it starts from a click).
+  document.querySelector<HTMLButtonElement>('.dl-all')?.addEventListener('click', (e) => {
+    const ids = (e.currentTarget as HTMLElement).dataset.ids!.split(',');
+    ids.forEach((id, i) => setTimeout(() => { const f = document.createElement('iframe'); f.hidden = true; f.src = `/api/files/${id}`; document.body.append(f); setTimeout(() => f.remove(), 60000); }, i * 900));
+    document.querySelectorAll('#materials .ls-sub').forEach((s) => { if (!s.textContent!.startsWith('✓')) s.textContent = '✓ Downloaded · ' + s.textContent; });
+  });
+  // Mark a file as downloaded right away.
+  document.querySelectorAll<HTMLAnchorElement>('a[data-dl]').forEach((a) => a.addEventListener('click', () => {
+    const s = a.parentElement?.querySelector('.ls-sub'); if (s && !s.textContent!.startsWith('✓')) s.textContent = '✓ Downloaded · ' + s.textContent;
+  }));
+
+  // Hand in homework
+  const drop = document.querySelector<HTMLElement>('.hand-drop');
+  if (drop && !drop.dataset.off) {
+    const input = drop.querySelector<HTMLInputElement>('input[type=file]')!, msg = drop.querySelector<HTMLElement>('.hand-msg')!;
+    const ERR: Record<string, string> = { too_big: 'That file is over 10 MB.', type: 'Please hand in a PDF, Word document or photo.', too_many: 'You can hand in up to 5 files.', slow_down: 'Too many uploads. Please wait a little.', signed_out: 'Please sign in again.' };
+    const send = async (files: File[]) => {
+      const left = Number(drop.dataset.left);
+      if (files.length > left) { msg.className = 'hand-msg mt-2 text-[14px] font-semibold text-red-600'; msg.textContent = `You can add ${left} more ${left === 1 ? 'file' : 'files'}.`; return; }
+      msg.className = 'hand-msg mt-2 text-[14px] font-semibold';
+      for (const [i, f] of files.entries()) {
+        msg.textContent = `Uploading ${f.name}${files.length > 1 ? ` (${i + 1} of ${files.length})` : ''}…`;
+        const r = await fetch(`/api/lessons/handin?lesson=${drop.dataset.lesson}&name=${encodeURIComponent(f.name)}`, { method: 'PUT', body: f, headers: { 'content-type': f.type || 'application/octet-stream' } }).catch(() => null);
+        if (!r || !r.ok) { const d = r ? await r.json().catch(() => ({})) : {}; msg.className = 'hand-msg mt-2 text-[14px] font-semibold text-red-600'; msg.textContent = `${f.name}: ${ERR[d.error] ?? 'The upload didn’t work. Please try again.'}`; return; }
+      }
+      msg.textContent = '✓ Handed in'; location.hash = 'homework'; location.reload();
+    };
+    input.addEventListener('change', () => input.files?.length && send([...input.files]));
+    drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('drag'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+    drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('drag'); if (e.dataTransfer?.files.length) send([...e.dataTransfer.files]); });
+  }
+  document.querySelectorAll<HTMLButtonElement>('.hand-del').forEach((b) => b.addEventListener('click', async () => {
+    const li = b.closest<HTMLElement>('[data-hid]')!;
+    if (!confirm('Remove this file from your hand-in?')) return;
+    const r = await fetch('/api/lessons/handin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ remove: Number(li.dataset.hid) }) });
+    if (r.ok) { location.hash = 'homework'; location.reload(); }
+  }));
+
+  // Ask a question
+  const ask = document.querySelector<HTMLFormElement>('.ask');
+  ask?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = (ask.elements.namedItem('body') as HTMLTextAreaElement).value.trim(), out = ask.querySelector<HTMLElement>('.ask-msg')!, btn = ask.querySelector('button')!;
+    if (!body) return;
+    btn.disabled = true; out.textContent = '';
+    const r = await fetch('/api/lessons/message', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lesson: Number(ask.dataset.lesson), body }) }).catch(() => null);
+    if (r?.ok) { location.hash = 'questions'; location.reload(); } else { btn.disabled = false; out.textContent = 'Your message wasn’t sent. Please try again.'; }
+  });
+</script>

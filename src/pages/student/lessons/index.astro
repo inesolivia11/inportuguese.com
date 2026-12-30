@@ -1,0 +1,62 @@
+---
+// "Lessons" tab: one card per 1-1 lesson with Inês, newest first.
+import Student from '../../../layouts/Student.astro';
+import StudentAside from '../../../components/StudentAside.astro';
+import { currentUser } from '../../../lib/server';
+import { myLessons, dayParts } from '../../../lib/private';
+export const prerender = false;
+const user = await currentUser(Astro.request);
+if (!user) return Astro.redirect('/sign-in/?next=/student/lessons/');
+const lessons = await myLessons(user.id);
+const now = Math.floor(Date.now() / 1000);
+---
+<Student title="Lessons" tab="Lessons" user={user}>
+  <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_330px] lg:gap-12">
+    <div class="min-w-0">
+      <p class="max-w-[620px] text-[17px]">After each lesson I add a page here with a summary, the materials and your homework. Hand in your work and ask me anything under the lesson.</p>
+      {lessons.length === 0 && (
+        <div class="mt-8 grid place-items-center rounded-[var(--radius-card)] border border-dashed border-green-900/30 px-6 py-16 text-center">
+          <h2 class="h-display text-[24px]">No lessons yet</h2>
+          <p class="mt-2 max-w-[380px] text-[15px] text-ink-muted">After our first lesson, its page will appear here, and I'll email you.</p>
+          <a href="/lessons/" class="mt-5 font-semibold underline underline-offset-4">About private lessons&nbsp;→</a>
+        </div>
+      )}
+      <ul class="mt-8 space-y-4">
+        {lessons.map((l, i) => {
+          const d = dayParts(l.lesson_date);
+          const late = l.homework > 0 && !l.handed && l.homework_due && l.homework_due < now - 43200;
+          return (
+            <li>
+              <a href={`/student/lessons/${l.id}/`} class:list={['pl-card group relative flex items-start gap-4 sm:items-center overflow-hidden rounded-[26px] p-5 sm:gap-5 sm:p-6', i === 0 ? 'bg-green-900 text-cream-50' : 'border border-green-900/20 bg-paper hover:border-green-900']}>
+                <span class="relative z-10 grid h-[64px] w-[58px] shrink-0 place-items-center rounded-[14px] bg-yellow-300 py-1.5 text-center leading-none text-green-900 sm:h-[72px] sm:w-[64px]">
+                  <span class="text-[11px] font-semibold uppercase">{d.dow}</span><b class="font-display text-[24px] sm:text-[28px]">{d.day}</b><span class="text-[11px] font-semibold uppercase">{d.mon}</span>
+                </span>
+                <span class="relative z-10 min-w-0 flex-1">
+                  <span class:list={['kicker block', i === 0 ? 'text-yellow-300' : 'text-ink-muted']}>{d.long}</span>
+                  <span class:list={['h-display mt-1 block break-words text-[19px] leading-[1.12] uppercase sm:text-[24px]', i === 0 && 'text-yellow-300']}>{l.title}</span>
+                  <span class="mt-2.5 flex flex-wrap gap-2 text-[13px]">
+                    {l.materials > 0 && <span class:list={['chip', i === 0 && 'chip-dark']}>{l.materials} {l.materials === 1 ? 'material' : 'materials'}</span>}
+                    {l.homework > 0 && (l.handed ? <span class:list={['chip', i === 0 && 'chip-dark']}>✓ TPC handed in</span> : <span class:list={['chip', late ? 'chip-late' : i === 0 ? 'chip-due' : 'chip-due-light']}>TPC{l.homework_due ? ` due ${dayParts(l.homework_due).short}` : ' to do'}</span>)}
+                    {l.msgs > 0 && <span class:list={['chip', i === 0 && 'chip-dark']}>{l.msgs} {l.msgs === 1 ? 'message' : 'messages'}</span>}
+                    {l.unread > 0 && <span class="chip chip-new">{l.unread === 1 ? 'New reply' : `${l.unread} new replies`}</span>}
+                  </span>
+                </span>
+                <span class="relative z-10 hidden text-[22px] transition-transform group-hover:translate-x-1 sm:block" aria-hidden="true">→</span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+    <StudentAside />
+  </div>
+</Student>
+<style>
+  .pl-card.bg-green-900::after { content: ""; position: absolute; right: -60px; bottom: -70px; width: 320px; height: 200px; border-radius: 50%; background: radial-gradient(closest-side, rgb(126 163 87 / .45), transparent); pointer-events: none; }
+  .chip { display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px; border: 1px solid rgb(26 71 52 / .3); padding: .3rem .75rem; font-weight: 500; white-space: nowrap; }
+  .chip-dark { border-color: rgb(254 245 203 / .35); }
+  .chip-due { border: 0; background: var(--color-yellow-300); color: var(--color-green-900); font-weight: 600; }
+  .chip-due-light { border-color: var(--color-green-900); font-weight: 600; }
+  .chip-late { border: 0; background: var(--color-red-600); color: #fff; font-weight: 600; }
+  .chip-new { border: 0; background: var(--color-red-600); color: #fff; font-weight: 600; }
+</style>

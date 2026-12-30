@@ -1,14 +1,18 @@
 ---
 import Base from './Base.astro';
 import { E, type User } from '../lib/server';
-interface Props { title: string; tab?: 'My courses' | 'My purchases' | 'Shared with me' | 'Account'; user: User; compact?: boolean }
+interface Props { title: string; tab?: 'Lessons' | 'My courses' | 'My purchases' | 'Shared with me' | 'Account'; user: User; compact?: boolean }
 const { title, tab, user, compact = false } = Astro.props;
-const [{ n: bought }, { n: fresh }] = await Promise.all([
+const [{ n: bought }, { n: fresh }, { n: lessons1 }, { n: replies }] = await Promise.all([
   E.DB.prepare('SELECT COUNT(DISTINCT product_slug) AS n FROM purchases WHERE user_id = ?').bind(user.id).first<{ n: number }>().then((r) => r ?? { n: 0 }),
   E.DB.prepare('SELECT COUNT(*) AS n FROM shares WHERE user_id = ? AND downloaded_at IS NULL').bind(user.id).first<{ n: number }>().then((r) => r ?? { n: 0 }),
+  E.DB.prepare('SELECT COUNT(*) AS n FROM private_lessons WHERE user_id = ?').bind(user.id).first<{ n: number }>().then((r) => r ?? { n: 0 }),
+  E.DB.prepare('SELECT COUNT(*) AS n FROM private_lesson_messages m JOIN private_lessons l ON l.id = m.lesson_id JOIN users u ON u.id = m.user_id WHERE l.user_id = ? AND u.is_admin = 1 AND m.seen_at IS NULL').bind(user.id).first<{ n: number }>().then((r) => r ?? { n: 0 }),
 ]);
 const first = (user.name || '').trim().split(/\s+/)[0];
-const tabs = [
+// "Lessons" (1-1 lesson pages) only shows for Inês's private students.
+const tabs: { label: string; href: string; count?: string; badge?: number }[] = [
+  ...(lessons1 ? [{ label: 'Lessons', href: '/student/lessons/', badge: replies }] : []),
   { label: 'My courses', href: '/student/courses/' },
   { label: 'My purchases', href: '/student/purchases/', count: bought ? `(${bought})` : '' },
   { label: 'Shared with me', href: '/student/shared/', badge: fresh },
