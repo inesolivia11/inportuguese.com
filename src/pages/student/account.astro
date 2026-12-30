@@ -1,6 +1,7 @@
 ---
 import Student from '../../layouts/Student.astro';
 import { E, currentUser, sameOrigin } from '../../lib/server';
+import Avatar from '../../components/Avatar.astro';
 export const prerender = false;
 const user = await currentUser(Astro.request);
 if (!user) return Astro.redirect('/sign-in/?next=/student/account/');
@@ -17,6 +18,18 @@ if (Astro.request.method === 'POST' && sameOrigin(Astro.request)) {
     <div class="min-w-0 max-w-[620px] space-y-6">
       <div class="rounded-[var(--radius-card)] border border-green-900/20 bg-paper/60 p-6 sm:p-8">
         <h2 class="h-display text-[22px]">Your details</h2>
+        <div class="av-box mt-6 flex flex-wrap items-center gap-5">
+          <span class="av-pic relative"><Avatar u={user} size={84} /></span>
+          <div>
+            <p class="text-[15px] font-semibold">Profile picture</p>
+            <p class="text-[14px] text-ink-muted">Shown next to your questions and posts.</p>
+            <div class="mt-2 flex flex-wrap gap-4 text-[15px]">
+              <label class="cursor-pointer font-semibold underline underline-offset-4">{user.avatar_key ? 'Change picture' : 'Add a picture'}<input type="file" accept="image/*" class="av-in sr-only" /></label>
+              {user.avatar_key && <button type="button" class="av-del text-ink-muted underline underline-offset-4">Remove</button>}
+            </div>
+            <p class="av-msg mt-1 h-5 text-[14px] font-semibold" role="status" aria-live="polite"></p>
+          </div>
+        </div>
         <form method="post" class="mt-6 space-y-5">
           <div>
             <label for="ac-name" class="text-[15px] font-semibold">Name</label>
@@ -48,3 +61,22 @@ if (Astro.request.method === 'POST' && sameOrigin(Astro.request)) {
     </aside>
   </div>
 </Student>
+<script>
+  // Crop to a centred square and shrink to 320px before uploading, so it's quick and small.
+  const inp = document.querySelector<HTMLInputElement>('.av-in'), msg = document.querySelector<HTMLElement>('.av-msg')!;
+  inp?.addEventListener('change', async () => {
+    const f = inp.files?.[0]; if (!f) return;
+    if (!f.type.startsWith('image/')) { msg.textContent = 'Please choose a photo.'; return; }
+    msg.textContent = 'Uploading…';
+    try {
+      const bmp = await createImageBitmap(f);
+      const side = Math.min(bmp.width, bmp.height), c = document.createElement('canvas'); c.width = c.height = 320;
+      c.getContext('2d')!.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 320, 320);
+      const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), 'image/jpeg', 0.86));
+      const res = await fetch('/api/account/avatar', { method: 'PUT', body: blob, headers: { 'content-type': 'image/jpeg' } });
+      if (!res.ok) throw 0;
+      location.reload();
+    } catch { msg.textContent = 'That picture didn’t work. Please try another one.'; }
+  });
+  document.querySelector('.av-del')?.addEventListener('click', async () => { await fetch('/api/account/avatar', { method: 'DELETE' }); location.reload(); });
+</script>

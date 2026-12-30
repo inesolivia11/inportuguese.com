@@ -14,7 +14,7 @@ export const POST: APIRoute = async ({ request }) => {
     .bind(String(body.slug ?? '')).first<{ slug: string; title: string; price_cents: number; currency: string }>();
   if (!product) return json({ error: 'not_found' }, 404);
   const user = await currentUser(request);
-  if (user && (await E.DB.prepare('SELECT 1 FROM purchases WHERE user_id = ? AND product_slug = ?').bind(user.id, product.slug).first())) return json({ error: 'owned' }, 409);
+  if (user && (await E.DB.prepare('SELECT 1 FROM owned WHERE user_id = ? AND product_slug = ?').bind(user.id, product.slug).first())) return json({ error: 'owned' }, 409);
   const site = E.SITE_URL;
 
   const session = await stripe('checkout/sessions', {

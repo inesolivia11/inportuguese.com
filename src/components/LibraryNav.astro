@@ -1,0 +1,16 @@
+---
+// The Library's sections: search everything, my packs, files from Inês.
+interface Props { on: 'all' | 'packs' | 'shared'; q?: string }
+const { on, q = '' } = Astro.props;
+const items = [['all', 'Everything', '/student/library/'], ['packs', 'My packs', '/student/purchases/'], ['shared', 'Shared with me', '/student/shared/']] as const;
+---
+<div class="mb-8 flex flex-wrap items-center justify-between gap-4">
+  <nav class="flex gap-1 overflow-x-auto rounded-full bg-paper p-1 shadow-[0_8px_20px_-16px_rgb(26_71_52/.6)]" aria-label="Library">
+    {items.map(([k, l, h]) => <a href={h} aria-current={on === k ? 'page' : undefined} class:list={['whitespace-nowrap rounded-full px-4 py-2 text-[14px] font-semibold', on === k ? 'bg-green-900 text-yellow-300' : 'hover:bg-green-900/8']}>{l}</a>)}
+  </nav>
+  <form action="/student/library/" method="get" role="search" class="flex w-full items-center gap-2 rounded-full border-[1.5px] border-green-900 bg-paper py-1 pl-5 pr-1 sm:w-[340px]">
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" class="shrink-0"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <input name="q" type="search" value={q} placeholder="Search packs, files, lessons, words" aria-label="Search your library" class="min-w-0 flex-1 bg-transparent py-2 text-[15px] outline-none" />
+    <button class="btn btn-green !min-h-[38px] !px-4 text-[14px]">Search</button>
+  </form>
+</div>

@@ -1,0 +1,123 @@
+---
+// Library: everything the student has, in one place, and one search across packs, files, lessons and words.
+import Student from '../../../layouts/Student.astro';
+import LibraryNav from '../../../components/LibraryNav.astro';
+import FileIcon from '../../../components/FileIcon.astro';
+import PackCover from '../../../components/PackCover.astro';
+import { E, currentUser } from '../../../lib/server';
+import { purchasesFor, sharesFor, fmtDate, fmtSize } from '../../../lib/student';
+import { getPacks } from '../../../lib/packs';
+import { myCourses } from '../../../lib/courses';
+import { myLessons, dayParts } from '../../../lib/private';
+import { decksFor } from '../../../lib/practice';
+export const prerender = false;
+const user = await currentUser(Astro.request);
+if (!user) return Astro.redirect('/sign-in/?next=/student/library/');
+const q = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 80);
+const [purchases, shares, courses, lessons1, decks, packs] = await Promise.all([purchasesFor(user, true), sharesFor(user), myCourses(user), myLessons(user.id), decksFor(user), getPacks(true)]);
+const covers = Object.fromEntries(packs.map((x) => [x.slug, x]));
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const terms = fold(q).split(/\s+/).filter(Boolean);
+const hit = (...xs: (string | null | undefined)[]) => { const t = fold(xs.filter(Boolean).join(' ')); return terms.every((w) => t.includes(w)); };
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+// Highlight the searched words, accent-insensitive (so "cafe" finds "café")
+const mark = (t: string) => {
+  if (!terms.length) return esc(t);
+  const f = fold(t); const marks: [number, number][] = [];
+  for (const w of terms) { let i = f.indexOf(w); while (i >= 0) { marks.push([i, i + w.length]); i = f.indexOf(w, i + w.length); } }
+  marks.sort((a, b) => a[0] - b[0]); let out = '', at = 0;
+  for (const [a, b] of marks) { if (a < at) continue; out += esc(t.slice(at, a)) + `<mark>${esc(t.slice(a, b))}</mark>`; at = b; }
+  return out + esc(t.slice(at));
+};
+
+// Search results
+type R = { kind: string; title: string; sub: string; href: string; icon: string; fileKind?: string; download?: boolean };
+let results: R[] = [];
+if (terms.length) {
+  for (const p of purchases) {
+    if (hit(p.title, p.level)) results.push({ kind: 'Pack', title: p.title, sub: `${p.files.length} ${p.files.length === 1 ? 'file' : 'files'}`, href: `/student/purchases/#${p.slug}`, icon: 'pack' });
+    for (const f of p.files) if (hit(f.name, p.title)) results.push({ kind: 'File', title: f.name, sub: `${p.title} · ${fmtSize(f.size)}`, href: `/api/files/${f.id}`, icon: 'file', fileKind: f.kind, download: true });
+  }
+  for (const s of shares) if (hit(s.name, s.note)) results.push({ kind: 'From Inês', title: s.name, sub: `${s.note ? `${s.note} · ` : ''}${fmtDate(s.shared_at)}`, href: `/api/files/${s.id}`, icon: 'file', fileKind: s.kind, download: true });
+  for (const l of lessons1) if (hit(l.title, l.summary)) results.push({ kind: '1-1 lesson', title: l.title, sub: dayParts(l.lesson_date).long, href: `/student/lessons/${l.id}/`, icon: 'lesson' });
+  if (courses.length) {
+    const ids = courses.map((c) => c.id);
+    const ls = (await E.DB.prepare(
+      `SELECT l.slug, l.title, l.summary, l.body, c.slug AS cslug, c.title AS ctitle, m.title AS mtitle FROM lessons l JOIN modules m ON m.id = l.module_id JOIN courses c ON c.id = m.course_id
+       WHERE c.id IN (${ids.map(() => '?').join(',')}) ORDER BY m.position, l.position`
+    ).bind(...ids).all<{ slug: string; title: string; summary: string | null; body: string | null; cslug: string; ctitle: string; mtitle: string }>()).results;
+    for (const l of ls) if (hit(l.title, l.summary, l.body, l.mtitle)) results.push({ kind: 'Course lesson', title: l.title, sub: `${l.ctitle} · ${l.mtitle}`, href: `/student/courses/${l.cslug}/${l.slug}/`, icon: 'play' });
+    const ph = (await E.DB.prepare(
+      `SELECT p.pt, p.en, l.slug, l.title, c.slug AS cslug FROM lesson_phrases p JOIN lessons l ON l.id = p.lesson_id JOIN modules m ON m.id = l.module_id JOIN courses c ON c.id = m.course_id WHERE c.id IN (${ids.map(() => '?').join(',')})`
+    ).bind(...ids).all<{ pt: string; en: string; slug: string; title: string; cslug: string }>()).results;
+    for (const p of ph) if (hit(p.pt, p.en)) results.push({ kind: 'Phrase', title: p.pt, sub: `${p.en} · in ${p.title}`, href: `/student/courses/${p.cslug}/${p.slug}/`, icon: 'word' });
+  }
+  if (decks.length) {
+    const ids = decks.map((d) => d.id);
+    const cs = (await E.DB.prepare(`SELECT c.pt, c.en, d.slug, d.title FROM cards c JOIN decks d ON d.id = c.deck_id WHERE d.id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ pt: string; en: string; slug: string; title: string }>()).results;
+    for (const c of cs) if (hit(c.pt, c.en)) results.push({ kind: 'Flashcard', title: c.pt, sub: `${c.en} · ${c.title}`, href: `/student/practice/${c.slug}/?mode=cards`, icon: 'word' });
+  }
+  results = results.slice(0, 120);
+}
+const words = decks.reduce((a, d) => a + d.total, 0);
+const recent = shares.slice(0, 4);
+const icons: Record<string, string> = {
+  pack: '<path d="M4 7l8-4 8 4-8 4-8-4z"/><path d="M4 7v10l8 4 8-4V7"/>',
+  lesson: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  play: '<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/>',
+  word: '<path d="M4 6h10M9 6v12M14 12h6M17 12v6"/>',
+};
+---
+<Student title="Library" tab="Library" user={user}>
+  <LibraryNav on="all" q={q} />
+  {terms.length ? (
+    <section>
+      <h2 class="text-[17px]"><b>{results.length}</b> {results.length === 1 ? 'result' : 'results'} for “{q}”</h2>
+      {results.length === 0 ? <p class="mt-4 rounded-[20px] bg-paper p-6 text-[15px] text-ink-muted">Nothing found. Try a shorter word, or the English.</p> : (
+        <ul class="mt-4 grid gap-3 md:grid-cols-2">
+          {results.map((r) => (
+            <li><a href={r.href} class="flex items-center gap-4 rounded-[20px] bg-paper p-4 shadow-[0_10px_24px_-20px_rgb(26_71_52/.5)] hover:shadow-[0_16px_30px_-20px_rgb(26_71_52/.6)]">
+              {r.icon === 'file' ? <FileIcon type={r.fileKind!} name={r.title} size={36} /> : <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-green-900 text-yellow-300"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={icons[r.icon]} /></span>}
+              <span class="min-w-0 flex-1"><span class="text-[12px] font-semibold uppercase tracking-[.1em] text-ink-muted">{r.kind}</span><b class="block break-words" set:html={mark(r.title)} /><span class="block break-words text-[14px] text-ink-muted" set:html={mark(r.sub)} /></span>
+              <span class="shrink-0 text-[18px]" aria-hidden="true">{r.download ? '⤓' : '→'}</span>
+            </a></li>
+          ))}
+        </ul>
+      )}
+    </section>
+  ) : (
+    <div class="space-y-10">
+      <ul class="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        {[[purchases.length, purchases.length === 1 ? 'pack' : 'packs', '/student/purchases/'], [shares.length, shares.length === 1 ? 'file from Inês' : 'files from Inês', '/student/shared/'], [courses.length, courses.length === 1 ? 'course' : 'courses', '/student/courses/'], ...(lessons1.length ? [[lessons1.length, lessons1.length === 1 ? '1-1 lesson' : '1-1 lessons', '/student/lessons/']] : []), [words, words === 1 ? 'word to practise' : 'words to practise', '/student/practice/']].map(([n, l, h]) => (
+          <li><a href={h as string} class="block rounded-[20px] bg-paper p-4 hover:shadow-[0_14px_28px_-22px_rgb(26_71_52/.6)]"><b class="font-display text-[28px] font-normal">{n}</b><span class="block text-[14px] text-ink-muted">{l}</span></a></li>
+        ))}
+      </ul>
+      <section>
+        <div class="flex items-end justify-between gap-3"><h2 class="h-display text-[22px]">My packs</h2>{purchases.length > 0 && <a href="/student/purchases/" class="text-[14px] font-semibold underline underline-offset-4">Open all →</a>}</div>
+        {purchases.length === 0 ? <p class="mt-3 text-[15px] text-ink-muted">Your packs will appear here. <a href="/classroom/" class="font-semibold underline">Browse the Classroom</a></p> : (
+          <ul class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            {purchases.slice(0, 10).map((p) => (
+              <li><a href={`/student/purchases/#${p.slug}`} class="group block">
+                {covers[p.slug] ? <PackCover p={covers[p.slug]} class="aspect-[4/5] rounded-[20px] transition group-hover:-translate-y-1" /> : <span class="block aspect-[4/5] rounded-[20px] bg-green-900"></span>}
+                <b class="mt-2 block break-words text-[14px] leading-snug">{p.title}</b><span class="text-[13px] text-ink-muted">{p.files.length} {p.files.length === 1 ? 'file' : 'files'}</span>
+              </a></li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section>
+        <div class="flex items-end justify-between gap-3"><h2 class="h-display text-[22px]">From Inês</h2>{shares.length > 0 && <a href="/student/shared/" class="text-[14px] font-semibold underline underline-offset-4">See all {shares.length} →</a>}</div>
+        {recent.length === 0 ? <p class="mt-3 text-[15px] text-ink-muted">Files Inês shares with you (notes, homework, recordings) appear here.</p> : (
+          <ul class="mt-4 grid gap-3 md:grid-cols-2">
+            {recent.map((f) => (
+              <li class="flex items-center gap-3 rounded-[18px] bg-paper p-3 pl-4"><FileIcon type={f.kind} name={f.name} size={34} /><span class="min-w-0 flex-1"><b class="block truncate text-[15px]">{f.name}</b><span class="text-[13px] text-ink-muted">{fmtDate(f.shared_at)}{!f.downloaded_at && <b class="ml-2 text-red-600">New</b>}</span></span><a href={`/api/files/${f.id}`} class="grid h-10 w-10 shrink-0 place-items-center rounded-full border-[1.5px] border-green-900" aria-label={`Download ${f.name}`}>⤓</a></li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  )}
+</Student>
+<style>
+  :global(mark) { background: var(--color-yellow-300); color: inherit; border-radius: 4px; padding: 0 2px; }
+</style>

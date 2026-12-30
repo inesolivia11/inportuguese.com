@@ -5,6 +5,7 @@ import FileIcon from '../../../../components/FileIcon.astro';
 import { E } from '../../../../lib/server';
 import { requireAdmin, adminPost, slugify, ptDate } from '../../../../lib/admin';
 import { fmtSize } from '../../../../lib/student';
+import { parseRows } from '../../../../lib/practice';
 export const prerender = false;
 const cs = String(Astro.params.course), lid = Number(Astro.params.lesson);
 const here = `/admin/courses/${cs}/${lid}/`;
@@ -18,7 +19,7 @@ let l = await getL();
 if (!l) return Astro.redirect(`/admin/courses/${cs}/`);
 const back = (msg: string) => Astro.redirect(`${here}?ok=${encodeURIComponent(msg)}`);
 const dropIfUnused = async (fid: number) => {
-  const used = await E.DB.prepare('SELECT (SELECT COUNT(*) FROM shares WHERE file_id = ?1) + (SELECT COUNT(*) FROM product_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lessons WHERE video_file_id = ?1) + (SELECT COUNT(*) FROM course_files WHERE file_id = ?1) AS n').bind(fid).first<{ n: number }>();
+  const used = await E.DB.prepare('SELECT (SELECT COUNT(*) FROM shares WHERE file_id = ?1) + (SELECT COUNT(*) FROM product_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lessons WHERE video_file_id = ?1) + (SELECT COUNT(*) FROM course_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM private_lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM homework_submissions WHERE file_id = ?1) + (SELECT COUNT(*) FROM cards WHERE audio_file_id = ?1) AS n').bind(fid).first<{ n: number }>();
   if (used?.n === 0) { const f = await E.DB.prepare('SELECT r2_key FROM files WHERE id = ?').bind(fid).first<{ r2_key: string }>(); if (f) { await E.FILES.delete(f.r2_key); await E.DB.prepare('DELETE FROM files WHERE id = ?').bind(fid).run(); } }
 };
 let error = '';
@@ -27,6 +28,12 @@ if (await adminPost(Astro.request)) {
   const fd = await Astro.request.formData();
   const a = String(fd.get('action'));
   const s = (k: string, max = 300) => String(fd.get(k) ?? '').trim().slice(0, max);
+  if (a === 'phrases') {
+    const rows = parseRows(s('rows', 100000)).slice(0, 300);
+    await E.DB.prepare('DELETE FROM lesson_phrases WHERE lesson_id = ?').bind(lid).run();
+    if (rows.length) await E.DB.batch(rows.map((r, i) => E.DB.prepare('INSERT INTO lesson_phrases (lesson_id, pt, en, position) VALUES (?, ?, ?, ?)').bind(lid, r.pt, r.en, i)));
+    return back(rows.length ? `${rows.length} phrases saved` : 'Phrases cleared');
+  }
   if (a === 'save') {
     const title = s('title', 140);
     const mins = s('minutes', 10), secs = Number(s('duration', 10));
@@ -87,6 +94,7 @@ if (await adminPost(Astro.request)) {
   l = (await getL())!;
 }
 
+const phrases = (await E.DB.prepare('SELECT pt, en FROM lesson_phrases WHERE lesson_id = ? ORDER BY position, id').bind(lid).all<{ pt: string; en: string }>()).results;
 const mods = (await E.DB.prepare('SELECT id, title FROM modules WHERE course_id = ? ORDER BY position, id').bind(l.course_id).all<{ id: number; title: string }>()).results;
 const video = l.video_file_id ? await E.DB.prepare('SELECT id, name, size FROM files WHERE id = ?').bind(l.video_file_id).first<{ id: number; name: string; size: number }>() : null;
 const mats = (await E.DB.prepare('SELECT f.id, f.name, f.kind, f.size FROM lesson_files lf JOIN files f ON f.id = lf.file_id WHERE lf.lesson_id = ? ORDER BY lf.position').bind(lid).all<{ id: number; name: string; kind: string; size: number }>()).results;
@@ -117,6 +125,15 @@ const mmss = l.duration_sec ? `${Math.floor(l.duration_sec / 60)}:${String(l.dur
     </form>
 
     <div class="space-y-6">
+      <section class="a-card p-6" aria-labelledby="ph">
+        <h2 id="ph" class="font-display text-[20px]">Phrases <span class="text-[15px] text-ink-muted">{phrases.length}</span></h2>
+        <p class="mt-1 text-[14px] text-ink-muted">The key phrases of this lesson. Students see them in a "Phrases" tab and can save them to Practice as flashcards. One per line: Portuguese, then a tab or ; then the English.</p>
+        <form method="post" class="mt-3 space-y-3">
+          <input type="hidden" name="action" value="phrases" />
+          <textarea name="rows" class="a-field !min-h-[150px] font-mono text-[14px]" aria-label="Phrases" placeholder={'Bom dia ; Good morning\nUm galão, por favor ; A milky coffee, please'}>{phrases.map((p) => `${p.pt} ; ${p.en}`).join('\n')}</textarea>
+          <button class="btn btn-green w-full">Save phrases</button>
+        </form>
+      </section>
       <section class="a-card p-6" aria-labelledby="vh">
         <h2 id="vh" class="font-display text-[22px]">Lesson video</h2>
         {video ? (

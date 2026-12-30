@@ -4,10 +4,10 @@
 import '../styles/global.css';
 import Logo from '../components/Logo.astro';
 import { E } from '../lib/server';
-interface Props { title: string; active: 'Overview' | 'Students' | 'Reviews' | 'Packs' | 'Courses' | 'Content' }
+interface Props { title: string; active: 'Overview' | 'Students' | 'Reviews' | 'Packs' | 'Courses' | 'Practice' | 'Community' | 'Content' }
 const { title, active } = Astro.props;
 const pending = (await E.DB.prepare("SELECT COUNT(*) AS n FROM reviews WHERE status = 'pending'").first<{ n: number }>())?.n ?? 0;
-const nav: [string, string, string?][] = [['Overview', '/admin/'], ['Students', '/admin/students/'], ['Packs', '/admin/packs/'], ['Courses', '/admin/courses/'], ['Reviews', '/admin/reviews/'], ['Content', '/admin/content/', 'Texts & images']];
+const nav: [string, string, string?][] = [['Overview', '/admin/'], ['Students', '/admin/students/'], ['Packs', '/admin/packs/'], ['Courses', '/admin/courses/'], ['Practice', '/admin/practice/', 'Flashcards'], ['Community', '/admin/community/'], ['Reviews', '/admin/reviews/'], ['Content', '/admin/content/', 'Texts & images']];
 const flash = Astro.url.searchParams.get('ok');
 ---
 <!doctype html>

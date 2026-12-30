@@ -45,7 +45,7 @@ export const clientIp = (req: Request) => req.headers.get('cf-connecting-ip') ??
 export const SESSION_COOKIE = '__Host-ip_session';
 const SESSION_DAYS = 30;
 
-export type User = { id: number; email: string; name: string | null; is_admin: number };
+export type User = { id: number; email: string; name: string | null; is_admin: number; avatar_key?: string | null };
 
 export async function createSession(userId: number) {
   const token = randomToken();
@@ -62,7 +62,7 @@ export async function currentUser(req: Request): Promise<User | null> {
   const token = readCookie(req, SESSION_COOKIE);
   if (!token) return null;
   return await E.DB.prepare(
-    'SELECT u.id, u.email, u.name, u.is_admin FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?'
+    'SELECT u.id, u.email, u.name, u.is_admin, u.avatar_key FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?'
   ).bind(await sha256(token), now()).first<User>();
 }
 export async function endSession(req: Request) {

@@ -11,7 +11,7 @@ export async function hasCourseAccess(user: User | null, c: Course) {
   if (!user) return false;
   if (user.is_admin) return true;
   if (!c.published || !c.product_slug) return false;
-  return !!(await E.DB.prepare('SELECT 1 FROM purchases WHERE user_id = ? AND product_slug = ? LIMIT 1').bind(user.id, c.product_slug).first());
+  return !!(await E.DB.prepare('SELECT 1 FROM owned WHERE user_id = ? AND product_slug = ? LIMIT 1').bind(user.id, c.product_slug).first());
 }
 
 export async function getCourse(slug: string) {
@@ -54,7 +54,7 @@ export async function courseView(c: Course, user: User | null): Promise<CourseVi
 export async function myCourses(user: User) {
   const all = (await E.DB.prepare(
     `SELECT id, slug, title, level, blurb, cover_image, product_slug, published FROM courses
-     WHERE ${user.is_admin ? '1' : 'published = 1 AND product_slug IN (SELECT product_slug FROM purchases WHERE user_id = ?)'} ORDER BY position, id`
+     WHERE ${user.is_admin ? '1' : 'published = 1 AND product_slug IN (SELECT product_slug FROM owned WHERE user_id = ?)'} ORDER BY position, id`
   ).bind(...(user.is_admin ? [] : [user.id])).all<Course>()).results;
   return Promise.all(all.map((c) => courseView(c, user)));
 }
@@ -95,3 +95,14 @@ export const ago = (t: number | null) => {
   const d = Math.floor((Date.now() / 1000 - t) / 86400);
   return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 30 ? `${d} days ago` : new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };
+
+/** Can this user open this lesson? (free preview, admin, or they own the course) */
+export async function hasLessonAccess(user: User | null, lessonId: number) {
+  const r = await E.DB.prepare(
+    'SELECT c.id, c.slug, c.title, c.level, c.blurb, c.cover_image, c.product_slug, c.published, l.free_preview FROM lessons l JOIN modules m ON m.id = l.module_id JOIN courses c ON c.id = m.course_id WHERE l.id = ?'
+  ).bind(lessonId).first<Course & { free_preview: number }>();
+  if (!r) return false;
+  if (user?.is_admin) return true;
+  if (r.free_preview && r.published) return true;
+  return hasCourseAccess(user, r);
+}

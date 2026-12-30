@@ -1,0 +1,11 @@
+---
+// "Write on it": opens a PDF in the PDF editor. Shows only for PDFs.
+interface Props { id: number; name: string; class?: string }
+const { id, name, class: cls = '' } = Astro.props;
+const back = Astro.url.pathname;
+---
+{/\.pdf$/i.test(name) && (
+  <a href={`/student/editor/?f=${id}&back=${encodeURIComponent(back)}`} class:list={['grid shrink-0 place-items-center rounded-full border-[1.5px] border-green-900 hover:bg-green-900 hover:text-cream-50', cls]} aria-label={`Write on ${name} in the PDF editor`} title="Write on it">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="m14 6 4 4"/></svg>
+  </a>
+)}

@@ -1,0 +1,262 @@
+---
+// Inês's editor for one flashcard deck: details, import from her sheet, audio (files or a zip), and the cards.
+import Admin from '../../../layouts/Admin.astro';
+import Uploader from '../../../components/admin/Uploader.astro';
+import { E } from '../../../lib/server';
+import { requireAdmin, adminPost, kindOf } from '../../../lib/admin';
+import { getDeck, cardsOf, parseRows, parseXlsx, audioFromZip, matchKey } from '../../../lib/practice';
+export const prerender = false;
+
+const slug = String(Astro.params.deck);
+if (!(await requireAdmin(Astro.request))) return Astro.redirect(`/sign-in/?next=/admin/practice/${slug}/`);
+const deck = await getDeck(slug);
+if (!deck || deck.owner_user_id) return Astro.redirect('/admin/practice/');
+const back = (msg: string, hash = '') => Astro.redirect(`/admin/practice/${slug}/?ok=${encodeURIComponent(msg)}${hash}`);
+let error = '';
+
+async function dropFileIfUnused(fileId: number) {
+  const used = await E.DB.prepare('SELECT (SELECT COUNT(*) FROM shares WHERE file_id = ?1) + (SELECT COUNT(*) FROM product_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lessons WHERE video_file_id = ?1) + (SELECT COUNT(*) FROM course_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM private_lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM homework_submissions WHERE file_id = ?1) + (SELECT COUNT(*) FROM cards WHERE audio_file_id = ?1) AS n').bind(fileId).first<{ n: number }>();
+  if (used && used.n === 0) {
+    const f = await E.DB.prepare('SELECT r2_key FROM files WHERE id = ?').bind(fileId).first<{ r2_key: string }>();
+    if (f) { await E.FILES.delete(f.r2_key); await E.DB.prepare('DELETE FROM files WHERE id = ?').bind(fileId).run(); }
+  }
+}
+
+if (await adminPost(Astro.request)) {
+  const fd = await Astro.request.formData();
+  const action = String(fd.get('action'));
+  const s = (k: string, max = 300) => String(fd.get(k) ?? '').trim().slice(0, max);
+
+  if (action === 'save') {
+    const title = s('title', 120);
+    if (!title) error = 'Please give the deck a title.';
+    else {
+      const pack = s('pack') || null;
+      await E.DB.prepare('UPDATE decks SET title = ?, subtitle = ?, level = ?, product_slug = ?, published = ? WHERE id = ?')
+        .bind(title, s('subtitle', 160) || null, s('level', 20) || null, pack, fd.get('published') ? 1 : 0, deck.id).run();
+      return back('Saved');
+    }
+  }
+  if (action === 'import') {
+    let rows = s('rows', 200000) ? parseRows(s('rows', 200000)) : [];
+    const f = fd.get('sheet');
+    if (f instanceof File && f.size) {
+      if (f.size > 8e6) error = 'That file is over 8 MB. Please save just the sheet with the cards.';
+      else if (/\.xlsx$/i.test(f.name)) { try { rows = [...rows, ...parseXlsx(new Uint8Array(await f.arrayBuffer()))]; } catch { error = 'That Excel file couldn’t be read. Try saving it again as .xlsx or .csv.'; } }
+      else if (/\.(csv|tsv|txt)$/i.test(f.name)) rows = [...rows, ...parseRows(await f.text())];
+      else error = 'Please upload an Excel (.xlsx) or CSV file.';
+    }
+    if (!error) {
+      if (!rows.length) error = 'No cards found. Each row needs the Portuguese in the first column and the English in the second.';
+      else {
+        if (fd.get('replace')) {
+          const old = (await E.DB.prepare('SELECT audio_file_id FROM cards WHERE deck_id = ? AND audio_file_id IS NOT NULL').bind(deck.id).all<{ audio_file_id: number }>()).results;
+          await E.DB.prepare('DELETE FROM cards WHERE deck_id = ?').bind(deck.id).run();
+          for (const o of old) await dropFileIfUnused(o.audio_file_id);
+        }
+        const max = (await E.DB.prepare('SELECT COALESCE(MAX(position), 0) AS m FROM cards WHERE deck_id = ?').bind(deck.id).first<{ m: number }>())?.m ?? 0;
+        const stmts = rows.slice(0, 2000).map((r, i) => E.DB.prepare('INSERT INTO cards (deck_id, pt, en, example, position) VALUES (?, ?, ?, ?, ?)').bind(deck.id, r.pt, r.en, r.example || null, max + 1 + i));
+        for (let i = 0; i < stmts.length; i += 90) await E.DB.batch(stmts.slice(i, i + 90));
+        return back(`${Math.min(rows.length, 2000)} cards added${rows.length > 2000 ? ' (the first 2,000)' : ''}`, '#cards');
+      }
+    }
+  }
+  if (action === 'audio') {
+    let uploaded: { id: number; name: string }[] = [];
+    try { uploaded = JSON.parse(s('files', 100000) || '[]'); } catch {}
+    const cards = await cardsOf(deck.id);
+    const byKey = new Map(cards.map((c) => [matchKey(c.pt), c]));
+    const byNum = new Map(cards.map((c, i) => [i + 1, c]));
+    let matched = 0; const missed: string[] = [];
+    const place = async (fileId: number, name: string) => {
+      const base = name.replace(/\.[^.]+$/, '');
+      const num = /^\s*0*(\d{1,4})(\D|$)/.exec(base)?.[1];
+      const c = byKey.get(matchKey(base)) ?? byKey.get(matchKey(base.replace(/^\s*\d+\s*[-_.)]\s*/, ''))) ?? (num ? byNum.get(Number(num)) : undefined);
+      if (!c) { missed.push(name); await dropFileIfUnused(fileId); return; }
+      const prev = c.audio_file_id;
+      await E.DB.prepare('UPDATE cards SET audio_file_id = ? WHERE id = ?').bind(fileId, c.id).run();
+      c.audio_file_id = fileId; matched++;
+      if (prev && prev !== fileId) await dropFileIfUnused(prev);
+    };
+    for (const u of uploaded) {
+      const f = await E.DB.prepare('SELECT id, r2_key, name, size FROM files WHERE id = ?').bind(Number(u.id)).first<{ id: number; r2_key: string; name: string; size: number }>();
+      if (!f) continue;
+      if (/\.zip$/i.test(f.name)) {
+        if (f.size > 90e6) { missed.push(`${f.name} (over 90 MB, please split it)`); continue; }
+        const obj = await E.FILES.get(f.r2_key);
+        if (!obj) continue;
+        let entries: { name: string; data: Uint8Array }[] = [];
+        try { entries = audioFromZip(new Uint8Array(await obj.arrayBuffer())); } catch { missed.push(`${f.name} (couldn’t be opened)`); }
+        for (const e of entries) {
+          const key = `files/${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}/${e.name}`;
+          await E.FILES.put(key, e.data, { httpMetadata: { contentType: /\.m4a$/i.test(e.name) ? 'audio/mp4' : /\.wav$/i.test(e.name) ? 'audio/wav' : /\.ogg$/i.test(e.name) ? 'audio/ogg' : 'audio/mpeg' } });
+          const row = await E.DB.prepare('INSERT INTO files (r2_key, name, kind, size) VALUES (?, ?, ?, ?) RETURNING id').bind(key, e.name, 'audio', e.data.byteLength).first<{ id: number }>();
+          await place(row!.id, e.name);
+        }
+        await E.FILES.delete(f.r2_key); await E.DB.prepare('DELETE FROM files WHERE id = ?').bind(f.id).run();
+      } else if (kindOf(f.name) === 'audio') await place(f.id, f.name);
+      else { missed.push(f.name); await dropFileIfUnused(f.id); }
+    }
+    return back(`${matched} audio ${matched === 1 ? 'file' : 'files'} matched to cards${missed.length ? ` · not matched: ${missed.slice(0, 6).join(', ')}${missed.length > 6 ? ` and ${missed.length - 6} more` : ''}` : ''}`, '#cards');
+  }
+  if (action === 'card') {
+    const id = Number(fd.get('card'));
+    const pt = s('pt', 500), en = s('en', 500);
+    if (pt && en) await E.DB.prepare('UPDATE cards SET pt = ?, en = ?, example = ? WHERE id = ? AND deck_id = ?').bind(pt, en, s('example', 500) || null, id, deck.id).run();
+    return back(pt && en ? 'Card saved' : 'A card needs both the Portuguese and the English', `#c${id}`);
+  }
+  if (action === 'add_card') {
+    const pt = s('pt', 500), en = s('en', 500);
+    if (!pt || !en) return back('A card needs both the Portuguese and the English', '#add');
+    const max = (await E.DB.prepare('SELECT COALESCE(MAX(position), 0) AS m FROM cards WHERE deck_id = ?').bind(deck.id).first<{ m: number }>())?.m ?? 0;
+    await E.DB.prepare('INSERT INTO cards (deck_id, pt, en, example, position) VALUES (?, ?, ?, ?, ?)').bind(deck.id, pt, en, s('example', 500) || null, max + 1).run();
+    return back('Card added', '#add');
+  }
+  if (action === 'card_audio') {
+    const id = Number(fd.get('card')), fid = Number(fd.get('file'));
+    const c = await E.DB.prepare('SELECT audio_file_id FROM cards WHERE id = ? AND deck_id = ?').bind(id, deck.id).first<{ audio_file_id: number | null }>();
+    if (c) {
+      await E.DB.prepare('UPDATE cards SET audio_file_id = ? WHERE id = ?').bind(fid || null, id).run();
+      if (c.audio_file_id && c.audio_file_id !== fid) await dropFileIfUnused(c.audio_file_id);
+    }
+    return back(fid ? 'Audio added' : 'Audio removed', `#c${id}`);
+  }
+  if (action === 'delete_card') {
+    const id = Number(fd.get('card'));
+    const c = await E.DB.prepare('SELECT audio_file_id FROM cards WHERE id = ? AND deck_id = ?').bind(id, deck.id).first<{ audio_file_id: number | null }>();
+    await E.DB.prepare('DELETE FROM cards WHERE id = ? AND deck_id = ?').bind(id, deck.id).run();
+    if (c?.audio_file_id) await dropFileIfUnused(c.audio_file_id);
+    return back('Card deleted', '#cards');
+  }
+  if (action === 'delete' && fd.get('confirm')) {
+    const old = (await E.DB.prepare('SELECT audio_file_id FROM cards WHERE deck_id = ? AND audio_file_id IS NOT NULL').bind(deck.id).all<{ audio_file_id: number }>()).results;
+    await E.DB.prepare('DELETE FROM decks WHERE id = ?').bind(deck.id).run();
+    for (const o of old) await dropFileIfUnused(o.audio_file_id);
+    return Astro.redirect(`/admin/practice/?ok=${encodeURIComponent('Deck deleted')}`);
+  }
+}
+
+const d = (await getDeck(slug))!;
+const cards = await cardsOf(d.id);
+const packs = (await E.DB.prepare('SELECT slug, title FROM products ORDER BY position, created_at').all<{ slug: string; title: string }>()).results;
+const learners = (await E.DB.prepare('SELECT COUNT(DISTINCT r.user_id) AS n FROM card_reviews r JOIN cards c ON c.id = r.card_id WHERE c.deck_id = ?').bind(d.id).first<{ n: number }>())?.n ?? 0;
+const withAudio = cards.filter((c) => c.audio_file_id).length;
+---
+<Admin title={d.title} active="Practice">
+  <a href="/admin/practice/" class="text-[15px] font-semibold">← Flashcards</a>
+  <div class="mt-4 flex flex-wrap items-end justify-between gap-4">
+    <h1 class="h-display break-words text-[30px] lg:text-[40px]">{d.title}</h1>
+    <a href={`/student/practice/${d.slug}/`} target="_blank" rel="noopener" class="font-semibold underline underline-offset-4">Try it as a student ↗</a>
+  </div>
+  <p class="text-[14px] text-ink-muted">{cards.length} cards · {withAudio} with audio · {learners} {learners === 1 ? 'student' : 'students'} practising</p>
+  {error && <p class="mt-4 rounded-[16px] bg-yellow-300 px-4 py-3 text-[15px]" role="alert">{error}</p>}
+
+  <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <div class="min-w-0 space-y-6">
+      <section class="a-card p-6 sm:p-7">
+        <h2 class="font-display text-[22px]">Add cards</h2>
+        <p class="mt-1 text-[14px] text-ink-muted">Upload your sheet, or copy the rows from it and paste them here. Columns: <b>Portuguese</b>, <b>English</b>, and an optional <b>example sentence</b>. A header row is skipped.</p>
+        <form method="post" enctype="multipart/form-data" class="mt-4 space-y-4">
+          <input type="hidden" name="action" value="import" />
+          <div><label class="a-label" for="sh">Your sheet (.xlsx or .csv)</label><input id="sh" name="sheet" type="file" accept=".xlsx,.csv,.tsv,.txt" class="a-field !py-2.5" /></div>
+          <div><label class="a-label" for="rw">Or paste rows</label><textarea id="rw" name="rows" class="a-field !min-h-[130px] font-mono text-[14px]" placeholder={'Bom dia\tGood morning\tBom dia, tudo bem?\nUm galão, por favor\tA milky coffee, please'}></textarea></div>
+          <label class="flex items-start gap-3 text-[15px]"><input type="checkbox" name="replace" class="mt-1 h-5 w-5 accent-[#1A4734]" />Replace the cards already in this deck</label>
+          <button class="btn btn-green">Add cards</button>
+        </form>
+      </section>
+
+      <section id="cards" class="a-card overflow-hidden">
+        <div class="p-6 sm:p-7">
+          <h2 class="font-display text-[22px]">Cards <span class="text-[15px] text-ink-muted">{cards.length}</span></h2>
+          <p class="mt-1 text-[14px] text-ink-muted">Edit any card and press Enter or Save. Cards without your recording use the phone's Portuguese voice.</p>
+        </div>
+        <ol class="divide-y divide-green-900/12 border-t border-green-900/12">
+          {cards.map((c, i) => (
+            <li id={`c${c.id}`} class="scroll-mt-24 px-4 py-3 sm:px-6">
+              <form method="post" class="grid items-center gap-2 md:grid-cols-[28px_1fr_1fr_1fr_auto]">
+                <input type="hidden" name="action" value="card" /><input type="hidden" name="card" value={c.id} />
+                <span class="text-[13px] text-ink-muted">{i + 1}</span>
+                <input name="pt" value={c.pt} required maxlength="500" class="a-field !min-h-[42px] !py-2" aria-label={`Card ${i + 1} Portuguese`} />
+                <input name="en" value={c.en} required maxlength="500" class="a-field !min-h-[42px] !py-2" aria-label={`Card ${i + 1} English`} />
+                <input name="example" value={c.example ?? ''} maxlength="500" placeholder="Example (optional)" class="a-field !min-h-[42px] !py-2" aria-label={`Card ${i + 1} example`} />
+                <button class="btn a-btn-line !min-h-[42px] !px-4 text-[14px]">Save</button>
+              </form>
+              <div class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 pl-0 text-[13px] md:pl-[36px]">
+                {c.audio_file_id ? (
+                  <>
+                    <button type="button" class="play font-semibold underline underline-offset-4" data-src={`/api/files/${c.audio_file_id}?view`}>▶ Play audio</button>
+                    <form method="post" class="inline"><input type="hidden" name="action" value="card_audio" /><input type="hidden" name="card" value={c.id} /><input type="hidden" name="file" value="0" /><button class="text-ink-muted underline">Remove audio</button></form>
+                  </>
+                ) : <span class="text-ink-muted">No audio</span>}
+                <label class="cursor-pointer font-semibold underline underline-offset-4">{c.audio_file_id ? 'Replace' : 'Add audio'}<input type="file" accept="audio/*,.mp3,.m4a,.wav" class="one-audio sr-only" data-card={c.id} /></label>
+                <form method="post" class="inline" onsubmit="return confirm('Delete this card?')"><input type="hidden" name="action" value="delete_card" /><input type="hidden" name="card" value={c.id} /><button class="text-red-600 underline">Delete</button></form>
+                <span class="up-msg font-semibold" role="status"></span>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <form id="add" method="post" class="grid items-center gap-2 border-t border-green-900/12 bg-white/30 px-4 py-4 sm:px-6 md:grid-cols-[28px_1fr_1fr_1fr_auto]">
+          <input type="hidden" name="action" value="add_card" />
+          <span class="text-[18px] text-ink-muted">+</span>
+          <input name="pt" required maxlength="500" placeholder="Portuguese" class="a-field !min-h-[42px] !py-2" />
+          <input name="en" required maxlength="500" placeholder="English" class="a-field !min-h-[42px] !py-2" />
+          <input name="example" maxlength="500" placeholder="Example (optional)" class="a-field !min-h-[42px] !py-2" />
+          <button class="btn btn-green !min-h-[42px] !px-4 text-[14px]">Add</button>
+        </form>
+      </section>
+    </div>
+
+    <aside class="space-y-6">
+      <form method="post" class="a-card space-y-4 p-6">
+        <input type="hidden" name="action" value="save" />
+        <h2 class="font-display text-[20px]">Deck details</h2>
+        <div><label class="a-label" for="t">Title</label><input id="t" name="title" required maxlength="120" value={d.title} class="a-field" /></div>
+        <div><label class="a-label" for="st">Subtitle <span class="font-normal text-ink-muted">(optional)</span></label><input id="st" name="subtitle" maxlength="160" value={d.subtitle ?? ''} class="a-field" placeholder="Ordering, paying, small talk" /></div>
+        <div><label class="a-label" for="lv">Level</label><input id="lv" name="level" maxlength="20" value={d.level ?? ''} class="a-field" placeholder="A1" /></div>
+        <div>
+          <label class="a-label" for="pk">Who gets it</label>
+          <select id="pk" name="pack" class="a-field">
+            <option value="">Free for every student</option>
+            {packs.map((p) => <option value={p.slug} selected={d.product_slug === p.slug}>Comes with: {p.title}</option>)}
+          </select>
+          <p class="a-help">Linked to a pack: students who buy it (or a bundle with it) get the deck. Others see it locked in Practice.</p>
+        </div>
+        <label class="flex items-start gap-3 text-[15px]"><input type="checkbox" name="published" checked={!!d.published} class="mt-1 h-5 w-5 accent-[#1A4734]" />Show to students</label>
+        <button class="btn btn-green w-full">Save</button>
+      </form>
+
+      <section class="a-card p-6">
+        <h2 class="font-display text-[20px]">Audio</h2>
+        <p class="mt-1 text-[14px] text-ink-muted">Upload your recordings, or one zip with all of them. Each file is matched to its card by name: <b>"Bom dia.mp3"</b> or by number: <b>"01.mp3"</b> for card 1.</p>
+        <form method="post" class="mt-4"><input type="hidden" name="action" value="audio" /><Uploader to="private" name="files" multiple autosubmit label="Upload audio or a zip" accept=".mp3,.m4a,.wav,.ogg,.aac,.zip,audio/*" /></form>
+      </section>
+
+      <details class="a-card p-6">
+        <summary class="cursor-pointer font-semibold text-red-600">Delete this deck</summary>
+        <form method="post" class="mt-4 space-y-3">
+          <input type="hidden" name="action" value="delete" />
+          <p class="text-[14px]">Deletes the deck, its cards, audio and every student's progress on it. This can’t be undone.</p>
+          <label class="flex items-start gap-3 text-[14px]"><input type="checkbox" name="confirm" required class="mt-0.5 h-5 w-5 accent-[#C1272D]" />Yes, delete it</label>
+          <button class="btn w-full bg-red-600 text-white">Delete for good</button>
+        </form>
+      </details>
+    </aside>
+  </div>
+</Admin>
+<script>
+  let a: HTMLAudioElement | null = null;
+  document.querySelectorAll<HTMLButtonElement>('.play').forEach((b) => b.addEventListener('click', () => { a?.pause(); a = new Audio(b.dataset.src); a.play(); }));
+  // One card's audio: upload, then attach it
+  document.querySelectorAll<HTMLInputElement>('.one-audio').forEach((inp) => inp.addEventListener('change', async () => {
+    const f = inp.files?.[0]; if (!f) return;
+    const msg = inp.closest('li')!.querySelector<HTMLElement>('.up-msg')!;
+    msg.textContent = 'Uploading…';
+    const r = await fetch(`/api/admin/upload?to=private&name=${encodeURIComponent(f.name)}`, { method: 'PUT', body: f, headers: { 'content-type': f.type || 'audio/mpeg' } }).catch(() => null);
+    const j = r?.ok ? await r.json().catch(() => null) : null;
+    if (!j?.id) { msg.textContent = 'The upload didn’t work, please try again.'; return; }
+    const fd = new FormData(); fd.set('action', 'card_audio'); fd.set('card', inp.dataset.card!); fd.set('file', String(j.id));
+    const s = await fetch(location.pathname, { method: 'POST', body: fd });
+    location.href = `${s.url.split('#')[0]}#c${inp.dataset.card}`;
+    if (s.url.split('#')[0] === location.href.split('#')[0]) location.reload();
+  }));
+</script>

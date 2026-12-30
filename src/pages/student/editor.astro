@@ -1,0 +1,460 @@
+---
+// PDF editor: open one or more PDFs side by side in tabs, write on them (typing, highlighter, pencil, colours, sizes),
+// download them with the notes, and ask Inês about a page. Notes save by themselves; the original PDF never changes.
+import Base from '../../layouts/Base.astro';
+import { E, currentUser } from '../../lib/server';
+import { fileAccess } from '../../lib/files';
+import { purchasesFor, sharesFor } from '../../lib/student';
+import { myCourses } from '../../lib/courses';
+export const prerender = false;
+const user = await currentUser(Astro.request);
+if (!user) return Astro.redirect(`/sign-in/?next=${encodeURIComponent(Astro.url.pathname + Astro.url.search)}`);
+
+// Every PDF this student can open, for the "Open a PDF" list
+const [purchases, shares, courses] = await Promise.all([purchasesFor(user, true), sharesFor(user), myCourses(user)]);
+const lib: { id: number; name: string; from: string }[] = [];
+const seen = new Set<number>();
+const add = (id: number, name: string, from: string) => { if (!seen.has(id) && /\.pdf$/i.test(name)) { seen.add(id); lib.push({ id, name, from }); } };
+for (const p of purchases) for (const f of p.files) add(f.id, f.name, p.title);
+for (const s of shares) add(s.id, s.name, 'Shared by Inês');
+const one = (await E.DB.prepare(
+  `SELECT f.id, f.name, l.title FROM private_lesson_files plf JOIN private_lessons l ON l.id = plf.lesson_id JOIN files f ON f.id = plf.file_id WHERE l.user_id = ?
+   UNION ALL SELECT f.id, f.name, l.title FROM homework_submissions h JOIN private_lessons l ON l.id = h.lesson_id JOIN files f ON f.id = h.file_id WHERE l.user_id = ?`
+).bind(user.id, user.id).all<{ id: number; name: string; title: string }>()).results;
+for (const r of one) add(r.id, r.name, r.title);
+if (courses.length) {
+  const ids = courses.map((c) => c.id);
+  const cf = (await E.DB.prepare(
+    `SELECT f.id, f.name, c.title FROM lesson_files lf JOIN lessons l ON l.id = lf.lesson_id JOIN modules m ON m.id = l.module_id JOIN courses c ON c.id = m.course_id JOIN files f ON f.id = lf.file_id WHERE c.id IN (${ids.map(() => '?').join(',')})
+     UNION ALL SELECT f.id, f.name, c.title FROM course_files x JOIN courses c ON c.id = x.course_id JOIN files f ON f.id = x.file_id WHERE c.id IN (${ids.map(() => '?').join(',')})`
+  ).bind(...ids, ...ids).all<{ id: number; name: string; title: string }>()).results;
+  for (const r of cf) add(r.id, r.name, r.title);
+}
+// The PDFs asked for in the link (?f=1&f=2)
+const want = Astro.url.searchParams.getAll('f').map(Number).filter(Boolean).slice(0, 6);
+const open: { id: number; name: string }[] = [];
+for (const id of want) {
+  const f = await E.DB.prepare('SELECT id, name FROM files WHERE id = ?').bind(id).first<{ id: number; name: string }>();
+  if (f && /\.pdf$/i.test(f.name) && (await fileAccess(user, id)).ok) open.push(f);
+}
+const back = Astro.url.searchParams.get('back');
+const backHref = back && back.startsWith('/student/') ? back : '/student/library/';
+const data = { open, lib, user: (user.name || '').split(/\s+/)[0] };
+---
+<Base title="PDF editor · Student area · in.portuguese">
+  <div class="ed" id="ed">
+    <header class="ed-top">
+      <a href={backHref} class="ed-back" aria-label="Back to the Student area">←<span class="hidden sm:inline"> Back</span></a>
+      <div class="ed-tabs" role="tablist" aria-label="Open PDFs"></div>
+      <button type="button" class="ed-open btn btn-yellow !min-h-[38px] shrink-0 !px-4 text-[14px]" aria-label="Open a PDF">+<span class="hidden sm:inline">&nbsp;Open a PDF</span></button>
+    </header>
+
+    <div class="ed-tools" role="toolbar" aria-label="Writing tools">
+      <div class="grp" role="radiogroup" aria-label="Tool">
+        <button type="button" data-tool="hand" class="tool on" aria-pressed="true" title="Move (H)"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5V4a1.5 1.5 0 0 1 3 0v7.5M14 11V5.5a1.5 1.5 0 0 1 3 0V13M17 9.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.8-2.4L4.4 15a1.5 1.5 0 0 1 2.3-1.9L8 14.5"/></svg><span>Move</span></button>
+        <button type="button" data-tool="text" class="tool" aria-pressed="false" title="Type (T)"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg><span>Type</span></button>
+        <button type="button" data-tool="hl" class="tool" aria-pressed="false" title="Highlighter (M)"><svg viewBox="0 0 24 24"><path d="m15 5 4 4-9 9H6v-4z"/><path d="M4 21h8"/></svg><span>Highlight</span></button>
+        <button type="button" data-tool="pen" class="tool" aria-pressed="false" title="Pencil (P)"><svg viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="m14 6 4 4"/></svg><span>Pencil</span></button>
+        <button type="button" data-tool="eraser" class="tool" aria-pressed="false" title="Eraser (E)"><svg viewBox="0 0 24 24"><path d="m7 21-4-4L14 6l6 6-9 9z"/><path d="M11 21h9"/></svg><span>Eraser</span></button>
+      </div>
+      <div class="grp colors" aria-label="Colour">
+        {[['#1A4734', 'Green'], ['#C1272D', 'Red'], ['#2563EB', 'Blue'], ['#F2C230', 'Yellow'], ['#16A34A', 'Light green'], ['#111111', 'Black']].map(([c, n], i) => <button type="button" class:list={['sw', i === 0 && 'on']} data-color={c} style={`--c:${c}`} aria-label={n} aria-pressed={i === 0 ? 'true' : 'false'}></button>)}
+      </div>
+      <div class="grp sizes" aria-label="Size">
+        {[['s', 'Small'], ['m', 'Medium'], ['l', 'Large']].map(([k, n], i) => <button type="button" class:list={['sz', i === 1 && 'on']} data-size={k} aria-label={n} aria-pressed={i === 1 ? 'true' : 'false'}><i class={`d-${k}`}></i></button>)}
+      </div>
+      <div class="grp">
+        <button type="button" class="act undo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+        <button type="button" class="act redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
+        <button type="button" class="act zout" aria-label="Zoom out"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M20 20l-4-4"/></svg></button>
+        <button type="button" class="act zin" aria-label="Zoom in"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M11 8v6M20 20l-4-4"/></svg></button>
+      </div>
+      <div class="grp ml-auto">
+        <span class="saved" role="status" aria-live="polite"></span>
+        <button type="button" class="ask btn !min-h-[38px] border-[1.5px] border-green-900 !px-4 text-[14px]">Ask Inês</button>
+        <button type="button" class="dl btn btn-green !min-h-[38px] !px-4 text-[14px]">⤓ Download</button>
+      </div>
+    </div>
+
+    <main class="ed-doc" tabindex="-1">
+      <div class="ed-empty">
+        <h1 class="h-display text-[26px]">Your PDF editor</h1>
+        <p class="mt-2 max-w-[440px] text-[15px] text-ink-muted">Open any PDF from your packs, lessons or files from Inês. Write on it, highlight, draw, and it saves by itself. Open several and switch between them with the tabs.</p>
+        <button type="button" class="ed-open btn btn-green mt-5">Open a PDF</button>
+      </div>
+    </main>
+  </div>
+
+  <dialog class="ed-dlg pick" aria-labelledby="pk-h">
+    <div class="flex items-center justify-between gap-3"><h2 id="pk-h" class="h-display text-[22px]">Open a PDF</h2><button type="button" class="x" aria-label="Close">✕</button></div>
+    <input type="search" class="pk-q mt-4 h-[46px] w-full rounded-full border-[1.5px] border-green-900 bg-paper px-5" placeholder="Search your PDFs" aria-label="Search your PDFs" />
+    <ul class="pk-list mt-3"></ul>
+  </dialog>
+  <dialog class="ed-dlg askd" aria-labelledby="ak-h">
+    <div class="flex items-center justify-between gap-3"><h2 id="ak-h" class="h-display text-[22px]">Ask Inês</h2><button type="button" class="x" aria-label="Close">✕</button></div>
+    <p class="ak-sub mt-2 text-[15px] text-ink-muted"></p>
+    <form class="mt-4 space-y-3">
+      <label for="ak-b" class="sr-only">Your question</label>
+      <textarea id="ak-b" required maxlength="3000" rows="5" class="w-full rounded-[20px] border-[1.5px] border-green-900 bg-paper p-4 text-[16px]" placeholder="e.g. In exercise 3, why is it “estou” here?"></textarea>
+      <label class="flex items-center gap-2 text-[14px]"><input type="checkbox" class="ak-snap h-4 w-4 accent-[#1A4734]" checked />Send a picture of this page with my notes</label>
+      <div class="flex flex-wrap items-center gap-3"><button class="btn btn-green">Send to Inês</button><span class="ak-msg text-[14px] font-semibold" role="status"></span></div>
+      <p class="text-[13px] text-ink-muted">Inês answers by email.</p>
+    </form>
+  </dialog>
+  <script type="application/json" id="ed-data" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+</Base>
+<style>
+  :global(body:has(#ed)) { overflow: hidden; }
+  :global(body:has(#ed) > header), :global(body:has(#ed) > footer), :global(body:has(#ed) .site-header), :global(body:has(#ed) .site-footer) { display: none !important; }
+  .ed { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: #E9E6D6; }
+  .ed-top { display: flex; align-items: center; gap: .75rem; padding: .6rem .9rem; background: var(--color-green-900); color: var(--color-cream-50); }
+  .ed-back { flex-shrink: 0; font-weight: 600; padding: .4rem .6rem; border-radius: 999px; }
+  .ed-back:hover { background: rgb(254 245 203 / .12); }
+  .ed-tabs { display: flex; flex: 1; min-width: 0; gap: .35rem; overflow-x: auto; scrollbar-width: none; }
+  .ed-tabs :global(.tab) { display: flex; align-items: center; gap: .4rem; max-width: 240px; flex-shrink: 0; border-radius: 999px; padding: .4rem .5rem .4rem .9rem; font-size: 14px; background: rgb(254 245 203 / .1); }
+  .ed-tabs :global(.tab.on) { background: var(--color-cream-50); color: var(--color-green-900); font-weight: 600; }
+  .ed-tabs :global(.tab b) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; }
+  .ed-tabs :global(.tab .cl) { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; font-size: 12px; }
+  .ed-tabs :global(.tab .cl:hover) { background: rgb(26 71 52 / .15); }
+  .ed-tools { display: flex; align-items: center; gap: .6rem; padding: .5rem .9rem; background: var(--color-paper); border-bottom: 1px solid rgb(26 71 52 / .12); overflow-x: auto; scrollbar-width: none; }
+  .grp { display: flex; align-items: center; gap: .25rem; flex-shrink: 0; }
+  .grp + .grp { padding-left: .6rem; border-left: 1px solid rgb(26 71 52 / .12); }
+  .tool, .act { display: inline-flex; align-items: center; gap: .35rem; height: 38px; padding: 0 .65rem; border-radius: 12px; font-size: 13px; font-weight: 600; }
+  .tool svg, .act svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tool:hover, .act:hover { background: rgb(26 71 52 / .08); }
+  .tool.on { background: var(--color-green-900); color: var(--color-yellow-300); }
+  @media (max-width: 899px) { .tool span { display: none; } }
+  .sw { width: 26px; height: 26px; border-radius: 999px; background: var(--c); border: 2px solid #fff; box-shadow: 0 0 0 1px rgb(26 71 52 / .25); }
+  .sw.on { box-shadow: 0 0 0 2px var(--color-green-900); }
+  .sz { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; }
+  .sz.on { background: rgb(26 71 52 / .12); }
+  .sz i { display: block; border-radius: 99px; background: currentColor; }
+  .d-s { width: 5px; height: 5px; } .d-m { width: 9px; height: 9px; } .d-l { width: 14px; height: 14px; }
+  .saved { font-size: 13px; color: var(--color-ink-muted); white-space: nowrap; }
+  .ed-doc { position: relative; flex: 1; overflow: auto; padding: 1.25rem .75rem 4rem; }
+  .ed-empty { display: grid; place-items: center; text-align: center; min-height: 70%; }
+  .ed-doc :global(.pages) { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+  .ed-doc :global(.pg) { position: relative; background: #fff; box-shadow: 0 6px 24px -10px rgb(26 71 52 / .35); }
+  .ed-doc :global(.pg canvas) { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .ed-doc :global(.pg .ink) { touch-action: pan-x pan-y; }
+  .ed-doc :global(.drawing .pg .ink) { touch-action: none; cursor: crosshair; }
+  .ed-doc :global(.typing .pg .ink) { cursor: text; }
+  .ed-doc :global(.erasing .pg .ink) { cursor: cell; touch-action: none; }
+  .ed-doc :global(.pg .num) { position: absolute; left: 50%; bottom: -1.35rem; transform: translateX(-50%); font-size: 12px; color: var(--color-ink-muted); }
+  .ed-doc :global(.tx) { position: absolute; min-width: 2ch; padding: 1px 3px; line-height: 1.25; white-space: pre-wrap; outline: none; border-radius: 3px; font-family: var(--font-sans); z-index: 2; }
+  .ed-doc :global(.typing .tx) { outline: 1px dashed rgb(26 71 52 / .35); cursor: text; }
+  .ed-doc :global(.tx:focus) { outline: 2px solid var(--color-sage-600); background: rgb(255 253 242 / .85); }
+  .ed-doc :global(.hand .tx), .ed-doc :global(.drawing .tx) { pointer-events: none; }
+  .ed-dlg { width: min(560px, calc(100vw - 2rem)); max-height: min(80vh, 720px); border-radius: 26px; padding: 1.5rem; background: var(--color-cream-50); color: var(--color-ink); }
+  .ed-dlg::backdrop { background: rgb(26 71 52 / .45); }
+  .ed-dlg .x { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 99px; }
+  .ed-dlg .x:hover { background: rgb(26 71 52 / .08); }
+  .pk-list { max-height: 50vh; overflow: auto; }
+  .pk-list :global(button) { display: flex; width: 100%; align-items: center; gap: .75rem; border-radius: 16px; padding: .7rem .8rem; text-align: left; }
+  .pk-list :global(button:hover) { background: var(--color-paper); }
+  .pk-list :global(.ic) { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 40px; border-radius: 6px; background: var(--color-red-600); color: #fff; font-size: 10px; font-weight: 700; }
+</style>
+<script>
+  import * as pdfjs from 'pdfjs-dist';
+  import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+
+  type Pt = [number, number];
+  type Stroke = { t: 'pen' | 'hl'; c: string; s: number; p: Pt[] };
+  type Tx = { x: number; y: number; c: string; s: number; v: string };
+  type PageNotes = { k: Stroke[]; x: Tx[] };
+  type Doc = { id: number; name: string; pdf?: pdfjs.PDFDocumentProxy; notes: Record<number, PageNotes>; el?: HTMLElement; undo: string[]; redo: string[]; scroll: number; saveT?: number; loaded: boolean };
+  const D = JSON.parse(document.getElementById('ed-data')!.textContent!) as { open: { id: number; name: string }[]; lib: { id: number; name: string; from: string }[]; user: string };
+  const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector<T>(s)!;
+  const docEl = $('.ed-doc'), tabsEl = $('.ed-tabs'), saved = $('.saved');
+  const docs: Doc[] = []; let cur: Doc | null = null;
+  let tool = 'hand', color = '#1A4734', size = 'm', zoom = 1;
+  const SIZES: Record<string, { pen: number; hl: number; tx: number; er: number }> = { s: { pen: 0.0025, hl: 0.012, tx: 0.016, er: 0.012 }, m: { pen: 0.0045, hl: 0.02, tx: 0.022, er: 0.022 }, l: { pen: 0.008, hl: 0.032, tx: 0.03, er: 0.04 } };
+
+  // ---------- tabs and opening ----------
+  function renderTabs() {
+    tabsEl.innerHTML = '';
+    for (const d of docs) {
+      const t = document.createElement('div'); t.className = `tab${d === cur ? ' on' : ''}`; t.setAttribute('role', 'tab'); t.setAttribute('aria-selected', String(d === cur));
+      const b = document.createElement('b'); b.textContent = d.name.replace(/\.pdf$/i, ''); b.title = d.name; b.style.cursor = 'pointer'; b.addEventListener('click', () => show(d));
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'cl'; x.textContent = '✕'; x.setAttribute('aria-label', `Close ${d.name}`); x.addEventListener('click', () => close(d));
+      t.append(b, x); tabsEl.append(t);
+    }
+    $('.ed-empty').hidden = docs.length > 0;
+    syncUrl();
+  }
+  const syncUrl = () => { const u = new URL(location.href); u.searchParams.delete('f'); docs.forEach((d) => u.searchParams.append('f', String(d.id))); history.replaceState(null, '', u); };
+  async function openDoc(id: number, name: string) {
+    const have = docs.find((d) => d.id === id); if (have) return show(have);
+    const d: Doc = { id, name, notes: {}, undo: [], redo: [], scroll: 0, loaded: false };
+    docs.push(d); await show(d);
+  }
+  function close(d: Doc) {
+    flush(d); d.el?.remove(); docs.splice(docs.indexOf(d), 1);
+    if (cur === d) { cur = null; const n = docs.at(-1); if (n) show(n); }
+    renderTabs();
+  }
+  async function show(d: Doc) {
+    if (cur) { cur.scroll = docEl.scrollTop; if (cur.el) cur.el.hidden = true; }
+    cur = d; renderTabs();
+    if (!d.el) {
+      d.el = document.createElement('div'); d.el.className = 'pages'; docEl.append(d.el);
+      d.el.innerHTML = '<p style="padding:3rem;text-align:center">Opening…</p>';
+      try {
+        const [pdf, notes] = await Promise.all([
+          pdfjs.getDocument({ url: `/api/files/${d.id}?view`, withCredentials: true }).promise,
+          fetch(`/api/pdf/notes?file=${d.id}`).then((r) => r.ok ? r.json() : { data: null }),
+        ]);
+        d.pdf = pdf; d.notes = notes.data?.pages ?? {}; d.loaded = true;
+        await layoutPages(d);
+      } catch { d.el.innerHTML = '<p style="padding:3rem;text-align:center">This PDF couldn’t be opened. Please try again, or download it instead.</p>'; }
+    }
+    d.el.hidden = false; applyToolClass(); docEl.scrollTop = d.scroll;
+  }
+
+  // ---------- pages ----------
+  const baseWidth = () => Math.min(docEl.clientWidth - 24, 900);
+  async function layoutPages(d: Doc) {
+    if (!d.pdf || !d.el) return;
+    d.el.innerHTML = '';
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { renderPage(d, Number((e.target as HTMLElement).dataset.n)); io.unobserve(e.target); } }), { root: docEl, rootMargin: '600px' });
+    for (let n = 1; n <= d.pdf.numPages; n++) {
+      const page = await d.pdf.getPage(n);
+      const vp = page.getViewport({ scale: 1 });
+      const w = Math.round(baseWidth() * zoom), h = Math.round((w * vp.height) / vp.width);
+      const pg = document.createElement('div'); pg.className = 'pg'; pg.dataset.n = String(n); pg.style.width = `${w}px`; pg.style.height = `${h}px`;
+      pg.innerHTML = `<canvas class="pdf"></canvas><canvas class="ink"></canvas><span class="num">${n} / ${d.pdf.numPages}</span>`;
+      d.el.append(pg); io.observe(pg); bindInk(d, pg, n);
+      drawTexts(d, pg, n);
+    }
+  }
+  async function renderPage(d: Doc, n: number) {
+    const pg = d.el!.querySelector<HTMLElement>(`.pg[data-n="${n}"]`); if (!pg || !d.pdf) return;
+    const page = await d.pdf.getPage(n);
+    const w = pg.clientWidth, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const vp = page.getViewport({ scale: (w / page.getViewport({ scale: 1 }).width) * dpr });
+    const c = pg.querySelector<HTMLCanvasElement>('.pdf')!; c.width = vp.width; c.height = vp.height;
+    await page.render({ canvasContext: c.getContext('2d')!, viewport: vp }).promise;
+    drawInk(d, pg, n);
+  }
+  const notesOf = (d: Doc, n: number) => (d.notes[n] ??= { k: [], x: [] });
+  function drawInk(d: Doc, pg: HTMLElement, n: number, live?: Stroke) {
+    const c = pg.querySelector<HTMLCanvasElement>('.ink')!, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = pg.clientWidth, H = pg.clientHeight;
+    if (c.width !== Math.round(W * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+    const g = c.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    for (const s of [...notesOf(d, n).k, ...(live ? [live] : [])]) {
+      if (!s.p.length) continue;
+      g.save(); g.lineCap = s.t === 'hl' ? 'butt' : 'round'; g.lineJoin = 'round'; g.strokeStyle = s.c; g.lineWidth = s.s * W;
+      if (s.t === 'hl') { g.globalAlpha = 0.35; g.globalCompositeOperation = 'multiply'; }
+      g.beginPath(); g.moveTo(s.p[0][0] * W, s.p[0][1] * H);
+      if (s.p.length === 1) g.lineTo(s.p[0][0] * W + 0.1, s.p[0][1] * H);
+      for (const [x, y] of s.p.slice(1)) g.lineTo(x * W, y * H);
+      g.stroke(); g.restore();
+    }
+  }
+  function drawTexts(d: Doc, pg: HTMLElement, n: number) {
+    pg.querySelectorAll('.tx').forEach((e) => e.remove());
+    notesOf(d, n).x.forEach((t, i) => pg.append(textBox(d, pg, n, t, i)));
+  }
+  function textBox(d: Doc, pg: HTMLElement, n: number, t: Tx, i: number) {
+    const e = document.createElement('div'); e.className = 'tx'; e.contentEditable = 'true'; e.spellcheck = false; e.textContent = t.v;
+    e.style.left = `${t.x * 100}%`; e.style.top = `${t.y * 100}%`; e.style.color = t.c; e.style.fontSize = `${t.s * pg.clientWidth}px`;
+    e.dataset.i = String(i);
+    e.addEventListener('focus', () => { e.dataset.before = e.textContent ?? ''; });
+    e.addEventListener('blur', () => {
+      const v = (e.textContent ?? '').replace(/\u00a0/g, ' ').trimEnd();
+      const list = notesOf(d, n).x, idx = list.indexOf(t);
+      if (v === (e.dataset.before ?? '')) { if (!v && idx >= 0) { list.splice(idx, 1); drawTexts(d, pg, n); } return; }
+      snapshot(d);
+      if (!v) { if (idx >= 0) list.splice(idx, 1); drawTexts(d, pg, n); } else t.v = v;
+      changed(d);
+    });
+    e.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') e.blur(); });
+    return e;
+  }
+
+  // ---------- drawing ----------
+  function bindInk(d: Doc, pg: HTMLElement, n: number) {
+    const c = pg.querySelector<HTMLCanvasElement>('.ink')!;
+    let live: Stroke | null = null, erasing = false, pid = -1, straight = true;
+    const at = (e: PointerEvent): Pt => { const r = pg.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; };
+    c.addEventListener('pointerdown', (e) => {
+      if (tool === 'hand') return;
+      if (e.pointerType === 'touch' && !e.isPrimary) return;
+      const p = at(e);
+      if (tool === 'text') {
+        e.preventDefault(); snapshot(d);
+        const t: Tx = { x: p[0], y: Math.max(0, p[1] - SIZES[size].tx * 0.6 * pg.clientWidth / pg.clientHeight), c: color, s: SIZES[size].tx, v: '' };
+        notesOf(d, n).x.push(t); const box = textBox(d, pg, n, t, notesOf(d, n).x.length - 1); pg.append(box);
+        box.dataset.before = '__new__'; setTimeout(() => box.focus(), 0); return;
+      }
+      e.preventDefault(); c.setPointerCapture(e.pointerId); pid = e.pointerId;
+      if (tool === 'eraser') { erasing = true; snapshot(d); erase(d, pg, n, p); return; }
+      snapshot(d);
+      live = { t: tool === 'hl' ? 'hl' : 'pen', c: tool === 'hl' && color === '#1A4734' ? '#F2C230' : color, s: tool === 'hl' ? SIZES[size].hl : SIZES[size].pen, p: [p] };
+      straight = true;
+      drawInk(d, pg, n, live);
+    });
+    c.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== pid) return;
+      const p = at(e);
+      if (erasing) { erase(d, pg, n, p); return; }
+      if (!live) return;
+      const last = live.p[live.p.length - 1];
+      if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 0.0015) return;
+      // Highlighter goes in straight lines along the text, like a real one
+      if (live.t === 'hl' && straight && Math.abs(p[1] - live.p[0][1]) < 0.012) live.p = [live.p[0], [p[0], live.p[0][1]]];
+      else { straight = false; live.p.push(p); }
+      drawInk(d, pg, n, live);
+    });
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== pid) return; pid = -1;
+      if (erasing) { erasing = false; changed(d); return; }
+      if (!live) return;
+      live.p = live.p.map(([x, y]) => [Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000]);
+      notesOf(d, n).k.push(live); live = null; drawInk(d, pg, n); changed(d);
+    };
+    c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+  }
+  function erase(d: Doc, pg: HTMLElement, n: number, p: Pt) {
+    const N = notesOf(d, n), r = SIZES[size].er, ratio = pg.clientHeight / pg.clientWidth;
+    const near = (s: Stroke) => s.p.some(([x, y], i) => {
+      if (Math.hypot(x - p[0], (y - p[1]) * ratio) < r + s.s / 2) return true;
+      const q = s.p[i + 1]; if (!q) return false;
+      const dx = q[0] - x, dy = (q[1] - y) * ratio, L = dx * dx + dy * dy || 1;
+      const tt = Math.max(0, Math.min(1, ((p[0] - x) * dx + (p[1] - y) * ratio * dy) / L));
+      return Math.hypot(x + tt * dx - p[0], (y - p[1]) * ratio + tt * dy) < r + s.s / 2;
+    });
+    const before = N.k.length; N.k = N.k.filter((s) => !near(s));
+    const tb = N.x.length;
+    N.x = N.x.filter((t) => !(p[0] >= t.x - 0.01 && p[0] <= t.x + Math.max(0.04, t.v.length * t.s * 0.55) && p[1] >= t.y - 0.01 && p[1] <= t.y + (t.s * 1.4 * t.v.split('\n').length) / ratio));
+    if (N.k.length !== before) drawInk(d, pg, n);
+    if (N.x.length !== tb) drawTexts(d, pg, n);
+  }
+
+  // ---------- undo, save ----------
+  const snapshot = (d: Doc) => { d.undo.push(JSON.stringify(d.notes)); if (d.undo.length > 80) d.undo.shift(); d.redo = []; };
+  function restore(d: Doc, json: string) {
+    d.notes = JSON.parse(json);
+    d.el?.querySelectorAll<HTMLElement>('.pg').forEach((pg) => { const n = Number(pg.dataset.n); drawInk(d, pg, n); drawTexts(d, pg, n); });
+    changed(d);
+  }
+  const undo = () => { if (!cur || !cur.undo.length) return; cur.redo.push(JSON.stringify(cur.notes)); restore(cur, cur.undo.pop()!); };
+  const redo = () => { if (!cur || !cur.redo.length) return; cur.undo.push(JSON.stringify(cur.notes)); restore(cur, cur.redo.pop()!); };
+  function changed(d: Doc) { saved.textContent = 'Saving…'; clearTimeout(d.saveT); d.saveT = window.setTimeout(() => flush(d), 1200); }
+  async function flush(d: Doc) {
+    clearTimeout(d.saveT); if (!d.loaded) return;
+    for (const k of Object.keys(d.notes)) { const p = d.notes[Number(k)]; if (!p.k.length && !p.x.length) delete d.notes[Number(k)]; }
+    const r = await fetch('/api/pdf/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ file: d.id, data: { v: 1, pages: d.notes } }), keepalive: true }).catch(() => null);
+    if (d === cur) saved.textContent = r?.ok ? '✓ Saved' : 'Not saved, check your connection';
+  }
+  window.addEventListener('beforeunload', () => docs.forEach((d) => d.saveT && flush(d)));
+
+  // ---------- toolbar ----------
+  function applyToolClass() {
+    docEl.classList.toggle('drawing', tool === 'pen' || tool === 'hl');
+    docEl.classList.toggle('typing', tool === 'text');
+    docEl.classList.toggle('erasing', tool === 'eraser');
+    docEl.classList.toggle('hand', tool === 'hand');
+  }
+  const pick = (sel: string, on: HTMLElement) => document.querySelectorAll<HTMLElement>(sel).forEach((b) => { b.classList.toggle('on', b === on); b.setAttribute('aria-pressed', String(b === on)); });
+  document.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((b) => b.addEventListener('click', () => { tool = b.dataset.tool!; pick('[data-tool]', b); applyToolClass(); }));
+  document.querySelectorAll<HTMLButtonElement>('[data-color]').forEach((b) => b.addEventListener('click', () => { color = b.dataset.color!; pick('[data-color]', b); if (tool === 'hand' || tool === 'eraser') $<HTMLButtonElement>('[data-tool="pen"]').click(); }));
+  document.querySelectorAll<HTMLButtonElement>('[data-size]').forEach((b) => b.addEventListener('click', () => { size = b.dataset.size!; pick('[data-size]', b); }));
+  $('.undo').addEventListener('click', undo); $('.redo').addEventListener('click', redo);
+  const rezoom = async (z: number) => { zoom = Math.max(0.6, Math.min(2.5, z)); for (const d of docs) if (d.pdf) { const vis = d === cur; await layoutPages(d); if (!vis) d.el!.hidden = true; } };
+  $('.zin').addEventListener('click', () => rezoom(zoom + 0.2)); $('.zout').addEventListener('click', () => rezoom(zoom - 0.2));
+  let rt = 0; window.addEventListener('resize', () => { clearTimeout(rt); rt = window.setTimeout(() => rezoom(zoom), 300); });
+  document.addEventListener('keydown', (e) => {
+    if ((e.target as HTMLElement).closest('.tx, input, textarea')) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    const k = { h: 'hand', t: 'text', m: 'hl', p: 'pen', e: 'eraser' }[e.key.toLowerCase()];
+    if (k && !e.ctrlKey && !e.metaKey) $<HTMLButtonElement>(`[data-tool="${k}"]`).click();
+  });
+
+  // ---------- open dialog ----------
+  const dlg = $<HTMLDialogElement>('.pick'), list = $('.pk-list'), q = $<HTMLInputElement>('.pk-q');
+  const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function fill() {
+    const w = fold(q.value.trim()); list.innerHTML = '';
+    const items = D.lib.filter((f) => !w || fold(`${f.name} ${f.from}`).includes(w));
+    if (!items.length) { list.innerHTML = `<li style="padding:1rem;color:var(--color-ink-muted)">${D.lib.length ? 'No PDFs match that.' : 'No PDFs yet. They appear here when you buy a pack or Inês shares one with you.'}</li>`; return; }
+    for (const f of items) {
+      const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button';
+      b.innerHTML = '<span class="ic">PDF</span><span style="min-width:0;flex:1"><b style="display:block;overflow-wrap:anywhere"></b><span style="font-size:13px;color:var(--color-ink-muted)"></span></span>';
+      b.querySelector('b')!.textContent = f.name; (b.querySelectorAll('span')[2] as HTMLElement).textContent = f.from + (docs.some((d) => d.id === f.id) ? ' · open' : '');
+      b.addEventListener('click', () => { dlg.close(); openDoc(f.id, f.name); });
+      li.append(b); list.append(li);
+    }
+  }
+  document.querySelectorAll('.ed-open').forEach((b) => b.addEventListener('click', () => { q.value = ''; fill(); dlg.showModal(); q.focus(); }));
+  q.addEventListener('input', fill);
+  document.querySelectorAll<HTMLDialogElement>('.ed-dlg').forEach((dd) => { dd.querySelector('.x')!.addEventListener('click', () => dd.close()); dd.addEventListener('click', (e) => { if (e.target === dd) dd.close(); }); });
+
+  // ---------- which page is on screen ----------
+  const currentPage = () => {
+    if (!cur?.el) return 1;
+    const mid = docEl.getBoundingClientRect().top + docEl.clientHeight / 3;
+    let best = 1; cur.el.querySelectorAll<HTMLElement>('.pg').forEach((pg) => { if (pg.getBoundingClientRect().top <= mid) best = Number(pg.dataset.n); });
+    return best;
+  };
+  function pageImage(d: Doc, n: number, max = 1400) {
+    const pg = d.el!.querySelector<HTMLElement>(`.pg[data-n="${n}"]`)!;
+    const a = pg.querySelector<HTMLCanvasElement>('.pdf')!, b = pg.querySelector<HTMLCanvasElement>('.ink')!;
+    const s = Math.min(1, max / a.width), c = document.createElement('canvas'); c.width = Math.round(a.width * s); c.height = Math.round(a.height * s);
+    const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(a, 0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height);
+    // typed notes
+    const r = pg.getBoundingClientRect();
+    for (const t of notesOf(d, n).x) { g.fillStyle = t.c; g.font = `${t.s * c.width}px sans-serif`; t.v.split('\n').forEach((line, i) => g.fillText(line, t.x * c.width + 3 * (c.width / r.width), t.y * c.height + t.s * c.width * (1 + i * 1.25))); }
+    return c.toDataURL('image/jpeg', 0.82);
+  }
+
+  // ---------- Ask Inês ----------
+  const ask = $<HTMLDialogElement>('.askd');
+  $('.ask').addEventListener('click', () => {
+    if (!cur?.pdf) { $<HTMLButtonElement>('.ed-open').click(); return; }
+    $('.ak-sub', ask).textContent = `About page ${currentPage()} of “${cur.name}”.`; $('.ak-msg', ask).textContent = ''; ask.showModal(); $<HTMLTextAreaElement>('#ak-b').focus();
+  });
+  $('form', ask).addEventListener('submit', async (e) => {
+    e.preventDefault(); if (!cur) return;
+    const btn = $<HTMLButtonElement>('form button', ask), msg = $('.ak-msg', ask), n = currentPage();
+    btn.disabled = true; msg.textContent = 'Sending…'; msg.style.color = '';
+    let snap = ''; try { if ($<HTMLInputElement>('.ak-snap', ask).checked) snap = pageImage(cur, n); } catch {}
+    const r = await fetch('/api/pdf/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ file: cur.id, page: n, body: $<HTMLTextAreaElement>('#ak-b').value, snapshot: snap }) }).catch(() => null);
+    btn.disabled = false;
+    if (r?.ok) { msg.textContent = '✓ Sent! Inês will answer by email.'; msg.style.color = 'var(--color-sage-600)'; $<HTMLTextAreaElement>('#ak-b').value = ''; setTimeout(() => ask.close(), 1600); }
+    else { msg.textContent = r?.status === 429 ? 'You’ve sent a lot of questions today. Please try again later.' : 'It wasn’t sent. Please try again.'; msg.style.color = 'var(--color-red-600)'; }
+  });
+
+  // ---------- Download with notes ----------
+  $('.dl').addEventListener('click', async () => {
+    if (!cur?.pdf) return;
+    const btn = $<HTMLButtonElement>('.dl'); btn.disabled = true; btn.textContent = 'Preparing…';
+    try {
+      const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
+      const bytes = await fetch(`/api/files/${cur.id}?view`).then((r) => r.arrayBuffer());
+      const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true });
+      const font = await pdf.embedFont(StandardFonts.Helvetica);
+      const hex = (h: string) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+      const safe = (s: string) => [...s].filter((ch) => { try { font.encodeText(ch); return true; } catch { return false; } }).join('');
+      pdf.getPages().forEach((page, i) => {
+        const N = cur!.notes[i + 1]; if (!N) return;
+        const { width: W, height: H } = page.getSize();
+        for (const s of N.k) {
+          if (!s.p.length) continue;
+          const path = s.p.map(([x, y], j) => `${j ? 'L' : 'M'} ${(x * W).toFixed(2)} ${(y * H).toFixed(2)}`).join(' ') + (s.p.length === 1 ? ` L ${(s.p[0][0] * W + 0.1).toFixed(2)} ${(s.p[0][1] * H).toFixed(2)}` : '');
+          page.drawSvgPath(path, { x: 0, y: H, borderColor: hex(s.c), borderWidth: s.s * W, borderOpacity: s.t === 'hl' ? 0.35 : 1, borderLineCap: s.t === 'hl' ? 0 : 1 } as any);
+        }
+        for (const t of N.x) t.v.split('\n').forEach((line, j) => page.drawText(safe(line), { x: t.x * W + 2, y: H - t.y * H - t.s * W * (0.95 + j * 1.25), size: t.s * W, font, color: hex(t.c) }));
+      });
+      const out = await pdf.save();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out], { type: 'application/pdf' })); a.download = cur.name.replace(/\.pdf$/i, '') + ' (my notes).pdf'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    } catch { alert('The download didn’t work. Please try again.'); }
+    btn.disabled = false; btn.textContent = '⤓ Download';
+  });
+
+  // ---------- start ----------
+  (async () => { for (const f of D.open) await openDoc(f.id, f.name); if (!D.open.length) renderTabs(); })();
+</script>

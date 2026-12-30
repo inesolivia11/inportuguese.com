@@ -4,19 +4,18 @@ import Student from '../../../layouts/Student.astro';
 import { currentUser } from '../../../lib/server';
 import VideoBlur from '../../../components/VideoBlur.astro';
 import { myCourses, lastLesson, fmtDur, fmtLong } from '../../../lib/courses';
+import { pointsOf, rankOf } from '../../../lib/practice';
 export const prerender = false;
 const user = await currentUser(Astro.request);
 if (!user) return Astro.redirect('/sign-in/?next=/student/courses/');
 const [courses, last] = await Promise.all([myCourses(user), lastLesson(user)]);
 const done = courses.reduce((a, c) => a + c.done, 0);
-const points = done * 10;
-const ranks = [[0, 'Turista'], [50, 'Visitante'], [150, 'Vizinho'], [400, 'Residente'], [800, 'Alfacinha']] as const;
-const rank = [...ranks].reverse().find(([p]) => points >= p)![1];
-const nextRank = ranks.find(([p]) => p > points);
+const { points } = await pointsOf(user.id);
+const rk = rankOf(points), rank = rk.name, nextRank = rk.next ? [rk.next.at, rk.next.name] as const : undefined;
 const inProgress = courses.filter((c) => c.done > 0 || c.watchedSec > 0);
 const fresh = courses.filter((c) => !(c.done > 0 || c.watchedSec > 0));
 ---
-<Student title="My courses" tab="My courses" user={user}>
+<Student title="My courses" tab="Courses" user={user}>
   {courses.length === 0 ? (
     <div class="grid place-items-center rounded-[var(--radius-card)] border border-dashed border-green-900/30 px-6 py-16 text-center">
       <h2 class="h-display text-[24px]">No courses yet</h2>

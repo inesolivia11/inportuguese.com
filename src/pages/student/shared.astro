@@ -1,6 +1,8 @@
 ---
+import EditLink from '../../components/EditLink.astro';
 import Student from '../../layouts/Student.astro';
 import StudentAside from '../../components/StudentAside.astro';
+import LibraryNav from '../../components/LibraryNav.astro';
 import FileIcon from '../../components/FileIcon.astro';
 import { currentUser } from '../../lib/server';
 import { sharesFor, fmtDate, fmtSize, type Share } from '../../lib/student';
@@ -16,7 +18,8 @@ for (const f of shared) {
   if (g && g[0] === m) g[1].push(f); else groups.push([m, [f]]);
 }
 ---
-<Student title="Shared with me" tab="Shared with me" user={user}>
+<Student title="Shared with me" tab="Library" user={user}>
+  <LibraryNav on="shared" />
   <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_330px] lg:gap-12">
     <div class="min-w-0">
       <p class="max-w-[620px] text-[17px]">Lesson notes, homework and corrections I've prepared just for you. Only you can see these files.</p>
@@ -44,6 +47,7 @@ for (const f of shared) {
                       {f.note && <p class="mt-1 text-[15px]">“{f.note}”</p>}
                       <p class="mt-1 text-[14px] text-ink-muted">Shared {fmtDate(f.shared_at)} · {isNew ? fmtSize(f.size) : 'Downloaded'}</p>
                     </div>
+                    <EditLink id={f.id} name={f.name} class="h-11 w-11" />
                     <a href={watch ? `/api/files/${f.id}?view` : `/api/files/${f.id}`} data-dl target={watch ? '_blank' : undefined} rel={watch ? 'noopener' : undefined}
                       class:list={['btn !min-h-[46px] shrink-0 max-sm:w-full', isNew ? 'btn-green' : 'border-[1.5px] border-green-900 hover:bg-paper']}>
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>

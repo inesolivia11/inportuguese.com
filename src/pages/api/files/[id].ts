@@ -2,6 +2,7 @@
 // was shared with them, or the user is Inês (admin).
 import type { APIRoute } from 'astro';
 import { E, currentUser, now } from '../../../lib/server';
+import { fileAccess } from '../../../lib/files';
 
 export const prerender = false;
 
@@ -20,34 +21,9 @@ export const GET: APIRoute = async ({ request, params }) => {
   const file = await E.DB.prepare('SELECT id, r2_key, name FROM files WHERE id = ?').bind(id).first<{ id: number; r2_key: string; name: string }>();
   if (!file) return back();
 
-  let share: { id: number } | null = null;
-  if (!user.is_admin) {
-    const bought = await E.DB.prepare(
-      'SELECT 1 FROM purchases p JOIN product_files pf ON pf.product_slug = p.product_slug WHERE p.user_id = ? AND pf.file_id = ? LIMIT 1'
-    ).bind(user.id, id).first();
-    share = await E.DB.prepare('SELECT id FROM shares WHERE user_id = ? AND file_id = ? LIMIT 1').bind(user.id, id).first<{ id: number }>();
-    // Lesson videos and materials: open to students of the course (free-preview lessons to anyone signed in).
-    let lesson = false;
-    if (!bought && !share) {
-      const l = await E.DB.prepare(
-        `SELECT c.product_slug, l.free_preview FROM lessons l JOIN modules m ON m.id = l.module_id JOIN courses c ON c.id = m.course_id
-         WHERE c.published = 1 AND (l.video_file_id = ?1 OR l.id IN (SELECT lesson_id FROM lesson_files WHERE file_id = ?1))
-         UNION ALL SELECT c.product_slug, 0 FROM course_files cf JOIN courses c ON c.id = cf.course_id WHERE c.published = 1 AND cf.file_id = ?1
-         ORDER BY 2 DESC LIMIT 1`
-      ).bind(id).first<{ product_slug: string | null; free_preview: number }>();
-      if (l) lesson = !!l.free_preview || (!!l.product_slug && !!(await E.DB.prepare('SELECT 1 FROM purchases WHERE user_id = ? AND product_slug = ? LIMIT 1').bind(user.id, l.product_slug).first()));
-    }
-    // 1-1 lessons: the student the lesson belongs to can open its materials, homework and their own hand-ins.
-    let mine = false;
-    if (!bought && !share && !lesson) {
-      mine = !!(await E.DB.prepare(
-        `SELECT 1 FROM private_lesson_files plf JOIN private_lessons l ON l.id = plf.lesson_id WHERE plf.file_id = ?1 AND l.user_id = ?2
-         UNION ALL SELECT 1 FROM homework_submissions h JOIN private_lessons l ON l.id = h.lesson_id WHERE h.file_id = ?1 AND l.user_id = ?2 LIMIT 1`
-      ).bind(id, user.id).first());
-      if (mine) await E.DB.prepare('UPDATE private_lesson_files SET opened_at = COALESCE(opened_at, unixepoch()) WHERE file_id = ? AND lesson_id IN (SELECT id FROM private_lessons WHERE user_id = ?)').bind(id, user.id).run();
-    }
-    if (!bought && !share && !lesson && !mine) return back();
-  }
+  const acc = await fileAccess(user, id);
+  if (!acc.ok) return back();
+  const share = acc.share;
   // Range requests let the in-page video and audio players seek without downloading the whole file.
   const inline = url.searchParams.has('view');
   const m = inline ? /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') ?? '') : null;

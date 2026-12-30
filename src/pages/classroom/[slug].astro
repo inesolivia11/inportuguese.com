@@ -2,12 +2,16 @@
 import Base from '../../layouts/Base.astro';
 import PackCard from '../../components/PackCard.astro';
 import PackCover from '../../components/PackCover.astro';
-import { getPacks } from '../../lib/packs';
+import { getPacks, fmtPrice } from '../../lib/packs';
+import { E } from '../../lib/server';
 export const prerender = false;
 const all = await getPacks();
 const p = all.find((x) => x.slug === Astro.params.slug);
 if (!p) return new Response(null, { status: 404 });
-const related = all.filter((x) => x.slug !== p.slug).slice(0, 3);
+const itemSlugs = (await E.DB.prepare('SELECT item_slug FROM bundle_items WHERE bundle_slug = ? ORDER BY position').bind(p.slug).all<{ item_slug: string }>()).results.map((r) => r.item_slug);
+const items = itemSlugs.map((s) => all.find((x) => x.slug === s)).filter((x): x is NonNullable<typeof x> => !!x);
+const worth = items.reduce((a, x) => a + x.priceCents, 0);
+const related = all.filter((x) => x.slug !== p.slug && !itemSlugs.includes(x.slug)).slice(0, 3);
 ---
 <Base title={`${p.title} · in.portuguese`} active="Classroom">
   <section class="section pt-8">
@@ -25,7 +29,8 @@ const related = all.filter((x) => x.slug !== p.slug).slice(0, 3);
               <div class="min-w-0 flex-1 leading-tight"><p class="who-name font-semibold"></p><p class="who-email truncate text-[14px] text-ink-muted"></p></div>
               <svg class="mt-1 shrink-0" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m8 12.5 2.7 2.7L16 9.8"/></svg>
             </div>
-            <div class="flex items-baseline gap-3"><span class="font-display text-[44px] leading-none">{p.price}</span><span class="text-[14px] text-ink-muted">taxes included</span></div>
+            <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1"><span class="font-display text-[44px] leading-none">{p.price}</span>{items.length > 0 && worth > p.priceCents && <s class="text-[18px] text-ink-muted">{fmtPrice(worth)}</s>}<span class="text-[14px] text-ink-muted">taxes included</span></div>
+            {items.length > 0 && worth > p.priceCents && <p class="mt-2 inline-block rounded-full bg-yellow-300 px-3 py-1 text-[13px] font-semibold">{items.length} packs · you save {fmtPrice(worth - p.priceCents)}</p>}
             <button class="buy btn btn-green mt-5 h-14 w-full text-[16px]">Buy now</button>
             <p class="not-you mt-3 text-center text-[14px] text-ink-muted" hidden>It goes to <span class="nu-name"></span>'s Student area. <button type="button" class="font-semibold text-green-900 underline underline-offset-4">Not you?</button></p>
             <p class="buy-msg mt-3 text-center text-[14px] text-red-600" role="status" aria-live="polite"></p>
@@ -38,9 +43,15 @@ const related = all.filter((x) => x.slug !== p.slug).slice(0, 3);
           <p class="mt-5 border-t border-green-900/20 pt-4 text-[13px] text-ink-muted">Digital download: at checkout you'll be asked to agree that delivery starts straight away, which ends the 14-day right of withdrawal. <a href="/legal/terms" class="font-semibold text-green-900 underline">Terms of sale</a></p>
         </div>
       </div>
+      {items.length > 0 && (
+        <div class="mt-16">
+          <h2 class="h-display text-[26px]">In this bundle</h2>
+          <ul class="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{items.map((r) => <li><PackCard p={r} /></li>)}</ul>
+        </div>
+      )}
       <div class="mt-16 grid gap-10 lg:grid-cols-2">
         <div>
-          <h2 class="h-display text-[26px]">What's inside</h2>
+          {p.inside.length > 0 && <h2 class="h-display text-[26px]">What's inside</h2>}
           <ul class="mt-5 space-y-3">{p.inside.map((i) => <li class="flex gap-3 text-[16px]"><span class="text-sage-600">✓</span>{i}</li>)}</ul>
         </div>
         <div>

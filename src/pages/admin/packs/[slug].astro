@@ -12,7 +12,7 @@ const slugParam = String(Astro.params.slug);
 const isNew = slugParam === 'new';
 if (!(await requireAdmin(Astro.request))) return Astro.redirect(`/sign-in/?next=/admin/packs/${slugParam}/`);
 const LEVELS = ['A1', 'A2', 'A1–A2', 'B1', 'B2', 'B1–B2', 'C1', 'C2'];
-const KINDS = ['PDF pack', 'Topic pack', 'Flashcards', 'Audio pack', 'Video class'];
+const KINDS = ['PDF pack', 'Topic pack', 'Flashcards', 'Audio pack', 'Video class', 'Bundle'];
 const back = (slug: string, msg: string) => Astro.redirect(`/admin/packs/${slug}/?ok=${encodeURIComponent(msg)}`);
 let error = '';
 
@@ -46,6 +46,13 @@ if (await adminPost(Astro.request)) {
       return back(slugParam, 'Changes saved');
     }
   }
+  if (!isNew && action === 'bundle') {
+    const items = fd.getAll('items').map(String).filter((x) => x !== slugParam);
+    const stmts = [E.DB.prepare('DELETE FROM bundle_items WHERE bundle_slug = ?').bind(slugParam)];
+    items.forEach((it, i) => stmts.push(E.DB.prepare('INSERT OR IGNORE INTO bundle_items (bundle_slug, item_slug, position) SELECT ?, slug, ? FROM products WHERE slug = ? AND slug NOT IN (SELECT bundle_slug FROM bundle_items)').bind(slugParam, i, it)));
+    await E.DB.batch(stmts);
+    return back(slugParam, items.length ? `Bundle saved · ${items.length} ${items.length === 1 ? 'pack' : 'packs'} inside` : 'This is no longer a bundle');
+  }
   if (!isNew && action === 'add_files') {
     let files: { id: number }[] = [];
     try { files = JSON.parse(String(fd.get('files') || '[]')); } catch {}
@@ -62,7 +69,7 @@ if (await adminPost(Astro.request)) {
   if (!isNew && action === 'remove_file') {
     const fid = Number(fd.get('file'));
     await E.DB.prepare('DELETE FROM product_files WHERE product_slug = ? AND file_id = ?').bind(slugParam, fid).run();
-    const used = await E.DB.prepare('SELECT (SELECT COUNT(*) FROM shares WHERE file_id = ?1) + (SELECT COUNT(*) FROM product_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lessons WHERE video_file_id = ?1) + (SELECT COUNT(*) FROM course_files WHERE file_id = ?1) AS n').bind(fid).first<{ n: number }>();
+    const used = await E.DB.prepare('SELECT (SELECT COUNT(*) FROM shares WHERE file_id = ?1) + (SELECT COUNT(*) FROM product_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lessons WHERE video_file_id = ?1) + (SELECT COUNT(*) FROM course_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM private_lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM homework_submissions WHERE file_id = ?1) + (SELECT COUNT(*) FROM cards WHERE audio_file_id = ?1) AS n').bind(fid).first<{ n: number }>();
     if (used?.n === 0) { const f = await E.DB.prepare('SELECT r2_key FROM files WHERE id = ?').bind(fid).first<{ r2_key: string }>(); if (f) { await E.FILES.delete(f.r2_key); await E.DB.prepare('DELETE FROM files WHERE id = ?').bind(fid).run(); } }
     return back(slugParam, 'File removed from the pack');
   }
@@ -78,7 +85,7 @@ if (await adminPost(Astro.request)) {
     await E.DB.prepare('DELETE FROM product_files WHERE product_slug = ?').bind(slugParam).run();
     await E.DB.prepare('DELETE FROM products WHERE slug = ?').bind(slugParam).run();
     for (const { file_id } of fids) {
-      const used = await E.DB.prepare('SELECT (SELECT COUNT(*) FROM shares WHERE file_id = ?1) + (SELECT COUNT(*) FROM product_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lessons WHERE video_file_id = ?1) + (SELECT COUNT(*) FROM course_files WHERE file_id = ?1) AS n').bind(file_id).first<{ n: number }>();
+      const used = await E.DB.prepare('SELECT (SELECT COUNT(*) FROM shares WHERE file_id = ?1) + (SELECT COUNT(*) FROM product_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM lessons WHERE video_file_id = ?1) + (SELECT COUNT(*) FROM course_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM private_lesson_files WHERE file_id = ?1) + (SELECT COUNT(*) FROM homework_submissions WHERE file_id = ?1) + (SELECT COUNT(*) FROM cards WHERE audio_file_id = ?1) AS n').bind(file_id).first<{ n: number }>();
       if (used?.n === 0) { const f = await E.DB.prepare('SELECT r2_key FROM files WHERE id = ?').bind(file_id).first<{ r2_key: string }>(); if (f) { await E.FILES.delete(f.r2_key); await E.DB.prepare('DELETE FROM files WHERE id = ?').bind(file_id).run(); } }
     }
     return Astro.redirect(`/admin/packs/?ok=${encodeURIComponent('Pack deleted')}`);
@@ -89,6 +96,10 @@ const p = isNew ? null : await getPack(slugParam);
 if (!isNew && !p) return Astro.redirect('/admin/packs/');
 const raw = isNew ? null : await E.DB.prepare('SELECT cover, price_cents, inside FROM products WHERE slug = ?').bind(slugParam).first<{ cover: string; price_cents: number; inside: string | null }>();
 const files = isNew ? [] : (await E.DB.prepare('SELECT f.id, f.name, f.kind, f.size FROM product_files pf JOIN files f ON f.id = pf.file_id WHERE pf.product_slug = ? ORDER BY pf.position').bind(slugParam).all<{ id: number; name: string; kind: string; size: number }>()).results;
+const allPacks = isNew ? [] : (await E.DB.prepare('SELECT slug, title, level, price_cents FROM products WHERE slug != ? AND slug NOT IN (SELECT bundle_slug FROM bundle_items) ORDER BY position, created_at').bind(slugParam).all<{ slug: string; title: string; level: string | null; price_cents: number }>()).results;
+const inBundle = isNew ? [] : (await E.DB.prepare('SELECT item_slug FROM bundle_items WHERE bundle_slug = ? ORDER BY position').bind(slugParam).all<{ item_slug: string }>()).results.map((r) => r.item_slug);
+const partOf = isNew ? [] : (await E.DB.prepare('SELECT p.slug, p.title FROM bundle_items b JOIN products p ON p.slug = b.bundle_slug WHERE b.item_slug = ?').bind(slugParam).all<{ slug: string; title: string }>()).results;
+const worth = allPacks.filter((x) => inBundle.includes(x.slug)).reduce((a, x) => a + x.price_cents, 0);
 const price = raw ? (raw.price_cents / 100).toFixed(2).replace('.00', '').replace('.', ',') : '';
 ---
 <Admin title={p?.title ?? 'New pack'} active="Packs">
@@ -136,6 +147,26 @@ const price = raw ? (raw.price_cents / 100).toFixed(2).replace('.00', '').replac
     </form>
 
     <div class="space-y-6">
+      {p && (
+        <section class="a-card p-6" aria-labelledby="bd">
+          <h2 id="bd" class="font-display text-[22px]">Bundle</h2>
+          {partOf.length > 0 ? (
+            <p class="mt-1 text-[14px] text-ink-muted">This pack is inside {partOf.map((b, i) => <>{i > 0 && ', '}<a class="font-semibold underline" href={`/admin/packs/${b.slug}/`}>{b.title}</a></>)}. Students who buy the bundle get it too.</p>
+          ) : (
+            <form method="post" class="mt-1">
+              <input type="hidden" name="action" value="bundle" />
+              <p class="text-[14px] text-ink-muted">Tick packs to make this a bundle. Buying it gives the student every pack you tick.</p>
+              <ul class="mt-3 max-h-[300px] space-y-1.5 overflow-y-auto">
+                {allPacks.map((x) => (
+                  <li><label class="flex items-start gap-3 rounded-[12px] px-2 py-1.5 text-[15px] hover:bg-white/50"><input type="checkbox" name="items" value={x.slug} checked={inBundle.includes(x.slug)} class="mt-0.5 h-5 w-5 accent-[#1A4734]" /><span class="min-w-0 flex-1">{x.title}<span class="block text-[12px] text-ink-muted">{x.level ? `${x.level} · ` : ''}€{(x.price_cents / 100).toFixed(2).replace('.00', '').replace('.', ',')}</span></span></label></li>
+                ))}
+              </ul>
+              {inBundle.length > 0 && <p class="mt-3 text-[14px]">Bought separately: <b>€{(worth / 100).toFixed(2).replace('.00', '').replace('.', ',')}</b>{raw && worth > raw.price_cents && <> · students save <b>€{((worth - raw.price_cents) / 100).toFixed(2).replace('.00', '').replace('.', ',')}</b></>}</p>}
+              <button class="btn btn-green mt-4 w-full">Save bundle</button>
+            </form>
+          )}
+        </section>
+      )}
       {p ? (
         <section class="a-card overflow-hidden" aria-labelledby="pf">
           <div class="p-6">

@@ -1,0 +1,52 @@
+---
+// Inês's flashcard decks.
+import Admin from '../../../layouts/Admin.astro';
+import { E } from '../../../lib/server';
+import { requireAdmin, adminPost, slugify } from '../../../lib/admin';
+export const prerender = false;
+if (!(await requireAdmin(Astro.request))) return Astro.redirect('/sign-in/?next=/admin/practice/');
+if (await adminPost(Astro.request)) {
+  const fd = await Astro.request.formData();
+  const title = String(fd.get('title') ?? '').trim().slice(0, 120);
+  if (title) {
+    let slug = slugify(title) || `deck-${Date.now()}`;
+    if (await E.DB.prepare('SELECT 1 FROM decks WHERE slug = ?').bind(slug).first()) slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
+    const pos = (await E.DB.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM decks WHERE owner_user_id IS NULL').first<{ p: number }>())!.p;
+    await E.DB.prepare('INSERT INTO decks (slug, title, position) VALUES (?, ?, ?)').bind(slug, title, pos).run();
+    return Astro.redirect(`/admin/practice/${slug}/?ok=${encodeURIComponent('Deck created. Now add the cards.')}`);
+  }
+}
+const decks = (await E.DB.prepare(
+  `SELECT d.slug, d.title, d.level, d.published, d.product_slug, p.title AS pack,
+     (SELECT COUNT(*) FROM cards c WHERE c.deck_id = d.id) AS total,
+     (SELECT COUNT(*) FROM cards c WHERE c.deck_id = d.id AND c.audio_file_id IS NOT NULL) AS audio,
+     (SELECT COUNT(DISTINCT r.user_id) FROM card_reviews r JOIN cards c ON c.id = r.card_id WHERE c.deck_id = d.id) AS learners
+   FROM decks d LEFT JOIN products p ON p.slug = d.product_slug WHERE d.owner_user_id IS NULL ORDER BY d.position, d.id`
+).all<{ slug: string; title: string; level: string | null; published: number; product_slug: string | null; pack: string | null; total: number; audio: number; learners: number }>()).results;
+const saved = (await E.DB.prepare('SELECT COUNT(*) AS n FROM cards c JOIN decks d ON d.id = c.deck_id WHERE d.owner_user_id IS NOT NULL').first<{ n: number }>())?.n ?? 0;
+---
+<Admin title="Flashcards" active="Practice">
+  <h1 class="h-display text-[34px] lg:text-[44px]">Flashcards</h1>
+  <p class="mt-2 max-w-[680px] text-[15px] text-ink-muted">Your flashcard decks. Students practise them in "Practice", with cards coming back right before they forget them. Link a deck to a pack and it comes with that pack, or leave it free for every student.</p>
+  <form method="post" class="a-card mt-6 flex flex-wrap items-end gap-3 p-5">
+    <div class="min-w-[240px] flex-1"><label class="a-label" for="nt">New deck</label><input id="nt" name="title" required maxlength="120" class="a-field" placeholder="A1 · Café and restaurant phrases" /></div>
+    <button class="btn btn-green">+ Create deck</button>
+  </form>
+  {decks.length === 0 ? (
+    <p class="a-card mt-6 p-8 text-center text-[15px] text-ink-muted">No decks yet. Create one above, then paste your cards or upload your sheet.</p>
+  ) : (
+    <ul class="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {decks.map((d) => (
+        <li><a href={`/admin/practice/${d.slug}/`} class="a-card flex h-full flex-col p-5 hover:bg-white/60">
+          <div class="flex items-start justify-between gap-3">
+            <b class="font-display text-[18px] font-normal">{d.title}</b>
+            <span class:list={['a-tag shrink-0', d.published ? 'bg-green-900 text-white' : 'border border-green-900']}>{d.published ? 'Live' : 'Draft'}</span>
+          </div>
+          <p class="mt-1 text-[14px] text-ink-muted">{d.level ? `${d.level} · ` : ''}{d.pack ? `Comes with ${d.pack}` : 'Free for every student'}</p>
+          <p class="mt-auto pt-4 text-[14px]"><b>{d.total}</b> cards · {d.audio} with audio · {d.learners} {d.learners === 1 ? 'student' : 'students'} practising</p>
+        </a></li>
+      ))}
+    </ul>
+  )}
+  <p class="mt-6 text-[14px] text-ink-muted">Students have also saved {saved} {saved === 1 ? 'phrase' : 'phrases'} from your lessons to their own "My phrases" deck.</p>
+</Admin>

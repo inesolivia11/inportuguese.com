@@ -16,8 +16,16 @@ export async function purchasesFor(user: User, preview = false): Promise<Purchas
   const rows = preview && user.is_admin ? (await E.DB.prepare(
     `SELECT slug, title, level, created_at, 1 AS paid FROM products WHERE active = 1 ORDER BY position, created_at`
   ).all<Omit<Purchase, 'files'>>()).results : (await E.DB.prepare(
-    `SELECT p.product_slug AS slug, pr.title, pr.level, MIN(p.created_at) AS created_at, MAX(CASE WHEN p.stripe_session_id LIKE 'cs_%' THEN 1 ELSE 0 END) AS paid FROM purchases p JOIN products pr ON pr.slug = p.product_slug
-     WHERE p.user_id = ? GROUP BY p.product_slug ORDER BY p.created_at DESC`
+    // A bundle shows as the packs inside it (plus the bundle itself only if it has its own files).
+    `SELECT slug, title, level, MIN(created_at) AS created_at, MAX(paid) AS paid FROM (
+       SELECT p.product_slug AS slug, pr.title, pr.level, p.created_at, CASE WHEN p.stripe_session_id LIKE 'cs_%' THEN 1 ELSE 0 END AS paid
+         FROM purchases p JOIN products pr ON pr.slug = p.product_slug
+        WHERE p.user_id = ?1 AND (NOT EXISTS (SELECT 1 FROM bundle_items b WHERE b.bundle_slug = p.product_slug) OR EXISTS (SELECT 1 FROM product_files pf WHERE pf.product_slug = p.product_slug))
+       UNION ALL
+       SELECT b.item_slug, pr.title, pr.level, p.created_at, CASE WHEN p.stripe_session_id LIKE 'cs_%' THEN 1 ELSE 0 END
+         FROM purchases p JOIN bundle_items b ON b.bundle_slug = p.product_slug JOIN products pr ON pr.slug = b.item_slug
+        WHERE p.user_id = ?1
+     ) GROUP BY slug ORDER BY created_at DESC`
   ).bind(user.id).all<Omit<Purchase, 'files'>>()).results;
   const out: Purchase[] = [];
   for (const r of rows) {

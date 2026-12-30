@@ -1,4 +1,5 @@
 ---
+import EditLink from '../../../../components/EditLink.astro';
 // Lesson player, from Inês's design (option C): the course outline on the left, the lesson title with
 // Previous / Complete and continue, the video (a soft blurred picture until she uploads it), and tabs below:
 // lesson notes, the student's own notes, questions for the whole class, and materials.
@@ -25,6 +26,8 @@ const li = mod.lessons.findIndex((l) => l.id === lesson.id);
 const open = v.access || !!lesson.free_preview;
 const prog = await E.DB.prepare('SELECT position_sec FROM lesson_progress WHERE user_id = ? AND lesson_id = ?').bind(user.id, lesson.id).first<{ position_sec: number }>();
 const files = (await E.DB.prepare('SELECT f.id, f.name, f.kind, f.size FROM lesson_files lf JOIN files f ON f.id = lf.file_id WHERE lf.lesson_id = ? ORDER BY lf.position').bind(lesson.id).all<{ id: number; name: string; kind: string; size: number }>()).results;
+const phrases = (await E.DB.prepare('SELECT id, pt, en FROM lesson_phrases WHERE lesson_id = ? ORDER BY position, id').bind(lesson.id).all<{ id: number; pt: string; en: string }>()).results;
+const savedSet = new Set((await E.DB.prepare('SELECT LOWER(TRIM(c.pt)) AS k FROM cards c JOIN decks d ON d.id = c.deck_id WHERE d.owner_user_id = ?').bind(user.id).all<{ k: string }>()).results.map((r) => r.k));
 const myNote = (await E.DB.prepare('SELECT body FROM lesson_notes WHERE user_id = ? AND lesson_id = ?').bind(user.id, lesson.id).first<{ body: string }>())?.body ?? '';
 const comments = open ? (await E.DB.prepare(
   `SELECT c.id, c.parent_id, c.body, c.created_at, u.name, u.email, u.is_admin FROM lesson_comments c JOIN users u ON u.id = c.user_id
@@ -43,12 +46,13 @@ const md = (t: string) => esc(t).split(/\n{2,}/).map((p) => {
 const url = (l: { slug: string }) => `/student/courses/${course.slug}/${l.slug}/`;
 const tabs = [
   lesson.body ? { id: 'about', label: 'Lesson notes' } : null,
+  phrases.length ? { id: 'phrases', label: 'Phrases', n: phrases.length } : null,
   { id: 'mine', label: 'My notes', n: myNote ? 1 : 0 },
   { id: 'questions', label: 'Questions', n: topQ.length },
   { id: 'materials', label: 'Materials', n: files.length },
 ].filter(Boolean) as { id: string; label: string; n?: number }[];
 ---
-<Student title={lesson.title} tab="My courses" user={user} compact>
+<Student title={lesson.title} tab="Courses" user={user} compact>
   <div class="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-8">
     <!-- Outline -->
     <aside class="order-2 lg:order-1 lg:sticky lg:top-24 lg:self-start">
@@ -129,6 +133,28 @@ const tabs = [
 
           {lesson.body && <div id="p-about" role="tabpanel" aria-labelledby="t-about" class="lp-body pt-2" set:html={md(lesson.body)} />}
 
+          {phrases.length > 0 && (
+            <div id="p-phrases" role="tabpanel" aria-labelledby="t-phrases" class="pt-5" hidden={tabs[0].id !== 'phrases'}>
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <p class="text-[15px] text-ink-muted">Save them to Practice and they come back as flashcards, right before you'd forget them.</p>
+                <button type="button" class="ph-all btn btn-green !min-h-[44px] !px-5 text-[15px]" data-lesson={lesson.id} disabled={phrases.every((p) => savedSet.has(p.pt.trim().toLowerCase()))}>{phrases.every((p) => savedSet.has(p.pt.trim().toLowerCase())) ? '✓ All saved to Practice' : 'Save all to Practice'}</button>
+              </div>
+              <ul class="mt-4 divide-y divide-green-900/12 overflow-hidden rounded-[20px] bg-paper">
+                {phrases.map((p) => {
+                  const on = savedSet.has(p.pt.trim().toLowerCase());
+                  return (
+                    <li class="flex items-center gap-3 px-4 py-3 sm:px-5">
+                      <button type="button" class="ph-say grid h-9 w-9 shrink-0 place-items-center rounded-full border-[1.5px] border-green-900 hover:bg-green-900 hover:text-cream-50" data-pt={p.pt} aria-label={`Listen: ${p.pt}`}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
+                      <span class="min-w-0 flex-1"><b class="block break-words font-display text-[15px] font-normal">{p.pt}</b><span class="block break-words text-[14px] text-ink-muted">{p.en}</span></span>
+                      <button type="button" class:list={['ph-one shrink-0 rounded-full border-[1.5px] px-3 py-1.5 text-[13px] font-semibold', on ? 'border-sage-600 bg-sage-600 text-white' : 'border-green-900/40 hover:border-green-900']} data-id={p.id} disabled={on} aria-label={on ? `${p.pt} is saved` : `Save ${p.pt} to Practice`}>{on ? '✓ Saved' : '+ Save'}</button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <a href={`/student/practice/my-phrases-${user.id}/`} class="mt-3 inline-block text-[14px] font-semibold underline underline-offset-4">Open My phrases →</a>
+            </div>
+          )}
+
           <div id="p-mine" role="tabpanel" aria-labelledby="t-mine" class="pt-5" hidden={tabs[0].id !== 'mine'}>
             <p class="text-[15px] text-ink-muted">Only you can see these. They save by themselves.</p>
             <textarea class="lp-note mt-3 w-full rounded-[20px] border-[1.5px] border-green-900/30 bg-paper p-4 text-[16px] leading-relaxed" rows="6" maxlength="10000" aria-label="My notes" placeholder="Words to remember, questions for later…">{myNote}</textarea>
@@ -164,6 +190,7 @@ const tabs = [
                 {files.map((f) => (
                   <li class="flex items-center gap-3 rounded-[18px] bg-paper p-3 pl-4"><FileIcon type={f.kind} name={f.name} size={34} />
                     <span class="min-w-0 flex-1"><b class="block truncate text-[15px]">{f.name}</b><span class="text-[13px] text-ink-muted">{fmtSize(f.size)}</span></span>
+                    <EditLink id={f.id} name={f.name} class="h-10 w-10" />
                     <a href={`/api/files/${f.id}`} class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-green-900/8 hover:bg-green-900/15" aria-label={`Download ${f.name}`}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></a></li>
                 ))}
               </ul>
@@ -191,6 +218,22 @@ const tabs = [
   .lp-body :global(p) { margin-top: .9em; font-size: 17px; line-height: 1.65; }
 </style>
 <script>
+  // Phrases: listen (device's European Portuguese voice) and Save to Practice
+  {
+    let v: SpeechSynthesisVoice | null = null;
+    const pick = () => { v = speechSynthesis?.getVoices?.().find((x) => x.lang === 'pt-PT' || /pt[-_]PT/i.test(x.lang)) ?? null; document.querySelectorAll<HTMLElement>('.ph-say').forEach((b) => { b.hidden = !v; }); };
+    if ('speechSynthesis' in window) { pick(); speechSynthesis.onvoiceschanged = pick; } else document.querySelectorAll<HTMLElement>('.ph-say').forEach((b) => { b.hidden = true; });
+    document.querySelectorAll<HTMLButtonElement>('.ph-say').forEach((b) => b.addEventListener('click', () => { if (!v) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(b.dataset.pt!); u.voice = v; u.lang = 'pt-PT'; u.rate = 0.92; speechSynthesis.speak(u); }));
+    const mark = (b: HTMLButtonElement) => { b.disabled = true; b.textContent = '✓ Saved'; b.className = 'ph-one shrink-0 rounded-full border-[1.5px] border-sage-600 bg-sage-600 px-3 py-1.5 text-[13px] font-semibold text-white'; };
+    const save = async (body: object) => { const r = await fetch('/api/practice/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null); return r?.ok ? r.json() : null; };
+    document.querySelectorAll<HTMLButtonElement>('.ph-one').forEach((b) => b.addEventListener('click', async () => { b.disabled = true; const j = await save({ phrase: Number(b.dataset.id) }); if (j) { mark(b); if ([...document.querySelectorAll<HTMLButtonElement>('.ph-one')].every((x) => x.disabled)) { const a = document.querySelector<HTMLButtonElement>('.ph-all'); if (a) { a.disabled = true; a.textContent = '✓ All saved to Practice'; } } } else b.disabled = false; }));
+    document.querySelector<HTMLButtonElement>('.ph-all')?.addEventListener('click', async (e) => {
+      const a = e.currentTarget as HTMLButtonElement; a.disabled = true; a.textContent = 'Saving…';
+      const j = await save({ lesson: Number(a.dataset.lesson) });
+      if (j) { document.querySelectorAll<HTMLButtonElement>('.ph-one').forEach(mark); a.textContent = '✓ All saved to Practice'; } else { a.disabled = false; a.textContent = 'Save all to Practice'; }
+    });
+  }
+
   const art = document.querySelector<HTMLElement>('[data-lesson]')!;
   const id = Number(art.dataset.lesson), nextUrl = art.dataset.next;
   const send = (body: Record<string, unknown>) => fetch('/api/learn/progress', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lesson: id, ...body }), keepalive: true });

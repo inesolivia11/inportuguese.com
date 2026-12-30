@@ -1,0 +1,111 @@
+---
+// Community: a simple space where students ask, share and help each other, with Inês joining in.
+import Student from '../../../layouts/Student.astro';
+import Avatar from '../../../components/Avatar.astro';
+import { currentUser } from '../../../lib/server';
+import { listPosts, TOPICS, topicName, displayName, ago } from '../../../lib/community';
+export const prerender = false;
+const user = await currentUser(Astro.request);
+if (!user) return Astro.redirect('/sign-in/?next=/student/community/');
+const topic = TOPICS.some(([k]) => k === Astro.url.searchParams.get('topic')) ? Astro.url.searchParams.get('topic')! : '';
+const q = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 80);
+const posts = await listPosts(user, topic, q);
+const excerpt = (t: string) => t.replace(/\s+/g, ' ').slice(0, 180) + (t.length > 180 ? '…' : '');
+---
+<Student title="Community" tab="Community" user={user}>
+  <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_330px] lg:gap-10">
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 class="h-display text-[26px] lg:text-[30px]">Community</h2>
+          <p class="mt-1 max-w-[520px] text-[15px] text-ink-muted">Ask, share and help each other. Inês reads everything and joins in.</p>
+        </div>
+        <button type="button" class="new-btn btn btn-green">+ New post</button>
+      </div>
+
+      <form class="new-post mt-6 space-y-4 rounded-[24px] bg-paper p-5 shadow-[0_14px_32px_-24px_rgb(26_71_52/.45)] sm:p-6" hidden>
+        <div class="flex items-center gap-3"><Avatar u={user} size={40} /><b>{displayName(user)}</b></div>
+        <div><label for="np-t" class="text-[15px] font-semibold">Title</label><input id="np-t" name="title" required maxlength="140" placeholder="e.g. When do you use “tu” and “você”?" class="mt-2 h-[52px] w-full rounded-full border-[1.5px] border-green-900 bg-paper px-5" /></div>
+        <div><label for="np-b" class="text-[15px] font-semibold">Your post</label><textarea id="np-b" name="body" required maxlength="5000" rows="5" class="mt-2 w-full rounded-[20px] border-[1.5px] border-green-900 bg-paper p-4 text-[16px]"></textarea></div>
+        <fieldset><legend class="text-[15px] font-semibold">Topic</legend>
+          <div class="mt-2 flex flex-wrap gap-2">{TOPICS.map(([k, l], i) => <label class="topic-pick"><input type="radio" name="topic" value={k} checked={topic ? topic === k : i === 0} class="sr-only" /><span>{l}</span></label>)}</div>
+        </fieldset>
+        <div class="flex flex-wrap items-center gap-3"><button class="btn btn-green">Post</button><button type="button" class="np-cancel font-semibold underline underline-offset-4">Cancel</button><span class="np-msg text-[14px] font-semibold text-red-600" role="status"></span></div>
+        <p class="text-[13px] text-ink-muted">Everyone in the Student area can see your post and your first name. Please be kind.</p>
+      </form>
+
+      <nav class="mt-6 flex gap-2 overflow-x-auto pb-1" aria-label="Topics">
+        <a href="/student/community/" aria-current={!topic ? 'page' : undefined} class:list={['chip-t', !topic && 'on']}>All</a>
+        {TOPICS.map(([k, l]) => <a href={`?topic=${k}`} aria-current={topic === k ? 'page' : undefined} class:list={['chip-t', topic === k && 'on']}>{l}</a>)}
+      </nav>
+      {q && <p class="mt-4 text-[15px]">Results for “{q}” · <a href="/student/community/" class="font-semibold underline">Clear</a></p>}
+
+      {posts.length === 0 ? (
+        <div class="mt-6 grid place-items-center rounded-[var(--radius-card)] border border-dashed border-green-900/30 px-6 py-14 text-center">
+          <h3 class="h-display text-[22px]">{q || topic ? 'Nothing here yet' : 'Be the first to post'}</h3>
+          <p class="mt-2 max-w-[380px] text-[15px] text-ink-muted">Share a question, a word you love or a small win from your week.</p>
+        </div>
+      ) : (
+        <ul class="mt-5 space-y-3">
+          {posts.map((p) => (
+            <li>
+              <a href={`/student/community/${p.id}/`} class:list={['post flex gap-4 rounded-[22px] bg-paper p-4 shadow-[0_10px_26px_-22px_rgb(26_71_52/.6)] sm:p-5', p.hidden && 'opacity-50']}>
+                <Avatar u={p} size={44} />
+                <span class="min-w-0 flex-1">
+                  <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-muted">
+                    <b class:list={['text-[14px]', p.is_admin ? 'text-red-800' : 'text-green-900']}>{displayName(p)}</b>{p.is_admin ? <span class="rounded-full bg-red-800 px-2 py-0.5 text-[11px] font-semibold text-white">Teacher</span> : null}
+                    <span>· {ago(p.created_at)}</span><span class="rounded-full bg-green-900/8 px-2 py-0.5">{topicName(p.topic)}</span>
+                    {p.pinned ? <span class="font-semibold text-green-900">📌 Pinned</span> : null}{p.hidden ? <span class="font-semibold text-red-600">Hidden</span> : null}
+                  </span>
+                  <b class="mt-1 block break-words text-[17px]">{p.title}</b>
+                  <span class="mt-0.5 block break-words text-[15px] text-ink-muted">{excerpt(p.body)}</span>
+                  <span class="mt-2 flex gap-4 text-[13px] font-semibold"><span>💬 {p.replies} {p.replies === 1 ? 'reply' : 'replies'}</span><span class:list={[p.liked && 'text-red-600']}>♥ {p.likes}</span></span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+
+    <aside class="space-y-5">
+      <form method="get" class="flex items-center gap-2 rounded-full border-[1.5px] border-green-900 bg-paper py-1.5 pl-5 pr-1.5" role="search">
+        <input name="q" value={q} type="search" placeholder="Search posts" aria-label="Search posts" class="min-w-0 flex-1 bg-transparent py-2 outline-none" />
+        <button class="btn btn-green !min-h-[40px] !px-4 text-[14px]">Search</button>
+      </form>
+      <div class="rounded-[var(--radius-card)] bg-yellow-300 p-6">
+        <h3 class="h-display text-[20px]">A few ideas</h3>
+        <ul class="mt-3 list-disc space-y-1.5 pl-5 text-[15px]">
+          <li>Share a phrase you heard on the street this week</li>
+          <li>Ask about a grammar point that confuses you</li>
+          <li>Find a study buddy at your level</li>
+          <li>Celebrate a small win: your first order in Portuguese!</li>
+        </ul>
+      </div>
+      <p class="px-1 text-[13px] text-ink-muted">Questions about one class? Ask them under that lesson, so the whole course sees the answer.</p>
+    </aside>
+  </div>
+</Student>
+<style>
+  .chip-t { flex-shrink: 0; border-radius: 999px; border: 1.5px solid rgb(26 71 52 / .3); padding: .45rem 1rem; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .chip-t.on { border-color: var(--color-green-900); background: var(--color-green-900); color: var(--color-yellow-300); }
+  .topic-pick span { display: inline-block; cursor: pointer; border-radius: 999px; border: 1.5px solid rgb(26 71 52 / .3); padding: .4rem .9rem; font-size: 14px; font-weight: 600; }
+  .topic-pick input:checked + span { border-color: var(--color-green-900); background: var(--color-green-900); color: var(--color-yellow-300); }
+  .topic-pick input:focus-visible + span { outline: 3px solid var(--color-sage-600); outline-offset: 2px; }
+  .post { transition: transform .15s; }
+  .post:hover { transform: translateY(-2px); }
+</style>
+<script>
+  const f = document.querySelector<HTMLFormElement>('.new-post')!, btn = document.querySelector<HTMLButtonElement>('.new-btn')!;
+  btn.addEventListener('click', () => { f.hidden = false; btn.hidden = true; f.querySelector<HTMLInputElement>('#np-t')!.focus(); });
+  f.querySelector('.np-cancel')!.addEventListener('click', () => { f.hidden = true; btn.hidden = false; });
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(f), msg = f.querySelector<HTMLElement>('.np-msg')!, b = f.querySelector<HTMLButtonElement>('button')!;
+    b.disabled = true; msg.textContent = '';
+    const r = await fetch('/api/community', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'post', title: fd.get('title'), body: fd.get('body'), topic: fd.get('topic') }) }).catch(() => null);
+    const j = r?.ok ? await r.json() : null;
+    if (j?.id) location.href = `/student/community/${j.id}/`;
+    else { b.disabled = false; msg.textContent = r?.status === 429 ? 'You’ve posted a lot today. Please try again later.' : 'Your post wasn’t sent. Please try again.'; }
+  });
+</script>

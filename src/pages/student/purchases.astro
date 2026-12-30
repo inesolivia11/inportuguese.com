@@ -1,10 +1,11 @@
 ---
+import EditLink from '../../components/EditLink.astro';
 import Student from '../../layouts/Student.astro';
 import StudentAside from '../../components/StudentAside.astro';
+import LibraryNav from '../../components/LibraryNav.astro';
 import { currentUser } from '../../lib/server';
 import { purchasesFor, fmtDate, fmtSize } from '../../lib/student';
 import { getPacks } from '../../lib/packs';
-import TramWindow from '../../components/TramWindow.astro';
 export const prerender = false;
 const user = await currentUser(Astro.request);
 if (!user) return Astro.redirect('/sign-in/?next=/student/purchases/');
@@ -13,10 +14,9 @@ const covers = Object.fromEntries((await getPacks(true)).map((x) => [x.slug, x])
 const failed = Number(Astro.url.searchParams.get('failed')) || 0;
 const noReceipt = Astro.url.searchParams.get('receipt') === 'missing';
 const latest = purchases[0];
-const next = latest ? { label: latest.title, href: '#latest' } : { label: 'Classroom', href: '/classroom/' };
 ---
-<Student title="My purchases" tab="My purchases" user={user}>
-  <div class="mb-10 lg:mb-14"><TramWindow next={next.label} href={next.href} /></div>
+<Student title="My purchases" tab="Library" user={user}>
+  <LibraryNav on="packs" />
   <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_330px] lg:gap-12">
     <div class="min-w-0">
       {user.is_admin === 1 && <p class="mb-5 rounded-[18px] bg-[#E9EDCF] px-5 py-3 text-[15px]" role="status"><b>Preview:</b> as admin, you see every pack here as if you’d bought it. Students only see their own. <a href="/admin/" class="font-semibold underline">Back to dashboard</a></p>}
@@ -32,7 +32,7 @@ const next = latest ? { label: latest.title, href: '#latest' } : { label: 'Class
       )}
       <ul class="space-y-5">
         {purchases.map((p, i) => (
-          <li id={i === 0 ? 'latest' : undefined} class="scroll-mt-24 overflow-hidden rounded-[var(--radius-card)] border border-green-900/20 bg-paper/60">
+          <li id={p.slug} class="scroll-mt-24 overflow-hidden rounded-[var(--radius-card)] border border-green-900/20 bg-paper/60">
             <div class="flex items-center gap-4 p-5 sm:p-6">
               <span class={`relative h-[72px] w-[60px] shrink-0 overflow-hidden rounded-[12px] ${covers[p.slug]?.cover ?? 'lv-a1'}`}>{covers[p.slug]?.coverImage && <img src={`/${covers[p.slug].coverImage}`} alt="" class="absolute inset-0 h-full w-full object-cover" />}{p.level && <span class="absolute left-2 top-2 rounded-full bg-paper px-1.5 text-[11px] font-bold text-green-900">{p.level}</span>}</span>
               <div class="min-w-0">
@@ -46,6 +46,7 @@ const next = latest ? { label: latest.title, href: '#latest' } : { label: 'Class
                 <li class="px-5 py-3.5 sm:px-6">
                   <div class="flex items-center gap-4">
                     <p class="min-w-0 flex-1 text-[15px]">{f.kind === 'video' && <span class="mr-2 rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">Video class</span>}<span class="break-words">{f.name}</span> <span class="text-[13px] text-ink-muted">· {fmtSize(f.size)}</span></p>
+                    <EditLink id={f.id} name={f.name} class="h-11 w-11" />
                     <a href={`/api/files/${f.id}`} data-dl class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-green-900 text-yellow-300 hover:bg-green-950" aria-label={`Download ${f.name}`}>
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>
                     </a>

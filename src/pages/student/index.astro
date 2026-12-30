@@ -1,9 +1,140 @@
 ---
-// The Student area opens on Lessons for Inês's private students, otherwise on My purchases.
+// Home: one place to pick up where you left off, see today's practice, your progress and achievements.
+import Student from '../../layouts/Student.astro';
+import TramWindow from '../../components/TramWindow.astro';
+import VideoBlur from '../../components/VideoBlur.astro';
+import Avatar from '../../components/Avatar.astro';
 import { E, currentUser } from '../../lib/server';
+import { myCourses, lastLesson, fmtDur } from '../../lib/courses';
+import { decksFor, activity, pointsOf, rankOf, badgesOf, NEW_PER_DAY } from '../../lib/practice';
+import { myLessons, dayParts } from '../../lib/private';
+import { listPosts, displayName, ago } from '../../lib/community';
 export const prerender = false;
 const user = await currentUser(Astro.request);
 if (!user) return Astro.redirect('/sign-in/?next=/student/');
-const has1 = !user.is_admin && (await E.DB.prepare('SELECT 1 FROM private_lessons WHERE user_id = ? LIMIT 1').bind(user.id).first());
-return Astro.redirect(has1 ? '/student/lessons/' : '/student/purchases/');
+const [courses, last, decks, act, pts, lessons1, posts, owned] = await Promise.all([
+  myCourses(user), lastLesson(user), decksFor(user), activity(user.id), pointsOf(user.id), myLessons(user.id), listPosts(user, '', '', 3),
+  E.DB.prepare('SELECT COUNT(DISTINCT product_slug) AS n FROM owned WHERE user_id = ?').bind(user.id).first<{ n: number }>(),
+]);
+const rk = rankOf(pts.points);
+const pctToNext = rk.next ? Math.round(((pts.points - rk.from) / (rk.next.at - rk.from)) * 100) : 100;
+const badges = badgesOf(pts, act, { coursesDone: courses.filter((c) => c.total > 0 && c.done === c.total).length, packs: owned?.n ?? 0 });
+const earned = badges.filter((b) => b.got).length;
+const due = decks.reduce((a, d) => a + d.due, 0);
+const newCards = decks.reduce((a, d) => a + Math.min(NEW_PER_DAY, d.total - d.seen), 0);
+const cont = last ? courses.find((c) => c.slug === last.course) : courses.find((c) => c.next);
+const contLesson = cont?.next;
+const latest1 = lessons1[0];
+const next = contLesson && cont ? { label: contLesson.title, href: `/student/courses/${cont.slug}/${contLesson.slug}/` } : due ? { label: 'Practice', href: '/student/practice/' } : latest1 ? { label: latest1.title, href: `/student/lessons/${latest1.id}/` } : { label: 'Classroom', href: '/classroom/' };
+const dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const todayIdx = (new Date().getUTCDay() + 6) % 7;
 ---
+<Student title="Home" tab="Home" user={user}>
+  {user.is_admin === 1 && <p class="mb-5 rounded-[18px] bg-[#E9EDCF] px-5 py-3 text-[15px]" role="status"><b>Preview:</b> this is your students' home page. Numbers here are your own. <a href="/admin/" class="font-semibold underline">Back to dashboard</a></p>}
+  <div class="mb-8 lg:mb-10"><TramWindow next={next.label} href={next.href} /></div>
+
+  <div class="grid gap-5 lg:grid-cols-3">
+    <!-- Continue learning -->
+    <section class="hm-card lg:col-span-2">
+      <p class="kicker text-[12px] text-ink-muted">Continue learning</p>
+      {cont && contLesson ? (
+        <a href={`/student/courses/${cont.slug}/${contLesson.slug}/`} class="mt-3 grid items-center gap-5 sm:grid-cols-[220px_1fr]">
+          {cont.cover_image ? <div class="relative aspect-video overflow-hidden rounded-[18px]"><img src={`/${cont.cover_image}`} alt="" class="absolute inset-0 h-full w-full object-cover" /></div>
+            : <VideoBlur class="aspect-video" progress={cont.pct || undefined} dur={contLesson.duration_sec ? fmtDur(contLesson.duration_sec) : undefined} />}
+          <div class="min-w-0">
+            <p class="text-[14px] text-ink-muted">{cont.title}</p>
+            <h2 class="h-display mt-1 break-words text-[22px] sm:text-[26px]">{contLesson.title}</h2>
+            <div class="mt-3 flex items-center gap-3"><div class="h-1.5 w-full max-w-[220px] overflow-hidden rounded-full bg-green-900/10"><span class="block h-full rounded-full bg-sage-600" style={`width:${cont.pct}%`}></span></div><span class="whitespace-nowrap text-[13px] text-ink-muted">{cont.done} of {cont.total} lessons</span></div>
+            <span class="btn btn-green mt-4">{cont.done || cont.watchedSec ? 'Continue' : 'Start lesson 1'} →</span>
+          </div>
+        </a>
+      ) : latest1 ? (
+        <a href={`/student/lessons/${latest1.id}/`} class="mt-3 flex items-center gap-4">
+          <span class="grid h-[70px] w-[62px] shrink-0 place-items-center rounded-[14px] bg-yellow-300 py-1.5 text-center leading-none"><span class="text-[11px] font-semibold uppercase">{dayParts(latest1.lesson_date).dow}</span><b class="font-display text-[26px]">{dayParts(latest1.lesson_date).day}</b><span class="text-[11px] font-semibold uppercase">{dayParts(latest1.lesson_date).mon}</span></span>
+          <span class="min-w-0"><span class="text-[14px] text-ink-muted">Your latest lesson with Inês</span><b class="h-display mt-1 block break-words text-[22px]">{latest1.title}</b>{latest1.homework > 0 && !latest1.handed && <span class="mt-1 inline-block rounded-full bg-yellow-300 px-3 py-0.5 text-[13px] font-semibold">Homework to hand in</span>}</span>
+        </a>
+      ) : (
+        <div class="mt-3">
+          <h2 class="h-display text-[22px]">Your learning space</h2>
+          <p class="mt-2 max-w-[520px] text-[15px] text-ink-muted">Your packs, courses, flashcards and lessons with Inês all live here. The full courses are coming soon.</p>
+          <a href="/classroom/" class="btn btn-green mt-4">Browse the Classroom</a>
+        </div>
+      )}
+    </section>
+
+    <!-- Practice today -->
+    <a href="/student/practice/" class="hm-card flex flex-col !bg-green-900 text-cream-50">
+      <p class="kicker text-[12px] text-yellow-300">Practice today</p>
+      <p class="mt-3 font-display text-[44px] leading-none text-yellow-300">{due || newCards}</p>
+      <p class="mt-1 text-[15px]">{due ? (due === 1 ? 'card to review' : 'cards to review') : newCards ? 'new cards to learn' : 'All caught up!'}</p>
+      <p class="mt-auto pt-5 text-[14px] text-cream-50/80">🔥 {act.streak} {act.streak === 1 ? 'day' : 'days'} in a row{!act.today && act.streak > 0 ? ' · practise today to keep it' : ''}</p>
+      <span class="btn btn-yellow mt-3 w-full">Open Practice →</span>
+    </a>
+  </div>
+
+  <!-- Progress -->
+  <section class="mt-10">
+    <h2 class="h-display text-[24px]">Your progress</h2>
+    <div class="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[[pts.lessons, pts.lessons === 1 ? 'lesson completed' : 'lessons completed'], [pts.learned, pts.learned === 1 ? 'word learned' : 'words learned'], [owned?.n ?? 0, (owned?.n ?? 0) === 1 ? 'pack or course' : 'packs and courses'], [act.days, act.days === 1 ? 'day of learning' : 'days of learning']].map(([n, l]) => (
+          <div class="hm-stat"><b class="font-display text-[32px] font-normal leading-none">{n}</b><span class="mt-1 block text-[14px] text-ink-muted">{l}</span></div>
+        ))}
+        <div class="hm-stat col-span-2 sm:col-span-4">
+          <div class="flex flex-wrap items-end justify-between gap-2">
+            <div><p class="kicker text-[11px] text-ink-muted">Your level</p><p class="h-display mt-1 text-[26px]">{rk.name}</p></div>
+            <p class="text-[14px]"><b>{pts.points}</b> points{rk.next ? <span class="text-ink-muted"> · {rk.next.left} to {rk.next.name}</span> : ' · top level!'}</p>
+          </div>
+          <div class="mt-3 h-2.5 overflow-hidden rounded-full bg-green-900/10"><span class="block h-full rounded-full bg-gradient-to-r from-sage-600 to-green-900" style={`width:${pctToNext}%`}></span></div>
+          <p class="mt-2 text-[13px] text-ink-muted">10 points for each lesson, 1 for each flashcard (up to 50 a day), 5 for a community post and 2 for a reply.</p>
+        </div>
+      </div>
+      <div class="hm-stat">
+        <div class="flex items-baseline justify-between"><p class="kicker text-[11px] text-ink-muted">Last 4 weeks</p><p class="text-[13px] text-ink-muted">Best streak: {act.best} {act.best === 1 ? 'day' : 'days'}</p></div>
+        <div class="mt-3 grid grid-cols-7 gap-1.5" aria-label="Days you learned in the last 4 weeks">
+          {act.last28.map((on, i) => <span class:list={['aspect-square rounded-[6px]', on ? 'bg-sage-600' : 'bg-green-900/10', i === 27 && 'ring-2 ring-green-900 ring-offset-1']}></span>)}
+        </div>
+        <div class="mt-1.5 grid grid-cols-7 gap-1.5 text-center text-[11px] text-ink-muted">{Array.from({ length: 7 }, (_, i) => <span>{dayLetters[(todayIdx + 1 + i) % 7]}</span>)}</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Achievements -->
+  <section class="mt-10">
+    <div class="flex items-end justify-between gap-3"><h2 class="h-display text-[24px]">Achievements</h2><p class="text-[14px] text-ink-muted">{earned} of {badges.length}</p></div>
+    <ul class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      {badges.map((b) => (
+        <li class:list={['badge', b.got && 'on']} title={b.how}>
+          <span class="medal" aria-hidden="true">{b.icon}</span>
+          <b class="mt-2 block text-[14px] leading-tight">{b.name}</b>
+          <span class="mt-0.5 block text-[12px] leading-snug text-ink-muted">{b.got ? '✓ Earned' : b.how}</span>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <!-- Community -->
+  <section class="mt-10">
+    <div class="flex items-end justify-between gap-3"><h2 class="h-display text-[24px]">From the community</h2><a href="/student/community/" class="text-[14px] font-semibold underline underline-offset-4">Open the community →</a></div>
+    {posts.length === 0 ? <p class="mt-3 text-[15px] text-ink-muted">Nobody has posted yet. <a href="/student/community/" class="font-semibold underline">Say olá to everyone</a></p> : (
+      <ul class="mt-4 grid gap-3 md:grid-cols-3">
+        {posts.map((p) => (
+          <li><a href={`/student/community/${p.id}/`} class="flex h-full flex-col rounded-[20px] bg-paper p-4 hover:shadow-[0_16px_30px_-22px_rgb(26_71_52/.6)]">
+            <span class="flex items-center gap-2 text-[13px] text-ink-muted"><Avatar u={p} size={28} /><b class="text-green-900">{displayName(p)}</b>· {ago(p.last_at)}</span>
+            <b class="mt-2 block break-words">{p.title}</b>
+            <span class="mt-auto pt-2 text-[13px] font-semibold">💬 {p.replies} · ♥ {p.likes}</span>
+          </a></li>
+        ))}
+      </ul>
+    )}
+  </section>
+</Student>
+<style>
+  .hm-card { border-radius: 28px; background: var(--color-paper); padding: 1.5rem; box-shadow: inset 0 1px 0 rgb(255 255 255 / .8), 0 18px 40px -28px rgb(26 71 52 / .4); }
+  @media (min-width: 640px) { .hm-card { padding: 1.75rem; } }
+  .hm-stat { border-radius: 22px; background: var(--color-paper); padding: 1rem 1.2rem; box-shadow: inset 0 1px 0 rgb(255 255 255 / .8), 0 14px 30px -26px rgb(26 71 52 / .4); }
+  .badge { border-radius: 22px; background: var(--color-paper); padding: 1rem; text-align: center; opacity: .62; }
+  .badge.on { opacity: 1; box-shadow: 0 14px 30px -24px rgb(26 71 52 / .55); }
+  .medal { display: grid; place-items: center; margin: 0 auto; width: 58px; height: 58px; border-radius: 999px; font-size: 26px; background: rgb(26 71 52 / .08); filter: grayscale(1); border: 2px dashed rgb(26 71 52 / .25); }
+  .badge.on .medal { filter: none; background: var(--color-yellow-300); border: 2px solid var(--color-green-900); box-shadow: inset 0 -4px 0 rgb(26 71 52 / .12); }
+</style>

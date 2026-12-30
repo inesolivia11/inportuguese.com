@@ -1,0 +1,55 @@
+---
+// Inês's view of the community: newest posts and replies, with pin and hide.
+import Admin from '../../../layouts/Admin.astro';
+import { E } from '../../../lib/server';
+import { requireAdmin } from '../../../lib/admin';
+import { listPosts, topicName, displayName, ago } from '../../../lib/community';
+export const prerender = false;
+const me = await requireAdmin(Astro.request);
+if (!me) return Astro.redirect('/sign-in/?next=/admin/community/');
+const posts = await listPosts(me, '', '', 100);
+const replies = (await E.DB.prepare(
+  `SELECT r.id, r.post_id, r.body, r.hidden, r.created_at, u.name, u.email, u.is_admin, p.title FROM post_replies r JOIN users u ON u.id = r.user_id JOIN posts p ON p.id = r.post_id ORDER BY r.created_at DESC LIMIT 30`
+).all<{ id: number; post_id: number; body: string; hidden: number; created_at: number; name: string | null; email: string; is_admin: number; title: string }>()).results;
+const unanswered = posts.filter((p) => !p.hidden && !p.is_admin && p.replies === 0).length;
+---
+<Admin title="Community" active="Community">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="h-display text-[34px] lg:text-[44px]">Community</h1>
+      <p class="mt-2 max-w-[640px] text-[15px] text-ink-muted">Everything students post in the community. Open a post to reply as Inês, pin it to the top or hide it. You get an email for every new post.</p>
+    </div>
+    <a href="/student/community/" target="_blank" rel="noopener" class="btn btn-green">Open the community ↗</a>
+  </div>
+  <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <section class="a-card overflow-hidden">
+      <div class="p-6"><h2 class="font-display text-[22px]">Posts <span class="text-[15px] text-ink-muted">{posts.length}</span></h2>{unanswered > 0 && <p class="mt-1 text-[14px] font-semibold text-red-700">{unanswered} without a reply yet</p>}</div>
+      {posts.length === 0 ? <p class="border-t border-green-900/12 p-6 text-[15px] text-ink-muted">No posts yet. A good first post: welcome everyone and ask where they're learning from.</p> : (
+        <ul class="divide-y divide-green-900/12 border-t border-green-900/12">
+          {posts.map((p) => (
+            <li class="flex flex-wrap items-center gap-3 px-6 py-3.5">
+              <a href={`/student/community/${p.id}/`} target="_blank" rel="noopener" class="min-w-0 flex-1 basis-[240px]">
+                <b class="block break-words">{p.title}</b>
+                <span class="text-[13px] text-ink-muted">{displayName(p)} · {ago(p.created_at)} · {topicName(p.topic)} · {p.replies} {p.replies === 1 ? 'reply' : 'replies'} · ♥ {p.likes}</span>
+              </a>
+              <span class="flex flex-wrap gap-2">
+                {p.pinned ? <span class="a-tag bg-green-900 text-white">Pinned</span> : null}
+                {p.hidden ? <span class="a-tag bg-red-600 text-white">Hidden</span> : null}
+                {!p.hidden && !p.is_admin && p.replies === 0 ? <span class="a-tag bg-yellow-300">Needs a reply</span> : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+    <section class="a-card p-6">
+      <h2 class="font-display text-[20px]">Latest replies</h2>
+      <ul class="mt-3 space-y-3">
+        {replies.map((r) => (
+          <li class:list={['text-[14px]', r.hidden && 'opacity-50']}><a href={`/student/community/${r.post_id}/`} target="_blank" rel="noopener" class="block rounded-[14px] p-2 hover:bg-white/50"><b>{displayName(r)}</b> on <span class="underline">{r.title}</span> <span class="text-ink-muted">· {ago(r.created_at)}</span><span class="mt-0.5 block text-ink-muted">{r.body.slice(0, 120)}{r.body.length > 120 ? '…' : ''}</span></a></li>
+        ))}
+        {replies.length === 0 && <li class="text-[14px] text-ink-muted">No replies yet.</li>}
+      </ul>
+    </section>
+  </div>
+</Admin>
