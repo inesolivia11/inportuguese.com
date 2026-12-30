@@ -132,7 +132,7 @@ const yTicks = [top, top / 2, 0];
     ))}
   </div>
 
-  <div class="mt-4 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+  <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr] [&>*]:min-w-0">
     <section class="a-card p-5 lg:p-6" aria-labelledby="rv">
       <div class="flex items-baseline justify-between gap-3">
         <h2 id="rv" class="text-[16px] font-semibold">Revenue per {monthly ? 'month' : 'week'}</h2>
@@ -193,15 +193,17 @@ const yTicks = [top, top / 2, 0];
   .ov-delta.down { background: #fbe9e7; color: #b7201c; }
   .ov-spark { width: 84px; height: 32px; overflow: visible; flex-shrink: 0; }
   .ov-spark polyline { fill: none; stroke: #2f7a47; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-  .ov-chart { display: grid; grid-template-columns: 52px 1fr; grid-template-rows: 190px auto; }
+  .ov-chart { display: grid; grid-template-columns: 52px minmax(0, 1fr); grid-template-rows: 190px auto; }
   .ov-y { position: relative; font-size: 12px; color: #637069; }
   .ov-y span { position: absolute; right: 10px; transform: translateY(50%); }
   .ov-plot { position: relative; display: flex; align-items: flex-end; gap: 10px; border-bottom: 1px solid rgb(23 36 29 / .18); }
   .ov-grid { position: absolute; left: 0; right: 0; border-top: 1px dashed rgb(23 36 29 / .12); }
   .ov-bar { flex: 1; border-radius: 5px 5px 0 0; background: rgb(26 71 52 / .18); }
   .ov-bar.last { background: var(--color-green-900); }
-  .ov-x { display: grid; gap: 10px; padding-top: 6px; font-size: 12px; color: #637069; text-align: center; white-space: nowrap; }
-  @media (max-width: 640px) { .ov-x span:nth-child(even) { visibility: hidden; } .ov-plot, .ov-x { gap: 6px; } .ov-chart { grid-template-columns: 44px 1fr; } }
+  .ov-x { display: grid; gap: 10px; padding-top: 6px; font-size: 12px; color: #637069; text-align: center; white-space: nowrap; min-width: 0; }
+  .ov-x span { min-width: 0; overflow: visible; }
+  .ov-x span:last-child { direction: rtl; }
+  @media (max-width: 640px) { .ov-x span:nth-child(even) { visibility: hidden; } .ov-plot, .ov-x { gap: 6px; } .ov-chart { grid-template-columns: 44px minmax(0, 1fr); } }
   .ov-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
   .ov-dot.warn { background: #e0a21b; box-shadow: 0 0 0 3px rgb(224 162 27 / .18); }
   .ov-dot.info { background: #3a5683; box-shadow: 0 0 0 3px rgb(58 86 131 / .18); }
