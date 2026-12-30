@@ -1,4 +1,213 @@
 ---
+// Overview: Inês's metrics at a glance, in the layout of her chosen design
+// (KPIs with sparklines, revenue per week, what needs attention, recent sales).
+import Admin from '../../layouts/Admin.astro';
+import { E } from '../../lib/server';
+import { requireAdmin, ptDate } from '../../lib/admin';
 export const prerender = false;
-return Astro.redirect('/admin/students/');
+if (!(await requireAdmin(Astro.request))) return Astro.redirect('/sign-in/?next=/admin/');
+
+const RANGES = { '4w': { weeks: 4, label: '4 weeks' }, '8w': { weeks: 8, label: '8 weeks' }, '12m': { weeks: 52, label: '12 months' } } as const;
+type R = keyof typeof RANGES;
+const r: R = (Astro.url.searchParams.get('range') as R) in RANGES ? (Astro.url.searchParams.get('range') as R) : '8w';
+const monthly = r === '12m';
+const now = Math.floor(Date.now() / 1000);
+const DAY = 86400, WEEK = 7 * DAY;
+
+// Buckets: weeks (Monday start, UTC) for 4w/8w, calendar months for 12 months.
+const buckets: { start: number; end: number; label: string }[] = [];
+if (monthly) {
+  const d = new Date(); d.setUTCDate(1); d.setUTCHours(0, 0, 0, 0);
+  for (let i = 11; i >= 0; i--) {
+    const s = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1));
+    const e = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i + 1, 1));
+    buckets.push({ start: s.getTime() / 1000, end: e.getTime() / 1000, label: s.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }) });
+  }
+} else {
+  const t = new Date(); t.setUTCHours(0, 0, 0, 0);
+  const monday = t.getTime() / 1000 - ((t.getUTCDay() + 6) % 7) * DAY;
+  const n = RANGES[r].weeks;
+  for (let i = n - 1; i >= 0; i--) {
+    const s = monday - i * WEEK;
+    buckets.push({ start: s, end: s + WEEK, label: new Date(s * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) });
+  }
+}
+const from = buckets[0].start, span = now - from, prevFrom = from - span;
+
+type Sale = { id: number; amount_cents: number | null; created_at: number; product_slug: string; title: string | null; name: string | null; email: string; paid: number };
+const sales = (await E.DB.prepare(
+  `SELECT p.id, p.amount_cents, p.created_at, p.product_slug, pr.title, u.name, u.email, (p.stripe_session_id IS NOT NULL) AS paid
+   FROM purchases p JOIN users u ON u.id = p.user_id LEFT JOIN products pr ON pr.slug = p.product_slug
+   WHERE p.created_at >= ? ORDER BY p.created_at DESC`
+).bind(prevFrom).all<Sale>()).results;
+const paidIn = (a: number, b: number) => sales.filter((s) => s.paid && s.created_at >= a && s.created_at < b);
+const cur = paidIn(from, now + 1), prev = paidIn(prevFrom, from);
+const sum = (l: Sale[]) => l.reduce((t, s) => t + (s.amount_cents ?? 0), 0);
+
+const active = async (a: number, b: number) => (await E.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE is_admin = 0 AND last_login_at >= ? AND last_login_at < ?').bind(a, b).first<{ n: number }>())?.n ?? 0;
+const activeNow = await active(from, now + 1), activePrev = await active(prevFrom, from);
+const loginsPerBucket = await Promise.all(buckets.map((b) => active(b.start, b.end)));
+
+const rating = async (a: number, b: number) => (await E.DB.prepare("SELECT AVG(rating) AS v, COUNT(*) AS n FROM reviews WHERE status = 'published' AND rating IS NOT NULL AND review_date >= ? AND review_date < ?").bind(a, b).first<{ v: number | null; n: number }>());
+const ratingAll = await E.DB.prepare("SELECT AVG(rating) AS v, COUNT(*) AS n FROM reviews WHERE status = 'published' AND rating IS NOT NULL").first<{ v: number | null; n: number }>();
+const ratingCur = await rating(from, now + 1), ratingPrev = await rating(prevFrom, from);
+const ratingPerBucket = await Promise.all(buckets.map(async (b) => (await rating(0, b.end))?.v ?? 0));
+
+const revPer = buckets.map((b) => sum(paidIn(b.start, b.end)) / 100);
+const soldPer = buckets.map((b) => paidIn(b.start, b.end).length);
+
+const eur = (n: number) => '€' + Math.round(n).toLocaleString('en-GB');
+const pct = (a: number, b: number) => (b === 0 ? (a > 0 ? 'new' : null) : `${a >= b ? '+' : ''}${Math.round(((a - b) / b) * 100)}%`);
+const diff = (a: number, b: number, dp = 0) => { const d = a - b; if (Math.abs(d) < 10 ** -dp / 2) return null; return `${d > 0 ? '+' : ''}${d.toFixed(dp)}`; };
+const spark = (vals: number[]) => {
+  const max = Math.max(...vals), min = Math.min(...vals), rng = max - min || 1;
+  return vals.map((v, i) => `${((i / Math.max(vals.length - 1, 1)) * 100).toFixed(1)},${(28 - ((v - min) / rng) * 24).toFixed(1)}`).join(' ');
+};
+const kpis = [
+  { label: 'Revenue', value: eur(sum(cur) / 100), delta: pct(sum(cur), sum(prev)), up: sum(cur) >= sum(prev), line: spark(revPer) },
+  { label: 'Packs sold', value: String(cur.length), delta: diff(cur.length, prev.length), up: cur.length >= prev.length, line: spark(soldPer) },
+  { label: 'Active students', value: String(activeNow), delta: diff(activeNow, activePrev), up: activeNow >= activePrev, line: spark(loginsPerBucket) },
+  { label: 'Average rating', value: ratingAll?.v ? ratingAll.v.toFixed(1) : '—', delta: ratingCur?.n && ratingPrev?.n ? diff(ratingCur.v ?? 0, ratingPrev.v ?? 0, 1) : null, up: (ratingCur?.v ?? 0) >= (ratingPrev?.v ?? 0), line: spark(ratingPerBucket) },
+];
+
+// Chart scale: round the top up to a tidy number.
+const top = (() => { const m = Math.max(...revPer, 0); if (m <= 0) return 100; const p = 10 ** Math.floor(Math.log10(m)); return Math.ceil(m / p) * p; })();
+
+// Needs attention
+const pendingReviews = (await E.DB.prepare("SELECT COUNT(*) AS n FROM reviews WHERE status = 'pending'").first<{ n: number }>())?.n ?? 0;
+const openQuestions = (await E.DB.prepare(
+  `SELECT COUNT(*) AS n FROM lesson_comments q JOIN users u ON u.id = q.user_id
+   WHERE q.parent_id IS NULL AND q.hidden = 0 AND u.is_admin = 0
+     AND NOT EXISTS (SELECT 1 FROM lesson_comments a JOIN users au ON au.id = a.user_id WHERE a.parent_id = q.id AND au.is_admin = 1)`
+).first<{ n: number }>())?.n ?? 0;
+const firstQuestion = openQuestions ? await E.DB.prepare(
+  `SELECT c.slug AS cs, l.id AS lid FROM lesson_comments q JOIN users u ON u.id = q.user_id JOIN lessons l ON l.id = q.lesson_id JOIN modules m ON m.id = l.module_id JOIN courses c ON c.id = m.course_id
+   WHERE q.parent_id IS NULL AND q.hidden = 0 AND u.is_admin = 0
+     AND NOT EXISTS (SELECT 1 FROM lesson_comments a JOIN users au ON au.id = a.user_id WHERE a.parent_id = q.id AND au.is_admin = 1)
+   ORDER BY q.created_at LIMIT 1`
+).first<{ cs: string; lid: number }>() : null;
+const hiddenPacks = (await E.DB.prepare('SELECT slug, title FROM products WHERE active = 0 ORDER BY position LIMIT 3').all<{ slug: string; title: string }>()).results;
+const noVideo = (await E.DB.prepare(
+  `SELECT COUNT(*) AS n FROM lessons l JOIN modules m ON m.id = l.module_id JOIN courses c ON c.id = m.course_id WHERE c.published = 1 AND l.video_file_id IS NULL`
+).first<{ n: number }>())?.n ?? 0;
+const unopened = (await E.DB.prepare('SELECT COUNT(*) AS n FROM shares WHERE downloaded_at IS NULL AND created_at < ?').bind(now - 7 * DAY).first<{ n: number }>())?.n ?? 0;
+const attention: { tone: 'warn' | 'info' | 'mute'; text: string; where: string; href: string }[] = [];
+if (pendingReviews) attention.push({ tone: 'warn', text: `${pendingReviews} review${pendingReviews === 1 ? '' : 's'} to approve`, where: 'Reviews', href: '/admin/reviews/' });
+if (openQuestions) attention.push({ tone: 'warn', text: `${openQuestions} question${openQuestions === 1 ? '' : 's'} to answer`, where: 'Courses', href: firstQuestion ? `/admin/courses/${firstQuestion.cs}/${firstQuestion.lid}/` : '/admin/courses/' });
+if (noVideo) attention.push({ tone: 'info', text: `${noVideo} published lesson${noVideo === 1 ? '' : 's'} without a video`, where: 'Courses', href: '/admin/courses/' });
+if (unopened) attention.push({ tone: 'info', text: `${unopened} shared file${unopened === 1 ? '' : 's'} not opened after a week`, where: 'Students', href: '/admin/students/' });
+for (const h of hiddenPacks) attention.push({ tone: 'mute', text: `${h.title} is hidden from the shop`, where: 'Packs', href: `/admin/packs/${h.slug}/` });
+
+const recent = sales.filter((s) => s.created_at >= from).slice(0, 6);
+const initials = (n: string | null, e: string) => (n ?? e).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join('');
+const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+const yTicks = [top, top / 2, 0];
 ---
+<Admin title="Overview" active="Overview">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="h-display text-[30px] lg:text-[38px]">Overview</h1>
+      <p class="mt-1 text-[15px] text-ink-muted">{today}</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      <nav class="ov-seg" aria-label="Period">
+        {(Object.keys(RANGES) as R[]).map((k) => <a href={`/admin/?range=${k}`} aria-current={k === r ? 'true' : undefined} class:list={[k === r && 'on']}>{RANGES[k].label}</a>)}
+      </nav>
+      <a href="/admin/packs/new/" class="btn btn-green !min-h-[44px] !px-5 text-[15px]">+ New pack</a>
+    </div>
+  </div>
+
+  <div class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+    {kpis.map((k) => (
+      <div class="a-card p-4 lg:p-5">
+        <p class="text-[14px] font-medium text-ink-muted">{k.label}</p>
+        <div class="mt-2 flex items-end justify-between gap-3">
+          <div class="flex flex-wrap items-baseline gap-2">
+            <b class="font-display text-[26px] font-normal leading-none lg:text-[30px]">{k.value}</b>
+            {k.delta && <em class:list={['ov-delta', !k.up && 'down']}>{k.delta}</em>}
+          </div>
+          <svg class="ov-spark hidden sm:block" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points={k.line} vector-effect="non-scaling-stroke" /></svg>
+        </div>
+      </div>
+    ))}
+  </div>
+
+  <div class="mt-4 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+    <section class="a-card p-5 lg:p-6" aria-labelledby="rv">
+      <div class="flex items-baseline justify-between gap-3">
+        <h2 id="rv" class="text-[16px] font-semibold">Revenue per {monthly ? 'month' : 'week'}</h2>
+        <span class="flex items-center gap-2 text-[13px] text-ink-muted"><i class="inline-block h-2.5 w-2.5 rounded-[3px] bg-green-900"></i>This {monthly ? 'month' : 'week'}</span>
+      </div>
+      <div class="ov-chart mt-5">
+        <div class="ov-y">{yTicks.map((t, i) => <span style={`bottom:${(t / top) * 100}%`}>{eur(t)}</span>)}</div>
+        <div class="ov-plot">
+          {yTicks.slice(0, 2).map((t) => <i class="ov-grid" style={`bottom:${(t / top) * 100}%`}></i>)}
+          {revPer.map((v, i) => <span class:list={['ov-bar', i === revPer.length - 1 && 'last']} style={`height:${Math.max((v / top) * 100, v > 0 ? 2 : 0)}%`} title={`${buckets[i].label}: ${eur(v)}`}></span>)}
+        </div>
+        <span></span>
+        <div class="ov-x" style={`grid-template-columns:repeat(${buckets.length},1fr)`}>{buckets.map((b, i) => <span>{buckets.length > 8 && i % 2 ? '' : b.label}</span>)}</div>
+      </div>
+      {sum(cur) === 0 && <p class="mt-4 text-[14px] text-ink-muted">No paid sales in this period yet. The chart fills in as packs sell.</p>}
+    </section>
+
+    <section class="a-card p-5 lg:p-6" aria-labelledby="na">
+      <div class="flex items-baseline justify-between"><h2 id="na" class="text-[16px] font-semibold">Needs attention</h2><span class="text-[14px] text-ink-muted">{attention.length}</span></div>
+      {attention.length ? (
+        <ul class="mt-2">
+          {attention.map((a) => (
+            <li class="border-t border-green-900/10 first:border-0"><a href={a.href} class="grid grid-cols-[10px_1fr_auto] items-center gap-3 py-3 text-[15px] hover:underline">
+              <i class:list={['ov-dot', a.tone]}></i><span>{a.text}</span><small class="text-[13px] text-ink-muted">{a.where}</small></a></li>
+          ))}
+        </ul>
+      ) : <p class="mt-4 flex items-center gap-2 text-[15px] text-ink-muted"><i class="ov-dot ok"></i>All caught up.</p>}
+    </section>
+  </div>
+
+  <section class="a-card mt-4 p-5 lg:p-6" aria-labelledby="rs">
+    <div class="flex items-baseline justify-between gap-3"><h2 id="rs" class="text-[16px] font-semibold">Recent sales</h2><a href="/admin/students/" class="text-[14px] font-semibold text-green-900 hover:underline">All students →</a></div>
+    {recent.length ? (
+      <div class="mt-3 overflow-x-auto">
+        <table class="ov-table w-full min-w-[560px] text-[15px]">
+          <thead><tr><th>Student</th><th>Pack</th><th>Amount</th><th>Date</th><th>Status</th></tr></thead>
+          <tbody>
+            {recent.map((s) => (
+              <tr>
+                <td><span class="flex items-center gap-2.5"><i class="ov-ini">{initials(s.name, s.email)}</i><span class="min-w-0 truncate font-medium">{s.name || s.email}</span></span></td>
+                <td>{s.title ?? s.product_slug}</td>
+                <td class="tabular-nums">{s.paid ? `€${((s.amount_cents ?? 0) / 100).toFixed(2)}` : '—'}</td>
+                <td class="tabular-nums">{ptDate(s.created_at, false)}</td>
+                <td>{s.paid ? <span class="inline-flex items-center gap-2 font-medium"><i class="ov-dot ok"></i>Paid</span> : <span class="inline-flex items-center gap-2 text-ink-muted"><i class="ov-dot mute"></i>Given by you</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ) : <p class="mt-3 text-[15px] text-ink-muted">No sales in the last {RANGES[r].label} yet.</p>}
+  </section>
+</Admin>
+<style>
+  .ov-seg { display: inline-flex; padding: 4px; border-radius: 14px; background: rgb(23 36 29 / .05); box-shadow: inset 0 0 0 1px rgb(23 36 29 / .08); font-size: 14px; font-weight: 500; color: #56635c; }
+  .ov-seg a { padding: 7px 14px; border-radius: 10px; }
+  .ov-seg a.on { background: #fff; color: #17241d; box-shadow: 0 1px 2px rgb(0 0 0 / .12), inset 0 0 0 1px rgb(23 36 29 / .08); }
+  .ov-delta { font-style: normal; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: #e5f2e7; color: #2f7a47; }
+  .ov-delta.down { background: #fbe9e7; color: #b7201c; }
+  .ov-spark { width: 84px; height: 32px; overflow: visible; flex-shrink: 0; }
+  .ov-spark polyline { fill: none; stroke: #2f7a47; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+  .ov-chart { display: grid; grid-template-columns: 52px 1fr; grid-template-rows: 190px auto; }
+  .ov-y { position: relative; font-size: 12px; color: #637069; }
+  .ov-y span { position: absolute; right: 10px; transform: translateY(50%); }
+  .ov-plot { position: relative; display: flex; align-items: flex-end; gap: 10px; border-bottom: 1px solid rgb(23 36 29 / .18); }
+  .ov-grid { position: absolute; left: 0; right: 0; border-top: 1px dashed rgb(23 36 29 / .12); }
+  .ov-bar { flex: 1; border-radius: 5px 5px 0 0; background: rgb(26 71 52 / .18); }
+  .ov-bar.last { background: var(--color-green-900); }
+  .ov-x { display: grid; gap: 10px; padding-top: 6px; font-size: 12px; color: #637069; text-align: center; white-space: nowrap; }
+  @media (max-width: 640px) { .ov-x span:nth-child(even) { visibility: hidden; } .ov-plot, .ov-x { gap: 6px; } .ov-chart { grid-template-columns: 44px 1fr; } }
+  .ov-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .ov-dot.warn { background: #e0a21b; box-shadow: 0 0 0 3px rgb(224 162 27 / .18); }
+  .ov-dot.info { background: #3a5683; box-shadow: 0 0 0 3px rgb(58 86 131 / .18); }
+  .ov-dot.mute { background: #637069; opacity: .6; }
+  .ov-dot.ok { background: #2f7a47; }
+  .ov-table th { text-align: left; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #637069; padding: 4px 12px 10px 0; }
+  .ov-table td { padding: 10px 12px 10px 0; border-top: 1px solid rgb(23 36 29 / .08); }
+  .ov-ini { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 700; background: #e7ece7; color: var(--color-green-900); flex-shrink: 0; }
+</style>

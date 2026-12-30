@@ -1,12 +1,13 @@
 ---
-// Inês's dashboard frame: green bar with the logo + ADMIN, sections, "View site" and "Sign out".
+// Inês's dashboard frame, in the look she chose ("Papel" with frosted glass, strong lights):
+// a light grid lit by sage and blue lights, a floating white pill nav, and glass cards.
 import '../styles/global.css';
 import Logo from '../components/Logo.astro';
 import { E } from '../lib/server';
-interface Props { title: string; active: 'Students' | 'Reviews' | 'Packs' | 'Courses' | 'Content' }
+interface Props { title: string; active: 'Overview' | 'Students' | 'Reviews' | 'Packs' | 'Courses' | 'Content' }
 const { title, active } = Astro.props;
 const pending = (await E.DB.prepare("SELECT COUNT(*) AS n FROM reviews WHERE status = 'pending'").first<{ n: number }>())?.n ?? 0;
-const nav: [string, string, string?][] = [['Students', '/admin/students/'], ['Reviews', '/admin/reviews/'], ['Packs', '/admin/packs/'], ['Courses', '/admin/courses/'], ['Content', '/admin/content/', 'Texts & images']];
+const nav: [string, string, string?][] = [['Overview', '/admin/'], ['Students', '/admin/students/'], ['Packs', '/admin/packs/'], ['Courses', '/admin/courses/'], ['Reviews', '/admin/reviews/'], ['Content', '/admin/content/', 'Texts & images']];
 const flash = Astro.url.searchParams.get('ok');
 ---
 <!doctype html>
@@ -20,28 +21,59 @@ const flash = Astro.url.searchParams.get('ok');
     <title>{title} · Admin · in.portuguese</title>
     <link rel="icon" href="/img/icon.png?v=2" />
   </head>
-  <body class="min-h-svh bg-cream-50">
-    <header class="on-green bg-green-900 text-cream-50">
-      <div class="wrap flex min-h-[68px] flex-wrap items-center gap-x-8 gap-y-2 py-2 lg:min-h-[76px]">
-        <a href="/admin/" class="flex items-center gap-2.5 text-yellow-300" aria-label="in.portuguese dashboard"><Logo class="w-[150px] lg:w-[168px]" /><span class="rounded-full bg-yellow-300 px-2 py-0.5 text-[11px] font-bold tracking-[.12em] text-green-900">ADMIN</span></a>
-        <nav class="order-3 flex w-full gap-8 overflow-x-auto sm:order-none sm:w-auto" aria-label="Dashboard">
-          {nav.map(([k, h, l]) => <a href={h} aria-current={active === k ? 'page' : undefined} class:list={['shrink-0 py-2 text-[15px] transition-colors hover:text-yellow-300', active === k && 'text-yellow-300']}>{l ?? k}{k === 'Reviews' && pending > 0 && <span class="ml-1.5 inline-grid h-5 min-w-5 place-items-center rounded-full bg-yellow-300 px-1 text-[12px] text-green-900">{pending}</span>}</a>)}
+  <body class="adm min-h-svh">
+    <div class="adm-bg" aria-hidden="true"><div class="adm-lines"></div></div>
+    <header class="wrap pt-4 lg:pt-5">
+      <div class="adm-bar flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[28px] py-2 pl-5 pr-2 lg:flex-nowrap lg:rounded-full lg:pl-6">
+        <a href="/admin/" class="shrink-0 text-red-800" aria-label="in.portuguese dashboard"><Logo class="w-[128px] lg:w-[140px]" /></a>
+        <nav class="order-3 -mx-1 flex w-full gap-1 overflow-x-auto pb-1 lg:order-none lg:mx-0 lg:w-auto lg:pb-0" aria-label="Dashboard">
+          {nav.map(([k, h, l]) => <a href={h} aria-current={active === k ? 'page' : undefined} class:list={['adm-tab shrink-0', active === k && 'on']}>{l ?? k}{k === 'Reviews' && pending > 0 && <span class="rounded-full bg-red-600 px-1.5 text-[12px] font-semibold leading-[18px] text-white">{pending}</span>}</a>)}
         </nav>
-        <div class="ml-auto flex items-center gap-5 text-[15px]">
-          <a href="/student/" target="_blank" rel="noopener" class="hover:text-yellow-300">Student area ↗</a>
-          <a href="/" target="_blank" rel="noopener" class="hover:text-yellow-300">View site ↗</a>
-          <form method="post" action="/api/auth/sign-out"><button class="hover:text-yellow-300">Sign out</button></form>
-        </div>
+        <form action="/admin/students/" method="get" class="adm-search ml-auto hidden 2xl:flex" role="search">
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input name="q" type="search" placeholder="Search students" aria-label="Search students" />
+        </form>
+        <details class="adm-me relative ml-auto 2xl:ml-0">
+          <summary class="grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-green-900 text-[15px] font-semibold text-cream-50" aria-label="Account menu">I</summary>
+          <div class="adm-menu absolute right-0 top-12 z-30 w-[210px] p-2 text-[15px]">
+            <a href="/student/" target="_blank" rel="noopener">Student area ↗</a>
+            <a href="/" target="_blank" rel="noopener">View site ↗</a>
+            <form method="post" action="/api/auth/sign-out"><button>Sign out</button></form>
+          </div>
+        </details>
       </div>
     </header>
-    <main class="wrap pb-20 pt-8 lg:pt-10">
+    <main class="wrap relative pb-20 pt-8 lg:pt-10">
       {flash && <p class="mb-6 flex items-center gap-2 rounded-full bg-green-900 px-5 py-3 text-[15px] font-medium text-cream-50" role="status"><span aria-hidden="true">✓</span>{flash}</p>}
       <slot />
     </main>
   </body>
 </html>
 <style is:global>
-  .a-card { background: var(--color-paper); border: 1px solid rgb(26 71 52 / .15); border-radius: var(--radius-card); }
+  /* Background: a fine grid, lit by a sage light (top left) and a faded azulejo blue (bottom right). Fixed to the screen. */
+  html:has(.adm) { background: #eef1ec; }
+  .adm { background: transparent; color: #17241d; position: relative; isolation: isolate; }
+  .adm-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; background:
+    radial-gradient(55% 70% at 12% 18%, rgb(126 163 87 / .62), transparent 72%),
+    radial-gradient(52% 66% at 92% 82%, rgb(91 120 166 / .46), transparent 72%),
+    radial-gradient(38% 45% at 30% 98%, rgb(109 135 75 / .32), transparent 72%),
+    radial-gradient(34% 40% at 62% 40%, rgb(255 255 255 / .55), transparent 70%); }
+  .adm-lines { position: absolute; inset: 0;
+    background: linear-gradient(rgb(26 71 52 / .065) 1px, transparent 1px) 0 0 / 44px 44px, linear-gradient(90deg, rgb(26 71 52 / .065) 1px, transparent 1px) 0 0 / 44px 44px;
+    -webkit-mask-image: radial-gradient(ellipse 110% 95% at 50% 0%, #000 35%, rgb(0 0 0 / .3) 100%); mask-image: radial-gradient(ellipse 110% 95% at 50% 0%, #000 35%, rgb(0 0 0 / .3) 100%); }
+  .glass, .a-card, .adm-bar, .adm-menu { background: rgb(255 255 255 / .5); backdrop-filter: blur(26px) saturate(1.9); -webkit-backdrop-filter: blur(26px) saturate(1.9);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .95), inset 0 0 0 1px rgb(255 255 255 / .55), 0 0 0 1px rgb(23 36 29 / .07), 0 18px 40px -26px rgb(23 36 29 / .4); }
+  .adm-bar { background: rgb(255 255 255 / .62); }
+  .adm-tab { display: inline-flex; align-items: center; gap: .45rem; padding: .5rem .95rem; border-radius: 999px; font-size: 15px; color: #4c5a53; transition: background .15s, color .15s; }
+  .adm-tab:hover { color: #17241d; background: rgb(26 71 52 / .07); }
+  .adm-tab.on { background: var(--color-green-900); color: #fff; }
+  .adm-search { align-items: center; gap: .5rem; min-width: 210px; padding: 0 .9rem; height: 40px; border-radius: 999px; background: rgb(23 36 29 / .05); color: #56635c; }
+  .adm-search input { background: none; border: 0; outline: 0; font-size: 14px; width: 100%; color: #17241d; }
+  .adm-me summary::-webkit-details-marker { display: none; } .adm-me summary { list-style: none; }
+  .adm-menu { border-radius: 18px; background: rgb(255 255 255 / .88); }
+  .adm-menu a, .adm-menu button { display: block; width: 100%; text-align: left; padding: .55rem .8rem; border-radius: 12px; }
+  .adm-menu a:hover, .adm-menu button:hover { background: rgb(26 71 52 / .07); }
+  .a-card { border-radius: var(--radius-card); border: 0; }
   .a-field { height: 48px; width: 100%; border-radius: 999px; border: 1.5px solid rgb(26 71 52 / .45); background: #fff; padding: 0 1.1rem; font-size: 16px; }
   textarea.a-field { height: auto; min-height: 110px; border-radius: 20px; padding: .75rem 1.1rem; line-height: 1.55; }
   select.a-field { appearance: auto; }
