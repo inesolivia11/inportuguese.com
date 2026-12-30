@@ -142,7 +142,7 @@ const timeOf = (t: number) => new Date(t * 1000).toLocaleTimeString('en-GB', { h
         <>
           <section id="materials" class="a-card overflow-hidden">
             <div class="p-6 sm:p-7">
-              <h2 class="font-display text-[22px]">Materials <span class="text-[15px] text-ink-muted">{mats.length}</span></h2>
+              <h2 class="font-display text-[22px]">Materials <span class="a-count">{mats.length} {mats.length === 1 ? 'file' : 'files'}</span></h2>
               <p class="mt-1 text-[14px] text-ink-muted">Lesson notes, vocabulary, audio. The student can download them.</p>
               <form method="post" class="mt-4 space-y-3"><input type="hidden" name="action" value="add_material" /><Uploader to="private" name="files" multiple label="Add materials" autosubmit /></form>
             </div>
@@ -194,7 +194,7 @@ const timeOf = (t: number) => new Date(t * 1000).toLocaleTimeString('en-GB', { h
           </section>
 
           <section id="questions" class="a-card p-6 sm:p-7">
-            <h2 class="font-display text-[22px]">Questions & comments <span class="text-[15px] text-ink-muted">{msgs.length}</span></h2>
+            <h2 class="font-display text-[22px]">Questions & comments <span class="a-count">{msgs.length} {msgs.length === 1 ? 'message' : 'messages'}</span></h2>
             {msgs.length === 0 && <p class="mt-1 text-[14px] text-ink-muted">No messages yet. The student can ask questions under the lesson.</p>}
             <ul class="mt-4 space-y-3">
               {msgs.map((m) => (

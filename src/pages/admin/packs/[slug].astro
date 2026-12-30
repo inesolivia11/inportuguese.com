@@ -170,7 +170,7 @@ const price = raw ? (raw.price_cents / 100).toFixed(2).replace('.00', '').replac
       {p ? (
         <section class="a-card overflow-hidden" aria-labelledby="pf">
           <div class="p-6">
-            <h2 id="pf" class="font-display text-[22px]">Pack files <span class="text-[15px] text-ink-muted">{files.length}</span></h2>
+            <h2 id="pf" class="font-display text-[22px]">Pack files <span class="a-count">{files.length} {files.length === 1 ? 'file' : 'files'}</span></h2>
             <p class="mt-1 text-[14px] text-ink-muted">Buyers see these files in "My purchases", in this order.</p>
             <form method="post" class="mt-4"><input type="hidden" name="action" value="add_files" /><Uploader to="private" name="files" multiple autosubmit label="Add files" /><button type="submit" class="sr-only">Add</button></form>
           </div>

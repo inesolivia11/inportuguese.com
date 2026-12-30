@@ -167,7 +167,7 @@ const withAudio = cards.filter((c) => c.audio_file_id).length;
 
       <section id="cards" class="a-card overflow-hidden">
         <div class="p-6 sm:p-7">
-          <h2 class="font-display text-[22px]">Cards <span class="text-[15px] text-ink-muted">{cards.length}</span></h2>
+          <h2 class="font-display text-[22px]">Cards <span class="a-count">{cards.length} {cards.length === 1 ? 'card' : 'cards'}</span></h2>
           <p class="mt-1 text-[14px] text-ink-muted">Edit any card and press Enter or Save. Cards without your recording use the phone's Portuguese voice.</p>
         </div>
         <ol class="divide-y divide-green-900/12 border-t border-green-900/12">

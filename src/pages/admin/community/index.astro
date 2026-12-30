@@ -23,7 +23,7 @@ const unanswered = posts.filter((p) => !p.hidden && !p.is_admin && p.replies ===
   </div>
   <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
     <section class="a-card overflow-hidden">
-      <div class="p-6"><h2 class="font-display text-[22px]">Posts <span class="text-[15px] text-ink-muted">{posts.length}</span></h2>{unanswered > 0 && <p class="mt-1 text-[14px] font-semibold text-red-700">{unanswered} without a reply yet</p>}</div>
+      <div class="p-6"><h2 class="font-display text-[22px]">Posts <span class="a-count">{posts.length} {posts.length === 1 ? 'post' : 'posts'}</span></h2>{unanswered > 0 && <p class="mt-1 text-[14px] font-semibold text-red-700">{unanswered} without a reply yet</p>}</div>
       {posts.length === 0 ? <p class="border-t border-green-900/12 p-6 text-[15px] text-ink-muted">No posts yet. A good first post: welcome everyone and ask where they're learning from.</p> : (
         <ul class="divide-y divide-green-900/12 border-t border-green-900/12">
           {posts.map((p) => (

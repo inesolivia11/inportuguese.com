@@ -151,7 +151,7 @@ const yTicks = [top, top / 2, 0];
     </section>
 
     <section class="a-card p-5 lg:p-6" aria-labelledby="na">
-      <div class="flex items-baseline justify-between"><h2 id="na" class="text-[16px] font-semibold">Needs attention</h2><span class="text-[14px] text-ink-muted">{attention.length}</span></div>
+      <div class="flex items-baseline justify-between"><h2 id="na" class="text-[16px] font-semibold">Needs attention</h2><span class="text-[14px] text-ink-muted">{attention.length} {attention.length === 1 ? 'thing' : 'things'}</span></div>
       {attention.length ? (
         <ul class="mt-2">
           {attention.map((a) => (

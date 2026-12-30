@@ -126,7 +126,7 @@ const mmss = l.duration_sec ? `${Math.floor(l.duration_sec / 60)}:${String(l.dur
 
     <div class="space-y-6">
       <section class="a-card p-6" aria-labelledby="ph">
-        <h2 id="ph" class="font-display text-[20px]">Phrases <span class="text-[15px] text-ink-muted">{phrases.length}</span></h2>
+        <h2 id="ph" class="font-display text-[20px]">Phrases <span class="a-count">{phrases.length} {phrases.length === 1 ? 'phrase' : 'phrases'}</span></h2>
         <p class="mt-1 text-[14px] text-ink-muted">The key phrases of this lesson. Students see them in a "Phrases" tab and can save them to Practice as flashcards. One per line: Portuguese, then a tab or ; then the English.</p>
         <form method="post" class="mt-3 space-y-3">
           <input type="hidden" name="action" value="phrases" />
@@ -148,7 +148,7 @@ const mmss = l.duration_sec ? `${Math.floor(l.duration_sec / 60)}:${String(l.dur
       </section>
 
       <section class="a-card overflow-hidden" aria-labelledby="mh">
-        <div class="p-6"><h2 id="mh" class="font-display text-[22px]">Materials <span class="text-[15px] text-ink-muted">{mats.length}</span></h2>
+        <div class="p-6"><h2 id="mh" class="font-display text-[22px]">Materials <span class="a-count">{mats.length} {mats.length === 1 ? 'file' : 'files'}</span></h2>
           <p class="mt-1 text-[14px] text-ink-muted">PDFs, audio or homework to download under the lesson.</p>
           <form method="post" class="mt-4"><input type="hidden" name="action" value="add_files" /><Uploader to="private" name="files" multiple autosubmit label="Add materials" /><button type="submit" class="sr-only">Add</button></form></div>
         {mats.length > 0 && (
@@ -163,7 +163,7 @@ const mmss = l.duration_sec ? `${Math.floor(l.duration_sec / 60)}:${String(l.dur
       </section>
 
       <section class="a-card p-6" aria-labelledby="qh">
-        <h2 id="qh" class="font-display text-[22px]">Questions <span class="text-[15px] text-ink-muted">{qs.filter((q) => !q.hidden).length}</span></h2>
+        <h2 id="qh" class="font-display text-[22px]">Questions <span class="a-count">{qs.filter((q) => !q.hidden).length} {qs.filter((q) => !q.hidden).length === 1 ? 'question' : 'questions'}</span></h2>
         <p class="mt-1 text-[14px] text-ink-muted">You reply on the lesson itself. Here you can hide any that shouldn’t stay visible.</p>
         {qs.length > 0 && <ul class="mt-4 space-y-3">{qs.map((q) => (
           <li class:list={['rounded-[14px] bg-paper p-3 text-[14px]', q.hidden && 'opacity-55']}>

@@ -174,7 +174,7 @@ const firstLesson = lessons.find((l) => l.module_id === mods[0]?.id);
         <button class="btn btn-green w-full" type="submit">Save</button>
       </form>
       <section class="a-card overflow-hidden" aria-labelledby="cmh">
-        <div class="p-6"><h2 id="cmh" class="font-display text-[22px]">Course materials <span class="text-[15px] text-ink-muted">{materials.length}</span></h2>
+        <div class="p-6"><h2 id="cmh" class="font-display text-[22px]">Course materials <span class="a-count">{materials.length} {materials.length === 1 ? 'file' : 'files'}</span></h2>
           <p class="mt-1 text-[14px] text-ink-muted">The workbook, all the audio, transcripts… Shown on the course page for students to download.</p>
           <form method="post" class="mt-4"><input type="hidden" name="action" value="add_materials" /><Uploader to="private" name="files" multiple autosubmit label="Add materials" /><button type="submit" class="sr-only">Add</button></form></div>
         {materials.length > 0 && (

@@ -109,7 +109,7 @@ const packs = (await E.DB.prepare('SELECT slug, title FROM products ORDER BY pos
     <section class="a-card min-w-0 overflow-hidden" aria-labelledby="pl">
       <div class="flex flex-wrap items-start justify-between gap-3 p-6 sm:p-7">
         <div>
-          <h2 id="pl" class="font-display text-[22px]">1-1 lessons <span class="text-[15px] text-ink-muted">{lessons1.length}</span></h2>
+          <h2 id="pl" class="font-display text-[22px]">1-1 lessons <span class="a-count">{lessons1.length} {lessons1.length === 1 ? 'lesson' : 'lessons'}</span></h2>
           <p class="mt-1 text-[14px] text-ink-muted">One page per lesson: summary, materials, homework and questions. The student sees them in the "Lessons" tab.</p>
         </div>
         <a href={`/admin/students/${id}/lessons/new/`} class="btn btn-green shrink-0">+ New lesson</a>
@@ -136,7 +136,7 @@ const packs = (await E.DB.prepare('SELECT slug, title FROM products ORDER BY pos
     </section>
     <section class="a-card min-w-0 overflow-hidden" aria-labelledby="fx">
       <div class="p-6 sm:p-7">
-        <h2 id="fx" class="font-display text-[22px]">Shared files <span class="text-[15px] text-ink-muted">{shares.length}</span></h2>
+        <h2 id="fx" class="font-display text-[22px]">Shared files <span class="a-count">{shares.length} {shares.length === 1 ? 'file' : 'files'}</span></h2>
         <p class="mt-1 text-[14px] text-ink-muted">Notes, homework, corrections, audio and recordings. Only this student sees them, in "Shared with me".</p>
         <form method="post" class="mt-5 space-y-4">
           <input type="hidden" name="action" value="share" />
