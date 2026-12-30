@@ -9,6 +9,7 @@ export const POST: APIRoute = async ({ request }) => {
   if (!sameOrigin(request)) return json({ error: 'forbidden' }, 403);
   const body = await request.json().catch(() => ({})) as Record<string, unknown>;
   const email = cleanEmail(body.email);
+  const nx = String(body.next ?? ''); const next = nx.startsWith('/') && !nx.startsWith('//') ? nx.slice(0, 200) : '';
   if (!EMAIL_RE.test(email)) return json({ error: 'invalid_email' }, 400);
   if (!(await rateLimit(`code:${email}`, 5, 3600)) || !(await rateLimit(`code-ip:${clientIp(request)}`, 15, 3600))) return json({ error: 'too_many' }, 429);
 
@@ -26,8 +27,8 @@ export const POST: APIRoute = async ({ request }) => {
     E.DB.prepare('INSERT INTO login_codes (email, code_hash, expires_at) VALUES (?, ?, ?)').bind(email, await sha256(`${email}:${code}`), now() + 600),
   ]);
   await sendMail(email, `${code} is your in.portuguese sign-in code`,
-    layout({ label: 'Sign in', title: 'Your sign-in code', intro: 'Type this code on the sign-in page to open your Student area. It works once, for 10 minutes.',
-      body: codeBox(code) + small("Didn't ask to sign in? You can ignore this email. Nobody can sign in without the code."), signoff: false }),
-    `Your in.portuguese sign-in code is ${code}. It works for 10 minutes.`);
+    layout({ label: 'Sign in', title: 'Your sign-in code', intro: 'Tap the button to sign in, or type this code on the sign-in page. It works once, for 10 minutes.',
+      body: codeBox(code) + button(`${E.SITE_URL}/sign-in/?email=${encodeURIComponent(email)}&code=${code}${next ? `&next=${encodeURIComponent(next)}` : ''}`, 'Sign me in') + small("Didn't ask to sign in? You can ignore this email. Nobody can sign in without the code."), signoff: false }),
+    `Your in.portuguese sign-in code is ${code}. It works for 10 minutes. Or sign in with one tap: ${E.SITE_URL}/sign-in/?email=${encodeURIComponent(email)}&code=${code}`);
   return json({ ok: true });
 };

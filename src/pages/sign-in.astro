@@ -84,6 +84,14 @@ const year = new Date().getFullYear();
   const emailIn = $<HTMLInputElement>('#si-email'), codeIn = $<HTMLInputElement>('#si-code');
   const resend = $<HTMLButtonElement>('.resend');
   if (new URLSearchParams(location.search).has('expired')) $('.expired').hidden = false;
+  // One-tap link from the email: fill in the email and code, then sign in. Runs only in the browser (link checkers don't sign anyone in).
+  const qp = new URLSearchParams(location.search), qEmail = qp.get('email') || '', qCode = (qp.get('code') || '').replace(/\D/g, '');
+  if (qEmail && qCode.length === 6) {
+    qp.delete('email'); qp.delete('code'); history.replaceState(null, '', location.pathname + (qp.toString() ? `?${qp}` : ''));
+    emailIn.value = qEmail; codeIn.value = qCode; $('.sent-to').textContent = qEmail;
+    stepEmail.hidden = true; stepCode.hidden = false;
+    setTimeout(() => $<HTMLFormElement>('#f-code').requestSubmit(), 50);
+  }
   let timer = 0;
   function countdown() {
     let s = 60; resend.disabled = true; clearInterval(timer);
@@ -91,7 +99,7 @@ const year = new Date().getFullYear();
     tick(); timer = window.setInterval(tick, 1000);
   }
   async function send() {
-    const r = await fetch('/api/auth/send-code', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: emailIn.value.trim() }) }).catch(() => null);
+    const r = await fetch('/api/auth/send-code', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: emailIn.value.trim(), next: new URLSearchParams(location.search).get('next') || '' }) }).catch(() => null);
     return !!r && r.ok;
   }
   $('#f-email').addEventListener('submit', async (e) => {
@@ -109,7 +117,7 @@ const year = new Date().getFullYear();
     if (!/^\d{6}$/.test(codeIn.value)) { msg.textContent = 'The code has 6 digits.'; codeIn.setAttribute('aria-invalid', 'true'); codeIn.focus(); return; }
     btn.disabled = true; btn.textContent = 'Checking…';
     const r = await fetch('/api/auth/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: emailIn.value.trim(), code: codeIn.value }) }).catch(() => null);
-    if (r && r.ok) { const d = await r.json().catch(() => ({})); const n = new URLSearchParams(location.search).get('next') || ''; location.href = n.startsWith('/') && !n.startsWith('//') ? n : d.admin ? '/admin/' : '/student/purchases/'; return; }
+    if (r && r.ok) { const d = await r.json().catch(() => ({})); const n = new URLSearchParams(location.search).get('next') || ''; location.href = n.startsWith('/') && !n.startsWith('//') ? n : d.admin ? '/admin/' : '/student/'; return; }
     btn.disabled = false; btn.textContent = 'Sign in'; codeIn.setAttribute('aria-invalid', 'true');
     msg.textContent = 'That code didn’t work or has expired. Check it, or ask for a new one.';
   });
