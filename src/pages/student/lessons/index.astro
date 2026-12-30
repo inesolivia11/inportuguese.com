@@ -11,7 +11,7 @@ const lessons = await myLessons(user.id);
 const now = Math.floor(Date.now() / 1000);
 ---
 <Student title="Lessons" tab="Lessons" user={user}>
-  <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_330px] lg:gap-12">
+  <div class="cols">
     <div class="min-w-0">
       <p class="max-w-[620px] text-[17px]">After each lesson I add a page here with a summary, the materials and your homework. Hand in your work and ask me anything under the lesson.</p>
       {lessons.length === 0 && (
@@ -35,10 +35,10 @@ const now = Math.floor(Date.now() / 1000);
                   <span class:list={['kicker block', i === 0 ? 'text-yellow-300' : 'text-ink-muted']}>{d.long}</span>
                   <span class:list={['h-display mt-1 block break-words text-[19px] leading-[1.12] uppercase sm:text-[24px]', i === 0 && 'text-yellow-300']}>{l.title}</span>
                   <span class="mt-2.5 flex flex-wrap gap-2 text-[13px]">
-                    {l.materials > 0 && <span class:list={['chip', i === 0 && 'chip-dark']}>{l.materials} {l.materials === 1 ? 'material' : 'materials'}</span>}
-                    {l.homework > 0 && (l.handed ? <span class:list={['chip', i === 0 && 'chip-dark']}>✓ TPC handed in</span> : <span class:list={['chip', late ? 'chip-late' : i === 0 ? 'chip-due' : 'chip-due-light']}>TPC{l.homework_due ? ` due ${dayParts(l.homework_due).short}` : ' to do'}</span>)}
-                    {l.msgs > 0 && <span class:list={['chip', i === 0 && 'chip-dark']}>{l.msgs} {l.msgs === 1 ? 'message' : 'messages'}</span>}
-                    {l.unread > 0 && <span class="chip chip-new">{l.unread === 1 ? 'New reply' : `${l.unread} new replies`}</span>}
+                    {l.materials > 0 && <span class:list={['pl-chip', i === 0 && 'pl-chip-dark']}>{l.materials} {l.materials === 1 ? 'material' : 'materials'}</span>}
+                    {l.homework > 0 && (l.handed ? <span class:list={['pl-chip', i === 0 && 'pl-chip-dark']}>✓ TPC handed in</span> : <span class:list={['pl-chip', late ? 'pl-chip-late' : i === 0 ? 'pl-chip-due' : 'pl-chip-due-light']}>TPC{l.homework_due ? ` due ${dayParts(l.homework_due).short}` : ' to do'}</span>)}
+                    {l.msgs > 0 && <span class:list={['pl-chip', i === 0 && 'pl-chip-dark']}>{l.msgs} {l.msgs === 1 ? 'message' : 'messages'}</span>}
+                    {l.unread > 0 && <span class="pl-chip pl-chip-new">{l.unread === 1 ? 'New reply' : `${l.unread} new replies`}</span>}
                   </span>
                 </span>
                 <span class="relative z-10 hidden text-[22px] transition-transform group-hover:translate-x-1 sm:block" aria-hidden="true">→</span>
@@ -53,10 +53,10 @@ const now = Math.floor(Date.now() / 1000);
 </Student>
 <style>
   .pl-card.bg-green-900::after { content: ""; position: absolute; right: -60px; bottom: -70px; width: 320px; height: 200px; border-radius: 50%; background: radial-gradient(closest-side, rgb(126 163 87 / .45), transparent); pointer-events: none; }
-  .chip { display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px; border: 1px solid rgb(26 71 52 / .3); padding: .3rem .75rem; font-weight: 500; white-space: nowrap; }
-  .chip-dark { border-color: rgb(254 245 203 / .35); }
-  .chip-due { border: 0; background: var(--color-yellow-300); color: var(--color-green-900); font-weight: 600; }
-  .chip-due-light { border-color: var(--color-green-900); font-weight: 600; }
-  .chip-late { border: 0; background: var(--color-red-600); color: #fff; font-weight: 600; }
-  .chip-new { border: 0; background: var(--color-red-600); color: #fff; font-weight: 600; }
+  .pl-chip { display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px; border: 1px solid rgb(26 71 52 / .3); padding: .3rem .75rem; font-weight: 500; white-space: nowrap; }
+  .pl-chip-dark { border-color: rgb(254 245 203 / .35); }
+  .pl-chip-due { border: 0; background: var(--color-yellow-300); color: var(--color-green-900); font-weight: 600; }
+  .pl-chip-due-light { border-color: var(--color-green-900); font-weight: 600; }
+  .pl-chip-late { border: 0; background: var(--color-red-600); color: #fff; font-weight: 600; }
+  .pl-chip-new { border: 0; background: var(--color-red-600); color: #fff; font-weight: 600; }
 </style>

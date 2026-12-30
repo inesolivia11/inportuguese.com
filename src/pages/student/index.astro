@@ -1,140 +1,203 @@
 ---
-// Home: one place to pick up where you left off, see today's practice, your progress and achievements.
+// Home, from Inês's "Student app layout" (A · Top bar): Olá, the latest 1-1 lesson, continue your course,
+// today's flashcards and what's new; then progress, achievements and the community.
 import Student from '../../layouts/Student.astro';
-import TramWindow from '../../components/TramWindow.astro';
-import VideoBlur from '../../components/VideoBlur.astro';
 import Avatar from '../../components/Avatar.astro';
+import Ic from '../../components/Ic.astro';
 import { E, currentUser } from '../../lib/server';
-import { myCourses, lastLesson, fmtDur } from '../../lib/courses';
+import { myCourses, lastLesson } from '../../lib/courses';
 import { decksFor, activity, pointsOf, rankOf, badgesOf, NEW_PER_DAY } from '../../lib/practice';
-import { myLessons, dayParts } from '../../lib/private';
+import { myLessons } from '../../lib/private';
 import { listPosts, displayName, ago } from '../../lib/community';
+import { fmtDate } from '../../lib/student';
 export const prerender = false;
 const user = await currentUser(Astro.request);
 if (!user) return Astro.redirect('/sign-in/?next=/student/');
-const [courses, last, decks, act, pts, lessons1, posts, owned] = await Promise.all([
+const [courses, last, decks, act, pts, lessons1, posts, owned, fresh, unopened] = await Promise.all([
   myCourses(user), lastLesson(user), decksFor(user), activity(user.id), pointsOf(user.id), myLessons(user.id), listPosts(user, '', '', 3),
   E.DB.prepare('SELECT COUNT(DISTINCT product_slug) AS n FROM owned WHERE user_id = ?').bind(user.id).first<{ n: number }>(),
+  E.DB.prepare('SELECT f.name, s.created_at FROM shares s JOIN files f ON f.id = s.file_id WHERE s.user_id = ? AND s.downloaded_at IS NULL ORDER BY s.created_at DESC').bind(user.id).all<{ name: string; created_at: number }>().then((r) => r.results),
+  E.DB.prepare(`SELECT f.lesson_id, COUNT(*) AS n FROM private_lesson_files f JOIN private_lessons l ON l.id = f.lesson_id
+    WHERE l.user_id = ? AND f.role = 'material' AND f.opened_at IS NULL GROUP BY f.lesson_id`).bind(user.id).all<{ lesson_id: number; n: number }>().then((r) => r.results),
 ]);
+const first = (user.name || '').trim().split(/\s+/)[0];
 const rk = rankOf(pts.points);
 const pctToNext = rk.next ? Math.round(((pts.points - rk.from) / (rk.next.at - rk.from)) * 100) : 100;
 const badges = badgesOf(pts, act, { coursesDone: courses.filter((c) => c.total > 0 && c.done === c.total).length, packs: owned?.n ?? 0 });
 const earned = badges.filter((b) => b.got).length;
 const due = decks.reduce((a, d) => a + d.due, 0);
-const newCards = decks.reduce((a, d) => a + Math.min(NEW_PER_DAY, d.total - d.seen), 0);
+const newCards = decks.reduce((a, d) => a + Math.max(0, Math.min(NEW_PER_DAY, d.total - d.seen)), 0);
+const today = due + newCards;
+const hasCards = decks.some((d) => d.total > 0);
 const cont = last ? courses.find((c) => c.slug === last.course) : courses.find((c) => c.next);
 const contLesson = cont?.next;
-const latest1 = lessons1[0];
-const next = contLesson && cont ? { label: contLesson.title, href: `/student/courses/${cont.slug}/${contLesson.slug}/` } : due ? { label: 'Practice', href: '/student/practice/' } : latest1 ? { label: latest1.title, href: `/student/lessons/${latest1.id}/` } : { label: 'Classroom', href: '/classroom/' };
-const dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const contModule = cont && contLesson ? cont.modules.find((m) => m.lessons.some((l) => l.id === contLesson.id)) : undefined;
+const latest = lessons1[0];
+const tz = { timeZone: 'Europe/Lisbon' } as const;
+const dayMonth = (t: number) => new Date(t * 1000).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', ...tz }).replace(',', '');
+const dayNo = (t: number) => Math.floor(Date.parse(`${new Date(t * 1000).toLocaleDateString('en-CA', tz)}T00:00:00Z`) / 86400000);
+const daysTo = (t: number) => dayNo(t) - dayNo(Date.now() / 1000);
+const when = (t: number) => { const d = daysTo(t); return d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : d === -1 ? 'Yesterday' : d > 1 ? `In ${d} days` : `${-d} days ago`; };
+
+// "New for you"
+type N = { icon: string; title: string; sub: string; href: string; chip: string; red?: boolean };
+const news: N[] = [];
+if (fresh.length) news.push({ icon: 'file', title: fresh.length === 1 ? 'A new file from Inês' : `${fresh.length} new files from Inês`, sub: fresh.slice(0, 2).map((f) => f.name).join(' · '), href: '/student/library/#shared', chip: 'New', red: true });
+for (const l of lessons1.slice(0, 6)) {
+  const n = unopened.find((u) => u.lesson_id === l.id)?.n ?? 0;
+  if (n) news.push({ icon: 'file', title: n === 1 ? '1 new material' : `${n} new materials`, sub: l.title, href: `/student/lessons/${l.id}/`, chip: 'New', red: true });
+  if (l.unread) news.push({ icon: 'chat', title: 'Inês replied to your question', sub: l.title, href: `/student/lessons/${l.id}/#questions`, chip: 'New', red: true });
+  if (l.homework > 0 && !l.handed) news.push({ icon: 'pencil', title: 'Hand in your TPC', sub: `${l.title}${l.homework_due ? ` · due ${dayMonth(l.homework_due)}` : ''}`, href: `/student/lessons/${l.id}/#homework`, chip: l.homework_due ? when(l.homework_due) : 'To do' });
+}
+const weekLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const todayIdx = (new Date().getUTCDay() + 6) % 7;
 ---
-<Student title="Home" tab="Home" user={user}>
+<Student title="Home" tab="Home" user={user} heading={false}>
   {user.is_admin === 1 && <p class="mb-5 rounded-[18px] bg-[#E9EDCF] px-5 py-3 text-[15px]" role="status"><b>Preview:</b> this is your students' home page. Numbers here are your own. <a href="/admin/" class="font-semibold underline">Back to dashboard</a></p>}
-  <div class="mb-8 lg:mb-10"><TramWindow next={next.label} href={next.href} /></div>
+  <div class="mb-7">
+    <h1 class="hello">Olá{first ? `, ${first}` : ''}</h1>
+    <p class="meta mt-2">Here’s what’s new since your last visit.</p>
+  </div>
+  <div class="cols">
+    <div class="main hm-main">
+      {latest && (
+        <a href={`/student/lessons/${latest.id}/`} class="card-green hm-next">
+          <span class="min-w-0">
+            <span class="kick block text-[12px] text-yellow-300">Latest lesson</span>
+            <span class="hm-next-title">{dayMonth(latest.lesson_date)}</span>
+            <span class="block text-[14px] font-medium">{latest.title}{latest.materials ? ` · ${latest.materials} ${latest.materials === 1 ? 'material' : 'materials'}` : ''}</span>
+          </span>
+          <span class="b b-yellow b-sm shrink-0"><Ic n="lessons" />Open the lesson</span>
+        </a>
+      )}
 
-  <div class="grid gap-5 lg:grid-cols-3">
-    <!-- Continue learning -->
-    <section class="hm-card lg:col-span-2">
-      <p class="kicker text-[12px] text-ink-muted">Continue learning</p>
-      {cont && contLesson ? (
-        <a href={`/student/courses/${cont.slug}/${contLesson.slug}/`} class="mt-3 grid items-center gap-5 sm:grid-cols-[220px_1fr]">
-          {cont.cover_image ? <div class="relative aspect-video overflow-hidden rounded-[18px]"><img src={`/${cont.cover_image}`} alt="" class="absolute inset-0 h-full w-full object-cover" /></div>
-            : <VideoBlur class="aspect-video" progress={cont.pct || undefined} dur={contLesson.duration_sec ? fmtDur(contLesson.duration_sec) : undefined} />}
-          <div class="min-w-0">
-            <p class="text-[14px] text-ink-muted">{cont.title}</p>
-            <h2 class="h-display mt-1 break-words text-[22px] sm:text-[26px]">{contLesson.title}</h2>
-            <div class="mt-3 flex items-center gap-3"><div class="h-1.5 w-full max-w-[220px] overflow-hidden rounded-full bg-green-900/10"><span class="block h-full rounded-full bg-sage-600" style={`width:${cont.pct}%`}></span></div><span class="whitespace-nowrap text-[13px] text-ink-muted">{cont.done} of {cont.total} lessons</span></div>
-            <span class="btn btn-green mt-4">{cont.done || cont.watchedSec ? 'Continue' : 'Start lesson 1'} →</span>
-          </div>
-        </a>
-      ) : latest1 ? (
-        <a href={`/student/lessons/${latest1.id}/`} class="mt-3 flex items-center gap-4">
-          <span class="grid h-[70px] w-[62px] shrink-0 place-items-center rounded-[14px] bg-yellow-300 py-1.5 text-center leading-none"><span class="text-[11px] font-semibold uppercase">{dayParts(latest1.lesson_date).dow}</span><b class="font-display text-[26px]">{dayParts(latest1.lesson_date).day}</b><span class="text-[11px] font-semibold uppercase">{dayParts(latest1.lesson_date).mon}</span></span>
-          <span class="min-w-0"><span class="text-[14px] text-ink-muted">Your latest lesson with Inês</span><b class="h-display mt-1 block break-words text-[22px]">{latest1.title}</b>{latest1.homework > 0 && !latest1.handed && <span class="mt-1 inline-block rounded-full bg-yellow-300 px-3 py-0.5 text-[13px] font-semibold">Homework to hand in</span>}</span>
-        </a>
-      ) : (
-        <div class="mt-3">
-          <h2 class="h-display text-[22px]">Your learning space</h2>
-          <p class="mt-2 max-w-[520px] text-[15px] text-ink-muted">Your packs, courses, flashcards and lessons with Inês all live here. The full courses are coming soon.</p>
-          <a href="/classroom/" class="btn btn-green mt-4">Browse the Classroom</a>
+      {(contLesson || hasCards) && (
+        <div class:list={['hm-pair', contLesson && hasCards && 'two']}>
+          {cont && contLesson && (
+            <section class="card-paper pad hm-tile">
+              <span class="kick text-[12px] text-ink-muted">Continue your course</span>
+              <b class="mt-3 block text-[17px] leading-snug">{cont.title}</b>
+              <span class="meta block">{contModule ? `${contModule.title} · ` : ''}{contLesson.title}</span>
+              <span class="pbar mt-3"><i style={`width:${cont.pct}%`}></i></span>
+              <a href={`/student/courses/${cont.slug}/${contLesson.slug}/`} class="b b-primary b-sm mt-4 self-start">{cont.done || cont.watchedSec ? 'Continue' : 'Start'}</a>
+            </section>
+          )}
+          {hasCards && (
+            <section class="card-yellow pad hm-tile">
+              <span class="kick text-[12px]">Flashcards</span>
+              {today > 0 ? (
+                <span class="mt-2 flex items-center gap-3"><b class="font-display text-[48px] font-light leading-none">{today}</b><b class="text-[15px] leading-tight">{due > 0 ? (today === 1 ? 'card due today' : 'cards due today') : (today === 1 ? 'new card today' : 'new cards today')}</b></span>
+              ) : <b class="mt-3 block text-[17px]">All done for today</b>}
+              <span class="meta block">{today > 0 ? `About ${Math.max(1, Math.round((today * 25) / 60))} minutes` : 'Come back tomorrow for more.'}</span>
+              <a href={today > 0 ? '/student/practice/review/' : '/student/practice/'} class="b b-primary b-sm mt-4 self-start">{today > 0 ? 'Review now' : 'Open flashcards'}</a>
+            </section>
+          )}
         </div>
       )}
-    </section>
 
-    <!-- Practice today -->
-    <a href="/student/practice/" class="hm-card flex flex-col !bg-green-900 text-cream-50">
-      <p class="kicker text-[12px] text-yellow-300">Practice today</p>
-      <p class="mt-3 font-display text-[44px] leading-none text-yellow-300">{due || newCards}</p>
-      <p class="mt-1 text-[15px]">{due ? (due === 1 ? 'card to review' : 'cards to review') : newCards ? 'new cards to learn' : 'All caught up!'}</p>
-      <p class="mt-auto pt-5 text-[14px] text-cream-50/80">🔥 {act.streak} {act.streak === 1 ? 'day' : 'days'} in a row{!act.today && act.streak > 0 ? ' · practise today to keep it' : ''}</p>
-      <span class="btn btn-yellow mt-3 w-full">Open Practice →</span>
-    </a>
-  </div>
+      <section class="card-paper pad grid gap-2">
+        <h2 class="h2-sm">New for you</h2>
+        {news.length === 0 ? (
+          <p class="meta flex items-center gap-2.5"><Ic n="sparkles" /> You’re all caught up. Nothing new since your last visit.</p>
+        ) : (
+          <ul class="hm-news">
+            {news.slice(0, 6).map((n) => (
+              <li><a href={n.href}>
+                <span class="tile hm-ic"><Ic n={n.icon} /></span>
+                <span class="min-w-0 flex-1"><b class="block text-[15px] leading-snug">{n.title}</b><span class="meta block truncate !text-[13.5px]">{n.sub}</span></span>
+                <span class:list={['chip', n.red ? 'chip-red' : 'chip-done']}>{n.chip}</span>
+              </a></li>
+            ))}
+          </ul>
+        )}
+      </section>
 
-  <!-- Progress -->
-  <section class="mt-10">
-    <h2 class="h-display text-[24px]">Your progress</h2>
-    <div class="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[[pts.lessons, pts.lessons === 1 ? 'lesson completed' : 'lessons completed'], [pts.learned, pts.learned === 1 ? 'word learned' : 'words learned'], [owned?.n ?? 0, (owned?.n ?? 0) === 1 ? 'pack or course' : 'packs and courses'], [act.days, act.days === 1 ? 'day of learning' : 'days of learning']].map(([n, l]) => (
-          <div class="hm-stat"><b class="font-display text-[32px] font-normal leading-none">{n}</b><span class="mt-1 block text-[14px] text-ink-muted">{l}</span></div>
-        ))}
-        <div class="hm-stat col-span-2 sm:col-span-4">
-          <div class="flex flex-wrap items-end justify-between gap-2">
-            <div><p class="kicker text-[11px] text-ink-muted">Your level</p><p class="h-display mt-1 text-[26px]">{rk.name}</p></div>
-            <p class="text-[14px]"><b>{pts.points}</b> points{rk.next ? <span class="text-ink-muted"> · {rk.next.left} to {rk.next.name}</span> : ' · top level!'}</p>
+      <section class="card-paper pad grid gap-5">
+        <div class="flex flex-wrap items-baseline justify-between gap-3"><h2 class="h2-sm">Your progress</h2><span class="meta">Level <b class="text-green-900">{rk.name}</b> · {pts.points} points</span></div>
+        <div>
+          <span class="pbar !h-2"><i style={`width:${pctToNext}%`}></i></span>
+          <p class="meta mt-2 !text-[13.5px]">{rk.next ? `${rk.next.left} points to ${rk.next.name}. ` : 'Top level! '}10 points for each lesson, 1 for each flashcard (up to 50 a day), 5 for a community post and 2 for a reply.</p>
+        </div>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[[pts.lessons, pts.lessons === 1 ? 'lesson completed' : 'lessons completed'], [pts.learned, pts.learned === 1 ? 'word learned' : 'words learned'], [owned?.n ?? 0, (owned?.n ?? 0) === 1 ? 'pack or course' : 'packs and courses'], [act.days, act.days === 1 ? 'day of learning' : 'days of learning']].map(([n, l]) => (
+            <div class="hm-stat"><b class="font-display text-[28px] font-light leading-none">{n}</b><span class="mt-1 block text-[13.5px] text-ink-muted">{l}</span></div>
+          ))}
+        </div>
+        <div class="grid items-center gap-4 sm:grid-cols-[1fr_auto]">
+          <div class="week" aria-label="This week">
+            {weekLetters.map((d, i) => { const on = i <= todayIdx && act.last28[27 - (todayIdx - i)]; return <span class:list={['d', on && 'done', i === todayIdx && 'today']}><span class="dot">{on && <Ic n="check" />}</span>{d}</span>; })}
           </div>
-          <div class="mt-3 h-2.5 overflow-hidden rounded-full bg-green-900/10"><span class="block h-full rounded-full bg-gradient-to-r from-sage-600 to-green-900" style={`width:${pctToNext}%`}></span></div>
-          <p class="mt-2 text-[13px] text-ink-muted">10 points for each lesson, 1 for each flashcard (up to 50 a day), 5 for a community post and 2 for a reply.</p>
+          <div class="stat"><Ic n="flame" />{act.streak} {act.streak === 1 ? 'day' : 'days'} in a row{act.best > act.streak ? <span class="meta"> · best {act.best}</span> : ''}</div>
         </div>
-      </div>
-      <div class="hm-stat">
-        <div class="flex items-baseline justify-between"><p class="kicker text-[11px] text-ink-muted">Last 4 weeks</p><p class="text-[13px] text-ink-muted">Best streak: {act.best} {act.best === 1 ? 'day' : 'days'}</p></div>
-        <div class="mt-3 grid grid-cols-7 gap-1.5" aria-label="Days you learned in the last 4 weeks">
-          {act.last28.map((on, i) => <span class:list={['aspect-square rounded-[6px]', on ? 'bg-sage-600' : 'bg-green-900/10', i === 27 && 'ring-2 ring-green-900 ring-offset-1']}></span>)}
-        </div>
-        <div class="mt-1.5 grid grid-cols-7 gap-1.5 text-center text-[11px] text-ink-muted">{Array.from({ length: 7 }, (_, i) => <span>{dayLetters[(todayIdx + 1 + i) % 7]}</span>)}</div>
-      </div>
+      </section>
+
+      <section class="card-paper pad grid gap-4">
+        <div class="flex items-baseline justify-between gap-3"><h2 class="h2-sm">Achievements</h2><span class="meta">{earned} of {badges.length}</span></div>
+        <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+          {badges.map((b) => (
+            <li class:list={['badge', b.got && 'on']} title={b.how}>
+              <span class="medal" aria-hidden="true">{b.icon}</span>
+              <b class="mt-2 block text-[14px] leading-tight">{b.name}</b>
+              <span class="mt-0.5 block text-[12px] leading-snug text-ink-muted">{b.got ? '✓ Earned' : b.how}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="card-paper pad grid gap-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-3"><h2 class="h2-sm">From the community</h2><a href="/student/community/" class="lnk">Open the community</a></div>
+        {posts.length === 0 ? <p class="meta">Nobody has posted yet. <a href="/student/community/" class="lnk">Say olá to everyone</a></p> : (
+          <ul class="grid gap-2">
+            {posts.map((p) => (
+              <li><a href={`/student/community/${p.id}/`} class="hm-post">
+                <Avatar u={{ ...p, id: p.user_id }} size={40} coloured />
+                <span class="min-w-0 flex-1"><b class="block truncate text-[15px]">{p.title}</b><span class="meta block !text-[13.5px]">{displayName(p)} · {ago(p.last_at)} · {p.replies} {p.replies === 1 ? 'reply' : 'replies'}</span></span>
+                <Ic n="chev" class="chev" />
+              </a></li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
-  </section>
 
-  <!-- Achievements -->
-  <section class="mt-10">
-    <div class="flex items-end justify-between gap-3"><h2 class="h-display text-[24px]">Achievements</h2><p class="text-[14px] text-ink-muted">{earned} of {badges.length}</p></div>
-    <ul class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-      {badges.map((b) => (
-        <li class:list={['badge', b.got && 'on']} title={b.how}>
-          <span class="medal" aria-hidden="true">{b.icon}</span>
-          <b class="mt-2 block text-[14px] leading-tight">{b.name}</b>
-          <span class="mt-0.5 block text-[12px] leading-snug text-ink-muted">{b.got ? '✓ Earned' : b.how}</span>
-        </li>
-      ))}
-    </ul>
-  </section>
-
-  <!-- Community -->
-  <section class="mt-10">
-    <div class="flex items-end justify-between gap-3"><h2 class="h-display text-[24px]">From the community</h2><a href="/student/community/" class="text-[14px] font-semibold underline underline-offset-4">Open the community →</a></div>
-    {posts.length === 0 ? <p class="mt-3 text-[15px] text-ink-muted">Nobody has posted yet. <a href="/student/community/" class="font-semibold underline">Say olá to everyone</a></p> : (
-      <ul class="mt-4 grid gap-3 md:grid-cols-3">
-        {posts.map((p) => (
-          <li><a href={`/student/community/${p.id}/`} class="flex h-full flex-col rounded-[20px] bg-paper p-4 hover:shadow-[0_16px_30px_-22px_rgb(26_71_52/.6)]">
-            <span class="flex items-center gap-2 text-[13px] text-ink-muted"><Avatar u={p} size={28} /><b class="text-green-900">{displayName(p)}</b>· {ago(p.last_at)}</span>
-            <b class="mt-2 block break-words">{p.title}</b>
-            <span class="mt-auto pt-2 text-[13px] font-semibold">💬 {p.replies} · ♥ {p.likes}</span>
-          </a></li>
-        ))}
-      </ul>
-    )}
-  </section>
+    <aside class="aside">
+      <section class="card-yellow pad grid gap-3">
+        <h2 class="h2-sm">Your lessons</h2>
+        <p class="text-[15px]">Book your next lesson or change a time through the booking page.</p>
+        <a href="/lessons/" class="b b-primary b-block">Book a lesson</a>
+      </section>
+      <section class="card-paper pad grid gap-1.5">
+        <b class="text-[16px]">How are the lessons going?</b>
+        <p class="meta">A short review helps other learners find me.</p>
+        <a href="/student/review/" class="lnk mt-2 self-start">Write a review</a>
+      </section>
+      <section class="card-paper pad grid gap-1.5">
+        <b class="text-[16px]">Something missing?</b>
+        <p class="meta">Write to me at <a href="mailto:olivia@inportuguese.com" class="lnk !text-[inherit] !font-normal">olivia@inportuguese.com</a> and I’ll sort it out.</p>
+      </section>
+    </aside>
+  </div>
 </Student>
 <style>
-  .hm-card { border-radius: 28px; background: var(--color-paper); padding: 1.5rem; box-shadow: inset 0 1px 0 rgb(255 255 255 / .8), 0 18px 40px -28px rgb(26 71 52 / .4); }
-  @media (min-width: 640px) { .hm-card { padding: 1.75rem; } }
-  .hm-stat { border-radius: 22px; background: var(--color-paper); padding: 1rem 1.2rem; box-shadow: inset 0 1px 0 rgb(255 255 255 / .8), 0 14px 30px -26px rgb(26 71 52 / .4); }
-  .badge { border-radius: 22px; background: var(--color-paper); padding: 1rem; text-align: center; opacity: .62; }
-  .badge.on { opacity: 1; box-shadow: 0 14px 30px -24px rgb(26 71 52 / .55); }
-  .medal { display: grid; place-items: center; margin: 0 auto; width: 58px; height: 58px; border-radius: 999px; font-size: 26px; background: rgb(26 71 52 / .08); filter: grayscale(1); border: 2px dashed rgb(26 71 52 / .25); }
-  .badge.on .medal { filter: none; background: var(--color-yellow-300); border: 2px solid var(--color-green-900); box-shadow: inset 0 -4px 0 rgb(26 71 52 / .12); }
+  .hm-next { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 26px 28px; }
+  .hm-next-title { display: block; font-family: var(--font-display); font-weight: 300; font-size: 30px; line-height: 1.15; margin: 4px 0 6px; overflow-wrap: anywhere; }
+  @media (max-width: 719px) { .hm-next { flex-direction: column; align-items: flex-start; padding: 22px 20px; } .hm-next-title { font-size: 24px; } }
+  .hm-pair { display: grid; gap: 16px; }
+  .hm-pair.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 719px) { .hm-pair.two { grid-template-columns: minmax(0, 1fr); } }
+  .hm-tile { display: flex; flex-direction: column; min-width: 0; }
+  .hm-main { gap: 20px; }
+  .hm-news { display: grid; }
+  .hm-news li + li { border-top: 1px solid rgb(26 71 52 / 0.1); }
+  .hm-news a { display: flex; align-items: center; gap: 14px; padding: 12px 0; }
+  .hm-news a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+  .hm-ic { width: 38px; height: 38px; border-radius: 11px; background: rgb(26 71 52 / 0.06); }
+  .hm-ic :global(.i) { width: 18px; height: 18px; }
+  .hm-stat { border-radius: 18px; background: var(--paper); padding: 14px 16px; box-shadow: inset 0 0 0 1px rgb(26 71 52 / 0.08); }
+  .hm-post { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 18px; background: var(--paper); box-shadow: inset 0 0 0 1px rgb(26 71 52 / 0.08); }
+  .hm-post:hover { box-shadow: inset 0 0 0 1px rgb(26 71 52 / 0.25); }
+  .badge { border-radius: 20px; background: var(--paper); padding: 14px 10px; text-align: center; opacity: .62; box-shadow: inset 0 0 0 1px rgb(26 71 52 / 0.08); }
+  .badge.on { opacity: 1; }
+  .medal { display: grid; place-items: center; margin: 0 auto; width: 52px; height: 52px; border-radius: 999px; font-size: 24px; background: rgb(26 71 52 / .08); filter: grayscale(1); border: 2px dashed rgb(26 71 52 / .25); }
+  .badge.on .medal { filter: none; background: var(--yellow-300); border: 2px solid var(--green-900); }
 </style>

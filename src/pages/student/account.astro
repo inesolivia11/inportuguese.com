@@ -1,7 +1,10 @@
 ---
+// Account, from Inês's "Profile pictures" design: the picture row (upload, crop in a circle, zoom), your name,
+// the email you sign in with, and Sign out.
 import Student from '../../layouts/Student.astro';
-import { E, currentUser, sameOrigin } from '../../lib/server';
 import Avatar from '../../components/Avatar.astro';
+import Ic from '../../components/Ic.astro';
+import { E, currentUser, sameOrigin } from '../../lib/server';
 export const prerender = false;
 const user = await currentUser(Astro.request);
 if (!user) return Astro.redirect('/sign-in/?next=/student/account/');
@@ -12,71 +15,168 @@ if (Astro.request.method === 'POST' && sameOrigin(Astro.request)) {
   await E.DB.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name || null, user.id).run();
   user.name = name || null; saved = true;
 }
+const photo = !!user.avatar_key || user.is_admin === 1;
 ---
 <Student title="Account" tab="Account" user={user}>
-  <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_330px] lg:gap-12">
-    <div class="min-w-0 max-w-[620px] space-y-6">
-      <div class="rounded-[var(--radius-card)] border border-green-900/20 bg-paper/60 p-6 sm:p-8">
-        <h2 class="h-display text-[22px]">Your details</h2>
-        <div class="av-box mt-6 flex flex-wrap items-center gap-5">
-          <span class="av-pic relative"><Avatar u={user} size={84} /></span>
-          <div>
-            <p class="text-[15px] font-semibold">Profile picture</p>
-            <p class="text-[14px] text-ink-muted">Shown next to your questions and posts.</p>
-            <div class="mt-2 flex flex-wrap gap-4 text-[15px]">
-              <label class="cursor-pointer font-semibold underline underline-offset-4">{user.avatar_key ? 'Change picture' : 'Add a picture'}<input type="file" accept="image/*" class="av-in sr-only" /></label>
-              {user.avatar_key && <button type="button" class="av-del text-ink-muted underline underline-offset-4">Remove</button>}
-            </div>
-            <p class="av-msg mt-1 h-5 text-[14px] font-semibold" role="status" aria-live="polite"></p>
-          </div>
+  <div class="ac-col">
+    <div class="card-paper ac-card">
+      <div class="ac-pic">
+        <Avatar u={user} size={88} />
+        <div class="min-w-0 flex-[1_1_200px]">
+          <h3 class="text-[17px] font-semibold">Profile picture</h3>
+          <p class="meta !text-[14px]">{photo ? 'Shown in your Student area.' : 'Optional. Without one, we show your initial.'}</p>
         </div>
-        <form method="post" class="mt-6 space-y-5">
-          <div>
-            <label for="ac-name" class="text-[15px] font-semibold">Name</label>
-            <input id="ac-name" name="name" value={user.name ?? ''} maxlength="80" autocomplete="name" class="mt-2 h-[52px] w-full rounded-full border-[1.5px] border-green-900 bg-paper px-5" />
-            <p class="mt-1.5 text-[14px] text-ink-muted">I use your first name to greet you here and in emails.</p>
-          </div>
-          <div>
-            <label for="ac-email" class="text-[15px] font-semibold">Email</label>
-            <input id="ac-email" value={user.email} disabled class="mt-2 h-[52px] w-full rounded-full border border-green-900/20 bg-cream-50 px-5 text-ink-muted" />
-            <p class="mt-1.5 text-[14px] text-ink-muted">This is the email you sign in with. To change it, <a href="mailto:olivia@inportuguese.com" class="underline underline-offset-4">email me</a>.</p>
-          </div>
-          <div class="flex items-center gap-4"><button class="btn btn-green" type="submit">Save</button>{saved && <p class="text-[15px] font-medium text-sage-600" role="status">Saved.</p>}</div>
-        </form>
+        <div class="flex flex-wrap gap-2.5">
+          {user.avatar_key ? (
+            <>
+              <button type="button" class="b b-sm ac-outline" data-open>Change photo</button>
+              <button type="button" class="b b-sm ac-soft-danger" data-remove><Ic n="trash" />Remove</button>
+            </>
+          ) : <button type="button" class="b b-sm ac-outline" data-open><Ic n="upload" />Upload a photo</button>}
+        </div>
       </div>
-      <div class="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-card)] border border-green-900/20 p-6 sm:px-8">
-        <p class="text-[15px]">Signed in as <b>{user.email}</b></p>
-        <form method="post" action="/api/auth/sign-out"><button class="btn border-[1.5px] border-green-900 !min-h-[44px] hover:bg-paper">Sign out</button></form>
+      <div class="ac-div"></div>
+      <form method="post" class="grid gap-2">
+        <label for="ac-name" class="text-[14px] text-ink-muted">Your name</label>
+        <div class="flex flex-wrap gap-2.5">
+          <input id="ac-name" name="name" value={user.name ?? ''} maxlength="80" autocomplete="name" class="ac-field" />
+          <button class="b b-primary b-sm" type="submit">Save</button>
+        </div>
+        <p class="meta !text-[13.5px]">{saved ? <b class="text-sage-600" role="status">Saved.</b> : 'I use your first name to greet you here and in emails.'}</p>
+      </form>
+      <div class="ac-div"></div>
+      <dl><dt class="text-[14px] text-ink-muted">Signed in as</dt><dd class="mt-0.5 break-all text-[18px] font-semibold">{user.email}</dd></dl>
+      <p class="text-[15px]">Your purchases and shared files are linked to this email. To use a different one, sign out and sign in again with it.</p>
+      <form method="post" action="/api/auth/sign-out"><button class="b b-sm ac-outline">Sign out</button></form>
+    </div>
+  </div>
+
+  <dialog class="ac-dlg" aria-labelledby="ac-dlg-t">
+    <div class="ac-dlg-in">
+      <div class="flex items-center justify-between gap-3">
+        <h2 id="ac-dlg-t" class="font-display text-[18px] font-normal leading-tight">Your profile picture</h2>
+        <button type="button" class="ac-icon" data-close aria-label="Close"><Ic n="x" /></button>
+      </div>
+      <div class="ac-pick">
+        <div class="ac-drop">
+          <span class="ac-drop-ic"><Ic n="upload" /></span>
+          <button type="button" class="b b-primary b-sm" data-choose>Choose a photo</button>
+          <p class="meta !text-[14px]">or drag one here · JPG, PNG or WebP</p>
+        </div>
+        <input type="file" class="ac-file" accept="image/jpeg,image/png,image/webp,image/*" hidden />
+      </div>
+      <div class="ac-crop" hidden>
+        <div class="ac-stage"><img class="ac-img" alt="" /><div class="ac-ring"></div></div>
+        <div class="ac-zoom mt-3.5">
+          <button type="button" class="ac-icon !h-9 !w-9" data-zoom="-1" aria-label="Zoom out"><Ic n="minus" /></button>
+          <input type="range" class="ac-range" min="1" max="3" step="0.01" value="1" aria-label="Zoom" />
+          <button type="button" class="ac-icon !h-9 !w-9" data-zoom="1" aria-label="Zoom in"><Ic n="plus" /></button>
+        </div>
+        <p class="meta mt-1.5 text-center !text-[13px]">Drag the photo to place your face in the circle.</p>
+      </div>
+      <div class="ac-alert" role="alert" hidden><Ic n="alert" /><span class="ac-alert-t"></span></div>
+      <div class="ac-foot" hidden>
+        <button type="button" class="lnk" data-choose>Choose another</button>
+        <div class="ml-auto flex gap-2"><button type="button" class="b b-sm b-tint" data-close>Cancel</button><button type="button" class="b b-sm b-primary" data-save>Save photo</button></div>
       </div>
     </div>
-    <aside class="space-y-5">
-      <div class="rounded-[var(--radius-card)] bg-yellow-300 p-7">
-        <p class="font-semibold">Receipts</p>
-        <p class="mt-2 text-[15px]">Each pack in My purchases has a Receipt link. Stripe also emails one after every payment.</p>
-      </div>
-      <div class="rounded-[var(--radius-card)] border border-green-900/20 p-7">
-        <p class="font-semibold">Weekly email</p>
-        <p class="mt-2 text-[15px]">Every weekly email has an unsubscribe link at the bottom. To join, get the <a href="/free/" class="underline underline-offset-4">free PDF</a>.</p>
-      </div>
-    </aside>
-  </div>
+  </dialog>
+  <div class="ac-toast" role="status" hidden></div>
 </Student>
+<style>
+  .ac-col { max-width: 720px; display: grid; gap: 20px; }
+  .ac-card { padding: 28px; display: flex; flex-direction: column; gap: 22px; }
+  @media (max-width: 719px) { .ac-card { padding: 22px; } }
+  .ac-pic { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .ac-div { height: 1px; background: rgb(26 71 52 / 0.12); }
+  .ac-field { flex: 1 1 220px; min-width: 0; height: 44px; border-radius: 999px; border: 1px solid rgb(26 71 52 / 0.35); background: var(--paper); padding: 0 18px; font-size: 16px; }
+  .ac-outline { border: 1px solid rgb(26 71 52 / 0.4); background: rgb(26 71 52 / 0.06); color: var(--green-900); box-shadow: 0 8px 18px -12px rgb(26 71 52 / 0.35); }
+  .ac-outline:hover { border-color: rgb(26 71 52 / 0.6); background: rgb(26 71 52 / 0.1); }
+  .ac-soft-danger { background: rgb(26 71 52 / 0.06); color: var(--green-900); }
+  .ac-soft-danger:hover { background: rgb(183 32 28 / 0.1); color: var(--red-600); box-shadow: inset 0 0 0 1.5px rgb(183 32 28 / 0.4); }
+  .ac-dlg { margin: auto; border: 0; padding: 0; border-radius: 28px; background: var(--paper); color: var(--green-900); width: min(440px, calc(100% - 32px)); max-height: calc(100% - 32px); box-shadow: 0 0 0 1px rgb(26 71 52 / 0.1), 0 30px 60px -24px rgb(18 56 42 / 0.55); }
+  .ac-dlg::backdrop { background: rgb(18 56 42 / 0.45); }
+  .ac-dlg-in { padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 18px; }
+  .ac-icon { width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgb(26 71 52 / 0.06); display: grid; place-items: center; flex: none; cursor: pointer; color: var(--green-900); }
+  .ac-icon:hover { background: rgb(26 71 52 / 0.12); }
+  .ac-drop { border-radius: 22px; border: 1.5px dashed rgb(26 71 52 / 0.3); background: rgb(26 71 52 / 0.03); padding: 32px 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+  .ac-drop.over { border-color: var(--sage-600); background: rgb(126 163 87 / 0.12); }
+  .ac-drop-ic { width: 52px; height: 52px; border-radius: 50%; background: color-mix(in oklab, var(--leaf-500) 20%, var(--paper)); display: grid; place-items: center; }
+  .ac-stage { --s: min(300px, calc(100vw - 96px)); width: var(--s); height: var(--s); margin: 0 auto; position: relative; overflow: hidden; border-radius: 20px; background: var(--green-950); touch-action: none; cursor: grab; }
+  .ac-stage.dragging { cursor: grabbing; }
+  .ac-img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+  .ac-ring { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 999px rgb(18 56 42 / 0.6), inset 0 0 0 2px rgb(255 246 214 / 0.9); }
+  .ac-zoom { display: flex; align-items: center; gap: 10px; }
+  .ac-range { flex: 1; min-width: 0; accent-color: var(--green-900); }
+  .ac-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .ac-alert { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--red-600); background: rgb(183 32 28 / 0.07); border-radius: 14px; padding: 10px 12px; }
+  .ac-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); background: var(--green-900); color: var(--cream-25); border-radius: 999px; padding: 10px 18px; font-size: 15px; box-shadow: 0 14px 30px -14px rgb(18 56 42 / 0.6); z-index: 60; }
+  @media (min-width: 1100px) { .ac-toast { bottom: 24px; } }
+</style>
 <script>
-  // Crop to a centred square and shrink to 320px before uploading, so it's quick and small.
-  const inp = document.querySelector<HTMLInputElement>('.av-in'), msg = document.querySelector<HTMLElement>('.av-msg')!;
-  inp?.addEventListener('change', async () => {
-    const f = inp.files?.[0]; if (!f) return;
-    if (!f.type.startsWith('image/')) { msg.textContent = 'Please choose a photo.'; return; }
-    msg.textContent = 'Uploading…';
-    try {
-      const bmp = await createImageBitmap(f);
-      const side = Math.min(bmp.width, bmp.height), c = document.createElement('canvas'); c.width = c.height = 320;
-      c.getContext('2d')!.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 320, 320);
-      const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), 'image/jpeg', 0.86));
-      const res = await fetch('/api/account/avatar', { method: 'PUT', body: blob, headers: { 'content-type': 'image/jpeg' } });
-      if (!res.ok) throw 0;
-      location.reload();
-    } catch { msg.textContent = 'That picture didn’t work. Please try another one.'; }
+  // Upload: choose or drop a photo, drag and zoom it inside the circle, then save a 512 px and a 128 px copy.
+  const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
+  const dlg = $<HTMLDialogElement>('.ac-dlg'), img = $<HTMLImageElement>('.ac-img'), stage = $('.ac-stage'), range = $<HTMLInputElement>('.ac-range'), file = $<HTMLInputElement>('.ac-file');
+  let src = '', iw = 0, ih = 0, S = 300, base = 1, zoom = 1, ox = 0, oy = 0;
+  const show = (crop: boolean) => { $('.ac-pick').hidden = crop; $('.ac-crop').hidden = !crop; $('.ac-foot').hidden = !crop; if (crop) $('.ac-alert').hidden = true; };
+  const error = (t: string) => { $('.ac-alert-t').textContent = t; $('.ac-alert').hidden = false; };
+  const toast = (t: string) => { const el = $('.ac-toast'); el.textContent = t; el.hidden = false; setTimeout(() => (el.hidden = true), 2400); };
+  const close = () => { dlg.close(); if (src) { URL.revokeObjectURL(src); src = ''; } };
+  document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => { show(false); $('.ac-alert').hidden = true; dlg.showModal(); }));
+  dlg.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', close));
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
+  dlg.querySelectorAll('[data-choose]').forEach((b) => b.addEventListener('click', () => file.click()));
+  file.addEventListener('change', () => { const f = file.files?.[0]; file.value = ''; if (f) load(f); });
+  const drop = $('.ac-drop');
+  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer?.files?.[0]; if (f) load(f); });
+
+  function load(f: File) {
+    if (!f.type.startsWith('image/')) return error('That file isn’t a photo. Choose a JPG, PNG or WebP.');
+    const url = URL.createObjectURL(f), test = new Image();
+    test.onload = () => {
+      if (src) URL.revokeObjectURL(src);
+      src = url; iw = test.naturalWidth; ih = test.naturalHeight; img.src = url; show(true);
+      requestAnimationFrame(() => { S = stage.clientWidth; base = Math.max(S / iw, S / ih); zoom = 1; range.value = '1'; ox = (S - iw * base) / 2; oy = (S - ih * base) / 2; apply(); });
+    };
+    test.onerror = () => { URL.revokeObjectURL(url); show(false); error('We couldn’t open this photo. Try a JPG or PNG (iPhone HEIC photos may not open on a computer).'); };
+    test.src = url;
+  }
+  function apply() {
+    const dw = iw * base * zoom, dh = ih * base * zoom;
+    ox = Math.min(0, Math.max(S - dw, ox)); oy = Math.min(0, Math.max(S - dh, oy));
+    img.style.width = `${iw}px`; img.style.height = `${ih}px`; img.style.transform = `translate(${ox}px, ${oy}px) scale(${base * zoom})`;
+  }
+  function setZoom(z: number) { z = Math.min(3, Math.max(1, z)); const k = z / zoom; ox = S / 2 - (S / 2 - ox) * k; oy = S / 2 - (S / 2 - oy) * k; zoom = z; range.value = String(z); apply(); }
+  range.addEventListener('input', () => setZoom(Number(range.value)));
+  dlg.querySelectorAll<HTMLElement>('[data-zoom]').forEach((b) => b.addEventListener('click', () => setZoom(zoom + 0.2 * Number(b.dataset.zoom))));
+  stage.addEventListener('wheel', (e) => { e.preventDefault(); setZoom(zoom - e.deltaY * 0.002); }, { passive: false });
+  let drag: { x: number; y: number; ox: number; oy: number } | null = null;
+  stage.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, ox, oy }; stage.setPointerCapture(e.pointerId); stage.classList.add('dragging'); });
+  stage.addEventListener('pointermove', (e) => { if (!drag) return; ox = drag.ox + (e.clientX - drag.x); oy = drag.oy + (e.clientY - drag.y); apply(); });
+  const end = () => { drag = null; stage.classList.remove('dragging'); };
+  stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+
+  const toBlob = (c: HTMLCanvasElement, type: string) => new Promise<Blob | null>((r) => c.toBlob(r, type, 0.85));
+  const encode = async (c: HTMLCanvasElement) => { const w = await toBlob(c, 'image/webp'); return w && w.type === 'image/webp' ? w : toBlob(c, 'image/jpeg'); };
+  $('[data-save]').addEventListener('click', async (e) => {
+    const btn = e.currentTarget as HTMLButtonElement;
+    const scale = base * zoom, sx = -ox / scale, sy = -oy / scale, sw = S / scale;
+    const big = document.createElement('canvas'); big.width = big.height = 512;
+    const g = big.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(img, sx, sy, sw, sw, 0, 0, 512, 512);
+    const small = document.createElement('canvas'); small.width = small.height = 128;
+    const s = small.getContext('2d')!; s.imageSmoothingQuality = 'high'; s.drawImage(big, 0, 0, 512, 512, 0, 0, 128, 128);
+    const [b512, b128] = await Promise.all([encode(big), encode(small)]);
+    if (!b512 || !b128) return error('Couldn’t save the photo. Try again.');
+    btn.disabled = true; btn.textContent = 'Saving…';
+    const fd = new FormData(); fd.append('big', b512, 'big'); fd.append('small', b128, 'small');
+    const res = await fetch('/api/account/avatar', { method: 'POST', body: fd }).catch(() => null);
+    if (!res || !res.ok) { btn.disabled = false; btn.textContent = 'Save photo'; return error('That photo couldn’t be saved. Please try again, or choose a smaller one.'); }
+    close(); toast('Photo saved'); setTimeout(() => location.reload(), 600);
   });
-  document.querySelector('.av-del')?.addEventListener('click', async () => { await fetch('/api/account/avatar', { method: 'DELETE' }); location.reload(); });
+  document.querySelector('[data-remove]')?.addEventListener('click', async () => {
+    const res = await fetch('/api/account/avatar', { method: 'DELETE' }).catch(() => null);
+    if (res?.ok) { toast('Photo removed'); setTimeout(() => location.reload(), 600); }
+  });
 </script>

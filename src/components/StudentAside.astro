@@ -1,27 +1,26 @@
 ---
-// Right-hand column of the Student area (stacks under the list on phones).
+// Right-hand column of the Student area (stacks under the list on phones), in the style of Inês's layout.
+import HelpCard from './HelpCard.astro';
 const { next = false } = Astro.props;
 ---
-<aside class="space-y-5">
+<aside class="aside">
   {next ? (
-    <div class="rounded-[var(--radius-card)] bg-yellow-300 p-7">
-      <p class="text-[17px] font-semibold">Ready for the next step?</p>
-      <p class="mt-2 text-[15px]">New packs pick up where the last one ends.</p>
-      <a href="/classroom/" class="mt-4 inline-block font-semibold underline underline-offset-4">Browse the Classroom&nbsp;→</a>
-    </div>
+    <section class="card-yellow pad grid gap-2">
+      <b class="text-[17px]">Ready for the next step?</b>
+      <p class="text-[15px]">New packs pick up where the last one ends.</p>
+      <a href="/classroom/" class="lnk mt-1 self-start">Browse the Classroom</a>
+    </section>
   ) : (
-    <div class="rounded-[var(--radius-card)] bg-yellow-300 p-7">
-      <h2 class="h-display text-[24px]">Your lessons</h2>
-      <p class="mt-2 text-[15px]">Book your next lesson or change a time through the booking page.</p>
-      <a href="/lessons/" class="btn btn-green mt-5 w-full">Book a lesson</a>
-    </div>
+    <section class="card-yellow pad grid gap-3">
+      <h2 class="h2-sm">Your lessons</h2>
+      <p class="text-[15px]">Book your next lesson or change a time through the booking page.</p>
+      <a href="/lessons/" class="b b-primary b-block">Book a lesson</a>
+    </section>
   )}
-  <a href="/student/review/" class="block rounded-[var(--radius-card)] border border-green-900/20 p-7 hover:bg-paper">
-    <p class="font-semibold">Enjoying it? <span class="text-[#F5B700]" aria-hidden="true">★★★★★</span></p>
-    <p class="mt-2 text-[15px]">A short review helps other learners find me. <span class="font-semibold underline underline-offset-4">Write a review&nbsp;→</span></p>
-  </a>
-  <div class="rounded-[var(--radius-card)] border border-green-900/20 p-7">
-    <p class="font-semibold">Something missing?</p>
-    <p class="mt-2 text-[15px]">Write to me at <a href="mailto:olivia@inportuguese.com" class="underline underline-offset-4">olivia@inportuguese.com</a> and I'll sort it out.</p>
-  </div>
+  <section class="card-paper pad grid gap-1.5">
+    <b class="text-[16px]">How are the lessons going?</b>
+    <p class="meta">A short review helps other learners find me.</p>
+    <a href="/student/review/" class="lnk mt-2 self-start">Write a review</a>
+  </section>
+  <HelpCard />
 </aside>

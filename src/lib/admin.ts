@@ -46,6 +46,6 @@ export async function sendShared(email: string, fileName: string, note: string |
   return sendMail(email, 'Inês shared a file with you',
     layout({ label: 'Shared with me', title: 'A new file from Inês', intro: "I've shared a file with you in your Student area.",
       body: item(fileName, 'Ready to download') + (note ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr><td style="border-left:3px solid #6D874B;background:#FEF5CB;border-radius:0 12px 12px 0;padding:12px 16px;font-size:14px;line-height:1.55">${note.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))}</td></tr></table>` : '')
-        + button(`${E.SITE_URL}/sign-in/?next=/student/shared/`, 'Open my files') }),
-    `Inês shared "${fileName}" with you. ${note ?? ''}\nOpen it: ${E.SITE_URL}/sign-in/?next=/student/shared/`);
+        + button(`${E.SITE_URL}/sign-in/?next=/student/library/%23shared`, 'Open my files') }),
+    `Inês shared "${fileName}" with you. ${note ?? ''}\nOpen it: ${E.SITE_URL}/sign-in/?next=/student/library/%23shared`);
 }

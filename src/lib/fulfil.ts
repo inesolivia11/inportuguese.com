@@ -19,10 +19,10 @@ export async function fulfil(session: any) {
     await sendMail(email, `Your pack is ready: ${product.title}`,
       layout({ label: 'Order confirmed', title: 'Your pack is ready', intro: 'Obrigada! Everything you bought is waiting for you in your Student area.',
         body: item(product.title, 'Ready to download') + p("Sign in with this email address and I'll send you a one-time code, no password needed. Your files stay there, so you can download them again on any device.")
-          + button(`${E.SITE_URL}/sign-in/?next=/student/purchases/`, 'Go to my Student area')
+          + button(`${E.SITE_URL}/sign-in/?next=/student/library/`, 'Go to my Student area')
           + small(`Need the receipt? Stripe emails it separately, and there's a Receipt link in your Student area.`)
           + small('You asked for immediate delivery of this digital content at checkout, so the 14-day right of withdrawal no longer applies.') }),
-      `${product.title} is now in your Student area: ${E.SITE_URL}/sign-in/?next=/student/purchases/ (sign in with this email). Beijinhos, Inês`);
+      `${product.title} is now in your Student area: ${E.SITE_URL}/sign-in/?next=/student/library/ (sign in with this email). Beijinhos, Inês`);
   }
   return 'ok';
 }

@@ -145,7 +145,7 @@ const data = { open, lib, user: (user.name || '').split(/\s+/)[0] };
   .ed-doc :global(.typing .tx) { outline: 1px dashed rgb(26 71 52 / .35); cursor: text; }
   .ed-doc :global(.tx:focus) { outline: 2px solid var(--color-sage-600); background: rgb(255 253 242 / .85); }
   .ed-doc :global(.hand .tx), .ed-doc :global(.drawing .tx) { pointer-events: none; }
-  .ed-dlg { width: min(560px, calc(100vw - 2rem)); max-height: min(80vh, 720px); border-radius: 26px; padding: 1.5rem; background: var(--color-cream-50); color: var(--color-ink); }
+  .ed-dlg { margin: auto; width: min(560px, calc(100vw - 2rem)); max-height: min(80vh, 720px); border-radius: 26px; padding: 1.5rem; background: var(--color-cream-50); color: var(--color-green-900); }
   .ed-dlg::backdrop { background: rgb(26 71 52 / .45); }
   .ed-dlg .x { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 99px; }
   .ed-dlg .x:hover { background: rgb(26 71 52 / .08); }

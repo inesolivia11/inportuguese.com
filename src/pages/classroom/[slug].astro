@@ -113,7 +113,7 @@ const related = all.filter((x) => x.slug !== p.slug && !itemSlugs.includes(x.slu
       const r = await fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug }) });
       const d = await r.json();
       if (r.ok && d.url) { location.href = d.url; return; }
-      if (d.error === 'owned') { location.href = '/student/purchases/'; return; }
+      if (d.error === 'owned') { location.href = '/student/library/'; return; }
       msg.textContent = d.error === 'checkout_not_ready' ? 'Checkout opens very soon. Please check back shortly.' : 'Something went wrong. Please try again.';
     } catch { msg.textContent = 'Something went wrong. Please try again.'; }
     dlg.close();

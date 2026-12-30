@@ -1,15 +1,16 @@
 ---
-// Library: everything the student has, in one place, and one search across packs, files, lessons and words.
+// Library, from Inês's "Practice · mockup v6": My purchases (each pack with its files and its flashcards),
+// files from Inês, and one search across packs, files, lessons and words.
 import Student from '../../../layouts/Student.astro';
-import LibraryNav from '../../../components/LibraryNav.astro';
-import FileIcon from '../../../components/FileIcon.astro';
-import PackCover from '../../../components/PackCover.astro';
+import Ic from '../../../components/Ic.astro';
+import HelpCard from '../../../components/HelpCard.astro';
+import EditLink from '../../../components/EditLink.astro';
 import { E, currentUser } from '../../../lib/server';
 import { purchasesFor, sharesFor, fmtDate, fmtSize } from '../../../lib/student';
 import { getPacks } from '../../../lib/packs';
 import { myCourses } from '../../../lib/courses';
 import { myLessons, dayParts } from '../../../lib/private';
-import { decksFor } from '../../../lib/practice';
+import { decksFor, NEW_PER_DAY } from '../../../lib/practice';
 export const prerender = false;
 const user = await currentUser(Astro.request);
 if (!user) return Astro.redirect('/sign-in/?next=/student/library/');
@@ -31,93 +32,185 @@ const mark = (t: string) => {
 };
 
 // Search results
-type R = { kind: string; title: string; sub: string; href: string; icon: string; fileKind?: string; download?: boolean };
+type R = { kind: string; title: string; sub: string; href: string; icon: string; download?: boolean };
+const tileOf = (f: { kind: string; name: string }) => (f.kind === 'audio' || /\.(mp3|m4a|wav)$/i.test(f.name) ? 'music' : f.kind === 'video' ? 'video' : /\.zip$/i.test(f.name) ? 'zip' : /\.(jpe?g|png|webp|gif|heic)$/i.test(f.name) ? 'image' : 'file');
+const typeOf = (f: { kind: string; name: string }) => (f.kind === 'video' ? 'Video class' : (f.name.split('.').pop() ?? '').toUpperCase() || 'File');
 let results: R[] = [];
 if (terms.length) {
   for (const p of purchases) {
-    if (hit(p.title, p.level)) results.push({ kind: 'Pack', title: p.title, sub: `${p.files.length} ${p.files.length === 1 ? 'file' : 'files'}`, href: `/student/purchases/#${p.slug}`, icon: 'pack' });
-    for (const f of p.files) if (hit(f.name, p.title)) results.push({ kind: 'File', title: f.name, sub: `${p.title} · ${fmtSize(f.size)}`, href: `/api/files/${f.id}`, icon: 'file', fileKind: f.kind, download: true });
+    if (hit(p.title, p.level)) results.push({ kind: 'Pack', title: p.title, sub: `${p.files.length} ${p.files.length === 1 ? 'file' : 'files'}`, href: `/student/library/#${p.slug}`, icon: 'library' });
+    for (const f of p.files) if (hit(f.name, p.title)) results.push({ kind: 'File', title: f.name, sub: `${p.title} · ${fmtSize(f.size)}`, href: `/api/files/${f.id}`, icon: tileOf(f), download: true });
   }
-  for (const s of shares) if (hit(s.name, s.note)) results.push({ kind: 'From Inês', title: s.name, sub: `${s.note ? `${s.note} · ` : ''}${fmtDate(s.shared_at)}`, href: `/api/files/${s.id}`, icon: 'file', fileKind: s.kind, download: true });
-  for (const l of lessons1) if (hit(l.title, l.summary)) results.push({ kind: '1-1 lesson', title: l.title, sub: dayParts(l.lesson_date).long, href: `/student/lessons/${l.id}/`, icon: 'lesson' });
+  for (const s of shares) if (hit(s.name, s.note)) results.push({ kind: 'From Inês', title: s.name, sub: `${s.note ? `${s.note} · ` : ''}${fmtDate(s.shared_at)}`, href: `/api/files/${s.id}`, icon: tileOf(s), download: true });
+  for (const l of lessons1) if (hit(l.title, l.summary)) results.push({ kind: '1-1 lesson', title: l.title, sub: dayParts(l.lesson_date).long, href: `/student/lessons/${l.id}/`, icon: 'lessons' });
   if (courses.length) {
     const ids = courses.map((c) => c.id);
     const ls = (await E.DB.prepare(
       `SELECT l.slug, l.title, l.summary, l.body, c.slug AS cslug, c.title AS ctitle, m.title AS mtitle FROM lessons l JOIN modules m ON m.id = l.module_id JOIN courses c ON c.id = m.course_id
        WHERE c.id IN (${ids.map(() => '?').join(',')}) ORDER BY m.position, l.position`
     ).bind(...ids).all<{ slug: string; title: string; summary: string | null; body: string | null; cslug: string; ctitle: string; mtitle: string }>()).results;
-    for (const l of ls) if (hit(l.title, l.summary, l.body, l.mtitle)) results.push({ kind: 'Course lesson', title: l.title, sub: `${l.ctitle} · ${l.mtitle}`, href: `/student/courses/${l.cslug}/${l.slug}/`, icon: 'play' });
+    for (const l of ls) if (hit(l.title, l.summary, l.body, l.mtitle)) results.push({ kind: 'Course lesson', title: l.title, sub: `${l.ctitle} · ${l.mtitle}`, href: `/student/courses/${l.cslug}/${l.slug}/`, icon: 'video' });
     const ph = (await E.DB.prepare(
       `SELECT p.pt, p.en, l.slug, l.title, c.slug AS cslug FROM lesson_phrases p JOIN lessons l ON l.id = p.lesson_id JOIN modules m ON m.id = l.module_id JOIN courses c ON c.id = m.course_id WHERE c.id IN (${ids.map(() => '?').join(',')})`
     ).bind(...ids).all<{ pt: string; en: string; slug: string; title: string; cslug: string }>()).results;
-    for (const p of ph) if (hit(p.pt, p.en)) results.push({ kind: 'Phrase', title: p.pt, sub: `${p.en} · in ${p.title}`, href: `/student/courses/${p.cslug}/${p.slug}/`, icon: 'word' });
+    for (const p of ph) if (hit(p.pt, p.en)) results.push({ kind: 'Phrase', title: p.pt, sub: `${p.en} · in ${p.title}`, href: `/student/courses/${p.cslug}/${p.slug}/`, icon: 'flash' });
   }
   if (decks.length) {
     const ids = decks.map((d) => d.id);
     const cs = (await E.DB.prepare(`SELECT c.pt, c.en, d.slug, d.title FROM cards c JOIN decks d ON d.id = c.deck_id WHERE d.id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ pt: string; en: string; slug: string; title: string }>()).results;
-    for (const c of cs) if (hit(c.pt, c.en)) results.push({ kind: 'Flashcard', title: c.pt, sub: `${c.en} · ${c.title}`, href: `/student/practice/${c.slug}/?mode=cards`, icon: 'word' });
+    for (const c of cs) if (hit(c.pt, c.en)) results.push({ kind: 'Flashcard', title: c.pt, sub: `${c.en} · ${c.title}`, href: `/student/practice/${c.slug}/?mode=cards`, icon: 'flash' });
   }
   results = results.slice(0, 120);
 }
-const words = decks.reduce((a, d) => a + d.total, 0);
-const recent = shares.slice(0, 4);
-const icons: Record<string, string> = {
-  pack: '<path d="M4 7l8-4 8 4-8 4-8-4z"/><path d="M4 7v10l8 4 8-4V7"/>',
-  lesson: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
-  play: '<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/>',
-  word: '<path d="M4 6h10M9 6v12M14 12h6M17 12v6"/>',
-};
+const failed = Number(Astro.url.searchParams.get('failed')) || 0;
+const noReceipt = Astro.url.searchParams.get('receipt') === 'missing';
+const newOf = (d: (typeof decks)[number]) => Math.max(0, Math.min(NEW_PER_DAY, d.total - d.seen));
+const decksOf = (slug: string) => decks.filter((d) => d.product_slug === slug && d.total > 0);
+const ids = decks.map((d) => d.id);
+const withAudio = ids.length ? (await E.DB.prepare(`SELECT deck_id, COUNT(*) AS n FROM cards WHERE audio_file_id IS NOT NULL AND deck_id IN (${ids.map(() => '?').join(',')}) GROUP BY deck_id`).bind(...ids).all<{ deck_id: number; n: number }>()).results : [];
+const audioOf = (id: number) => withAudio.find((w) => w.deck_id === id)?.n ?? 0;
+const coverWords = (t: string) => t.replace(/\(.*?\)/g, '').split(/\s+/).filter((w) => w.length >= 3 && w.length <= 8).slice(-2).join(' ') || 'Pack';
+const freeDecks = decks.filter((d) => !d.product_slug && !d.owner_user_id && d.total > 0);
 ---
 <Student title="Library" tab="Library" user={user}>
-  <LibraryNav on="all" q={q} />
-  {terms.length ? (
-    <section>
-      <h2 class="text-[17px]"><b>{results.length}</b> {results.length === 1 ? 'result' : 'results'} for “{q}”</h2>
-      {results.length === 0 ? <p class="mt-4 rounded-[20px] bg-paper p-6 text-[15px] text-ink-muted">Nothing found. Try a shorter word, or the English.</p> : (
-        <ul class="mt-4 grid gap-3 md:grid-cols-2">
-          {results.map((r) => (
-            <li><a href={r.href} class="flex items-center gap-4 rounded-[20px] bg-paper p-4 shadow-[0_10px_24px_-20px_rgb(26_71_52/.5)] hover:shadow-[0_16px_30px_-20px_rgb(26_71_52/.6)]">
-              {r.icon === 'file' ? <FileIcon type={r.fileKind!} name={r.title} size={36} /> : <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-green-900 text-yellow-300"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={icons[r.icon]} /></span>}
-              <span class="min-w-0 flex-1"><span class="text-[12px] font-semibold uppercase tracking-[.1em] text-ink-muted">{r.kind}</span><b class="block break-words" set:html={mark(r.title)} /><span class="block break-words text-[14px] text-ink-muted" set:html={mark(r.sub)} /></span>
-              <span class="shrink-0 text-[18px]" aria-hidden="true">{r.download ? '⤓' : '→'}</span>
-            </a></li>
-          ))}
-        </ul>
+  <div class="cols">
+    <div class="main">
+      <form action="/student/library/" method="get" role="search" class="lb-search card-paper">
+        <Ic n="search" />
+        <input name="q" type="search" value={q} placeholder="Search your packs, files, lessons and words" aria-label="Search your library" />
+        <button class="b b-primary b-sm">Search</button>
+      </form>
+      {user.is_admin === 1 && !terms.length && <p class="rounded-[18px] bg-[#E9EDCF] px-5 py-3 text-[15px]" role="status"><b>Preview:</b> as admin, you see every pack here as if you’d bought it. Students only see their own. <a href="/admin/" class="font-semibold underline">Back to dashboard</a></p>}
+      {noReceipt && <p class="rounded-[18px] bg-yellow-300 px-5 py-3 text-[15px]" role="status">I couldn't open that receipt right now. Stripe also emailed it to you after the payment, or <a href="mailto:olivia@inportuguese.com" class="font-semibold underline">ask me for a copy</a>.</p>}
+      {terms.length ? (
+        <section class="grid gap-4">
+          <h2 class="text-[17px]"><b>{results.length}</b> {results.length === 1 ? 'result' : 'results'} for “{q}” · <a href="/student/library/" class="lnk">Clear</a></h2>
+          {results.length === 0 ? <p class="card-paper pad meta">Nothing found. Try a shorter word, or the English.</p> : (
+            <ul class="grid gap-2.5">
+              {results.map((r) => (
+                <li><a href={r.href} class="lb-file" {...(r.download ? { 'data-dl': '' } : {})}>
+                  <span class="tile"><Ic n={r.icon} /></span>
+                  <span class="min-w-0 flex-1"><span class="text-[12px] font-semibold uppercase tracking-[.1em] text-ink-muted">{r.kind}</span><b class="block break-words" set:html={mark(r.title)} /><span class="block break-words" set:html={mark(r.sub)} /></span>
+                  <span class="icon-btn"><Ic n={r.download ? 'download' : 'chev'} /></span>
+                </a></li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : (
+        <>
+          <section class="grid gap-4">
+            <h2 class="h2">My purchases</h2>
+            {purchases.length === 0 ? (
+              <div class="card-paper pad grid justify-items-start gap-2">
+                <b class="text-[17px]">Nothing here yet</b>
+                <p class="meta">Packs you buy appear here straight away, ready to download. Bought with another email? <a href="/sign-in/" class="lnk !text-[inherit]">Sign in with that one.</a></p>
+                <a href="/classroom/" class="b b-primary b-sm mt-2">Browse the Classroom</a>
+              </div>
+            ) : purchases.map((p) => (
+              <article id={p.slug} class="card-paper pad lb-pack scroll-mt-24">
+                <div class="lb-head">
+                  <span class="lb-cover">{covers[p.slug]?.coverImage ? <img src={`/${covers[p.slug].coverImage}`} alt="" /> : <span>{coverWords(p.title)}{p.level && <><br />{p.level}</>}</span>}</span>
+                  <div class="min-w-0 flex-1"><div class="row-title !text-[18px]">{p.title}</div><div class="meta">{p.paid ? <>Bought on {fmtDate(p.created_at)} · <a href={`/api/receipt?pack=${encodeURIComponent(p.slug)}`} class="lnk !text-[inherit] !font-normal">Receipt</a></> : <>Added by Inês · {fmtDate(p.created_at)}</>}</div></div>
+                </div>
+                <div class="lb-files">
+                  {p.files.length === 0 && decksOf(p.slug).length === 0 && <p class="meta">Files are being prepared. You'll get an email when they're ready.</p>}
+                  {p.files.map((f) => (
+                    <div class="lb-file-wrap">
+                      <div class="lb-file">
+                        <span class="tile"><Ic n={tileOf(f)} /></span>
+                        <span class="min-w-0 flex-1"><b class="break-words">{f.name}</b><span>{typeOf(f)} · {fmtSize(f.size)}</span></span>
+                        <EditLink id={f.id} name={f.name} class="lb-edit" />
+                        <a href={`/api/files/${f.id}`} data-dl class="icon-btn" aria-label={`Download ${f.name}`}><Ic n="download" /></a>
+                      </div>
+                      {f.kind === 'video' && <video class="mt-2 aspect-video w-full rounded-[18px] bg-green-950" controls preload="metadata" playsinline controlslist="nodownload" src={`/api/files/${f.id}?view`}><a href={`/api/files/${f.id}`}>Download the video</a></video>}
+                      {f.kind === 'audio' && <audio class="mt-2 w-full" controls preload="none" src={`/api/files/${f.id}?view`}></audio>}
+                      {failed === f.id && <p class="mt-2 rounded-[14px] bg-yellow-300 px-4 py-2.5 text-[14px]" role="alert"><b class="text-red-600">The download didn't start.</b> Try again. If it keeps failing, write to <a href="mailto:olivia@inportuguese.com" class="underline">olivia@inportuguese.com</a>.</p>}
+                    </div>
+                  ))}
+                  {decksOf(p.slug).map((d) => (
+                    <div class="lb-file cards">
+                      <span class="tile"><Ic n="flash" /></span>
+                      <span class="min-w-0 flex-1"><b class="break-words">Flashcards: {d.title}</b><span>{d.total} {d.total === 1 ? 'card' : 'cards'}{audioOf(d.id) ? ' with audio' : ''}{d.due + newOf(d) > 0 ? ` · ${d.due + newOf(d)} for today` : ' · done for today'}</span></span>
+                      <a href={`/student/practice/${d.slug}/`} class="b b-tint b-sm">Practise <Ic n="arrow" class="arrow" /></a>
+                    </div>
+                  ))}
+                </div>
+              </article>
+            ))}
+            {purchases.length > 0 && <p class="meta !text-[14px]">Downloads are for your own personal use.</p>}
+          </section>
+
+          {freeDecks.length > 0 && (
+            <section class="grid gap-4">
+              <h2 class="h2">Free flashcards</h2>
+              <div class="lb-files">
+                {freeDecks.map((d) => (
+                  <div class="lb-file cards">
+                    <span class="tile"><Ic n="flash" /></span>
+                    <span class="min-w-0 flex-1"><b class="break-words">Flashcards: {d.title}</b><span>{d.total} {d.total === 1 ? 'card' : 'cards'}{audioOf(d.id) ? ' with audio' : ''}{d.due + newOf(d) > 0 ? ` · ${d.due + newOf(d)} for today` : ' · done for today'}</span></span>
+                    <a href={`/student/practice/${d.slug}/`} class="b b-tint b-sm">Practise <Ic n="arrow" class="arrow" /></a>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section id="shared" class="grid scroll-mt-24 gap-4">
+            <h2 class="h2">From Inês</h2>
+            <p class="meta -mt-1">Lesson notes, homework and corrections I’ve prepared just for you. Only you can see these files.</p>
+            {shares.length === 0 ? <p class="card-paper pad meta">When I share lesson notes, homework or corrections with you, they’ll appear here, and I’ll email you.</p> : (
+              <div class="lb-files">
+                {shares.map((f) => (
+                  <div class="lb-file-wrap" data-new={!f.downloaded_at ? '' : undefined}>
+                    <div class="lb-file">
+                      <span class="tile"><Ic n={tileOf(f)} /></span>
+                      <span class="min-w-0 flex-1"><b class="break-words">{f.name}{!f.downloaded_at && <span class="badge-new chip chip-red ml-2 !h-[22px] align-[2px]">New</span>}</b><span>{f.note ? `${f.note} · ` : ''}{fmtDate(f.shared_at)} · {fmtSize(f.size)}</span></span>
+                      <EditLink id={f.id} name={f.name} class="lb-edit" />
+                      <a href={`/api/files/${f.id}`} data-dl class="icon-btn" aria-label={`Download ${f.name}`}><Ic n="download" /></a>
+                    </div>
+                    {f.kind === 'video' && <video class="mt-2 aspect-video w-full rounded-[18px] bg-green-950" controls preload="metadata" playsinline controlslist="nodownload" src={`/api/files/${f.id}?view`}></video>}
+                    {f.kind === 'audio' && <audio class="mt-2 w-full" controls preload="none" src={`/api/files/${f.id}?view`}></audio>}
+                    {failed === f.id && <p class="mt-2 rounded-[14px] bg-yellow-300 px-4 py-2.5 text-[14px]" role="alert"><b class="text-red-600">The download didn't start.</b> Try again, or write to <a href="mailto:olivia@inportuguese.com" class="underline">olivia@inportuguese.com</a>.</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </>
       )}
-    </section>
-  ) : (
-    <div class="space-y-10">
-      <ul class="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        {[[purchases.length, purchases.length === 1 ? 'pack' : 'packs', '/student/purchases/'], [shares.length, shares.length === 1 ? 'file from Inês' : 'files from Inês', '/student/shared/'], [courses.length, courses.length === 1 ? 'course' : 'courses', '/student/courses/'], ...(lessons1.length ? [[lessons1.length, lessons1.length === 1 ? '1-1 lesson' : '1-1 lessons', '/student/lessons/']] : []), [words, words === 1 ? 'word to practise' : 'words to practise', '/student/practice/']].map(([n, l, h]) => (
-          <li><a href={h as string} class="block rounded-[20px] bg-paper p-4 hover:shadow-[0_14px_28px_-22px_rgb(26_71_52/.6)]"><b class="font-display text-[28px] font-normal">{n}</b><span class="block text-[14px] text-ink-muted">{l}</span></a></li>
-        ))}
-      </ul>
-      <section>
-        <div class="flex items-end justify-between gap-3"><h2 class="h-display text-[22px]">My packs</h2>{purchases.length > 0 && <a href="/student/purchases/" class="text-[14px] font-semibold underline underline-offset-4">Open all →</a>}</div>
-        {purchases.length === 0 ? <p class="mt-3 text-[15px] text-ink-muted">Your packs will appear here. <a href="/classroom/" class="font-semibold underline">Browse the Classroom</a></p> : (
-          <ul class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            {purchases.slice(0, 10).map((p) => (
-              <li><a href={`/student/purchases/#${p.slug}`} class="group block">
-                {covers[p.slug] ? <PackCover p={covers[p.slug]} class="aspect-[4/5] rounded-[20px] transition group-hover:-translate-y-1" /> : <span class="block aspect-[4/5] rounded-[20px] bg-green-900"></span>}
-                <b class="mt-2 block break-words text-[14px] leading-snug">{p.title}</b><span class="text-[13px] text-ink-muted">{p.files.length} {p.files.length === 1 ? 'file' : 'files'}</span>
-              </a></li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section>
-        <div class="flex items-end justify-between gap-3"><h2 class="h-display text-[22px]">From Inês</h2>{shares.length > 0 && <a href="/student/shared/" class="text-[14px] font-semibold underline underline-offset-4">See all {shares.length} →</a>}</div>
-        {recent.length === 0 ? <p class="mt-3 text-[15px] text-ink-muted">Files Inês shares with you (notes, homework, recordings) appear here.</p> : (
-          <ul class="mt-4 grid gap-3 md:grid-cols-2">
-            {recent.map((f) => (
-              <li class="flex items-center gap-3 rounded-[18px] bg-paper p-3 pl-4"><FileIcon type={f.kind} name={f.name} size={34} /><span class="min-w-0 flex-1"><b class="block truncate text-[15px]">{f.name}</b><span class="text-[13px] text-ink-muted">{fmtDate(f.shared_at)}{!f.downloaded_at && <b class="ml-2 text-red-600">New</b>}</span></span><a href={`/api/files/${f.id}`} class="grid h-10 w-10 shrink-0 place-items-center rounded-full border-[1.5px] border-green-900" aria-label={`Download ${f.name}`}>⤓</a></li>
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
-  )}
+    <aside class="aside">
+      <HelpCard />
+      <section class="card-yellow pad grid gap-2">
+        <b class="text-[17px]">Ready for the next step?</b>
+        <p class="text-[15px]">New packs pick up where the last one ends.</p>
+        <a href="/classroom/" class="lnk mt-1 self-start">Browse the Classroom</a>
+      </section>
+    </aside>
+  </div>
 </Student>
 <style>
-  :global(mark) { background: var(--color-yellow-300); color: inherit; border-radius: 4px; padding: 0 2px; }
+  .lb-search { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 20px; border-radius: 999px; }
+  .lb-search input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; font-size: 16px; padding: 8px 0; }
+  .lb-search :global(.i) { color: var(--ink-muted); }
+  .lb-pack { display: grid; gap: 18px; }
+  .lb-head { display: flex; gap: 18px; align-items: center; }
+  .lb-cover { width: 64px; height: 84px; border-radius: 10px; background: var(--green-900); color: var(--yellow-300); display: grid; place-items: center; text-align: center; font-family: var(--font-display); font-size: 10px; line-height: 1.2; text-transform: uppercase; padding: 6px; flex: none; overflow: hidden; box-shadow: 0 10px 18px -12px rgb(26 71 52 / 0.7); }
+  .lb-cover:has(img) { padding: 0; }
+  .lb-cover img { width: 100%; height: 100%; object-fit: cover; }
+  .lb-files { display: grid; gap: 10px; }
+  .lb-file { display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 12px; border-radius: 18px; background: var(--paper); box-shadow: inset 0 0 0 1px rgb(26 71 52 / 0.15), 0 10px 24px -18px rgb(26 71 52 / 0.3); }
+  a.lb-file:hover { box-shadow: inset 0 0 0 1px rgb(26 71 52 / 0.35), 0 10px 24px -18px rgb(26 71 52 / 0.3); }
+  .lb-file .tile { width: 42px; height: 42px; border-radius: 12px; }
+  .lb-file .tile :global(.i) { width: 19px; height: 19px; }
+  .lb-file.cards .tile { background: var(--yellow-300); }
+  .lb-file b { display: block; font-size: 15.5px; font-weight: 600; }
+  .lb-file > span > span, .lb-file > span > span :global(mark) { font-size: 13.5px; color: var(--ink-muted); }
+  .lb-file :global(.lb-edit) { width: 40px; height: 40px; border: 0; background: rgb(26 71 52 / 0.06); color: var(--green-900); }
+  .lb-file :global(.lb-edit:hover) { background: rgb(26 71 52 / 0.11); color: var(--green-900); }
+  @media (max-width: 719px) {
+    .lb-file.cards { flex-wrap: wrap; }
+    .lb-file.cards .b { width: 100%; }
+  }
 </style>

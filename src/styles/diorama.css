@@ -6,7 +6,7 @@
   --red-800: #870903;
   --line: rgb(26 71 52 / 0.22);
   --display: "Unbounded", "Arial Rounded MT Bold", system-ui, sans-serif;
-  --sans: "acumin-variable", "acumin-pro", "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   background: var(--cream); color: var(--green);
 }

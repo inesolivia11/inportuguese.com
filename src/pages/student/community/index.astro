@@ -24,7 +24,7 @@ const excerpt = (t: string) => t.replace(/\s+/g, ' ').slice(0, 180) + (t.length 
       </div>
 
       <form class="new-post mt-6 space-y-4 rounded-[24px] bg-paper p-5 shadow-[0_14px_32px_-24px_rgb(26_71_52/.45)] sm:p-6" hidden>
-        <div class="flex items-center gap-3"><Avatar u={user} size={40} /><b>{displayName(user)}</b></div>
+        <div class="flex items-center gap-3"><Avatar u={user} size={40} coloured /><b>{displayName(user)}</b></div>
         <div><label for="np-t" class="text-[15px] font-semibold">Title</label><input id="np-t" name="title" required maxlength="140" placeholder="e.g. When do you use “tu” and “você”?" class="mt-2 h-[52px] w-full rounded-full border-[1.5px] border-green-900 bg-paper px-5" /></div>
         <div><label for="np-b" class="text-[15px] font-semibold">Your post</label><textarea id="np-b" name="body" required maxlength="5000" rows="5" class="mt-2 w-full rounded-[20px] border-[1.5px] border-green-900 bg-paper p-4 text-[16px]"></textarea></div>
         <fieldset><legend class="text-[15px] font-semibold">Topic</legend>
@@ -50,7 +50,7 @@ const excerpt = (t: string) => t.replace(/\s+/g, ' ').slice(0, 180) + (t.length 
           {posts.map((p) => (
             <li>
               <a href={`/student/community/${p.id}/`} class:list={['post flex gap-4 rounded-[22px] bg-paper p-4 shadow-[0_10px_26px_-22px_rgb(26_71_52/.6)] sm:p-5', p.hidden && 'opacity-50']}>
-                <Avatar u={p} size={44} />
+                <Avatar u={{ ...p, id: p.user_id }} size={44} coloured />
                 <span class="min-w-0 flex-1">
                   <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-muted">
                     <b class:list={['text-[14px]', p.is_admin ? 'text-red-800' : 'text-green-900']}>{displayName(p)}</b>{p.is_admin ? <span class="rounded-full bg-red-800 px-2 py-0.5 text-[11px] font-semibold text-white">Teacher</span> : null}

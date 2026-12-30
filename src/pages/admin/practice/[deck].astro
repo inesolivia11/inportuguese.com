@@ -55,7 +55,7 @@ if (await adminPost(Astro.request)) {
           for (const o of old) await dropFileIfUnused(o.audio_file_id);
         }
         const max = (await E.DB.prepare('SELECT COALESCE(MAX(position), 0) AS m FROM cards WHERE deck_id = ?').bind(deck.id).first<{ m: number }>())?.m ?? 0;
-        const stmts = rows.slice(0, 2000).map((r, i) => E.DB.prepare('INSERT INTO cards (deck_id, pt, en, example, position) VALUES (?, ?, ?, ?, ?)').bind(deck.id, r.pt, r.en, r.example || null, max + 1 + i));
+        const stmts = rows.slice(0, 2000).map((r, i) => E.DB.prepare('INSERT INTO cards (deck_id, pt, en, example, example_en, note, position) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(deck.id, r.pt, r.en, r.example || null, r.example_en || null, r.note || null, max + 1 + i));
         for (let i = 0; i < stmts.length; i += 90) await E.DB.batch(stmts.slice(i, i + 90));
         return back(`${Math.min(rows.length, 2000)} cards added${rows.length > 2000 ? ' (the first 2,000)' : ''}`, '#cards');
       }
@@ -102,14 +102,14 @@ if (await adminPost(Astro.request)) {
   if (action === 'card') {
     const id = Number(fd.get('card'));
     const pt = s('pt', 500), en = s('en', 500);
-    if (pt && en) await E.DB.prepare('UPDATE cards SET pt = ?, en = ?, example = ? WHERE id = ? AND deck_id = ?').bind(pt, en, s('example', 500) || null, id, deck.id).run();
+    if (pt && en) await E.DB.prepare('UPDATE cards SET pt = ?, en = ?, example = ?, example_en = ?, note = ? WHERE id = ? AND deck_id = ?').bind(pt, en, s('example', 500) || null, s('example_en', 500) || null, s('note', 500) || null, id, deck.id).run();
     return back(pt && en ? 'Card saved' : 'A card needs both the Portuguese and the English', `#c${id}`);
   }
   if (action === 'add_card') {
     const pt = s('pt', 500), en = s('en', 500);
     if (!pt || !en) return back('A card needs both the Portuguese and the English', '#add');
     const max = (await E.DB.prepare('SELECT COALESCE(MAX(position), 0) AS m FROM cards WHERE deck_id = ?').bind(deck.id).first<{ m: number }>())?.m ?? 0;
-    await E.DB.prepare('INSERT INTO cards (deck_id, pt, en, example, position) VALUES (?, ?, ?, ?, ?)').bind(deck.id, pt, en, s('example', 500) || null, max + 1).run();
+    await E.DB.prepare('INSERT INTO cards (deck_id, pt, en, example, example_en, note, position) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(deck.id, pt, en, s('example', 500) || null, s('example_en', 500) || null, s('note', 500) || null, max + 1).run();
     return back('Card added', '#add');
   }
   if (action === 'card_audio') {
@@ -155,11 +155,11 @@ const withAudio = cards.filter((c) => c.audio_file_id).length;
     <div class="min-w-0 space-y-6">
       <section class="a-card p-6 sm:p-7">
         <h2 class="font-display text-[22px]">Add cards</h2>
-        <p class="mt-1 text-[14px] text-ink-muted">Upload your sheet, or copy the rows from it and paste them here. Columns: <b>Portuguese</b>, <b>English</b>, and an optional <b>example sentence</b>. A header row is skipped.</p>
+        <p class="mt-1 text-[14px] text-ink-muted">Upload your sheet, or copy the rows from it and paste them here. Columns in this order: <b>Portuguese</b>, <b>English</b>, then optional <b>Example</b>, <b>Example translation</b> and <b>How locals use it</b> (a short tip). With a header row the columns can be in any order. In the example, put the card’s phrase between stars to highlight it, like <i>Bom dia! *Uma bica, por favor.*</i> (without stars, the phrase is found and highlighted for you).</p>
         <form method="post" enctype="multipart/form-data" class="mt-4 space-y-4">
           <input type="hidden" name="action" value="import" />
           <div><label class="a-label" for="sh">Your sheet (.xlsx or .csv)</label><input id="sh" name="sheet" type="file" accept=".xlsx,.csv,.tsv,.txt" class="a-field !py-2.5" /></div>
-          <div><label class="a-label" for="rw">Or paste rows</label><textarea id="rw" name="rows" class="a-field !min-h-[130px] font-mono text-[14px]" placeholder={'Bom dia\tGood morning\tBom dia, tudo bem?\nUm galão, por favor\tA milky coffee, please'}></textarea></div>
+          <div><label class="a-label" for="rw">Or paste rows</label><textarea id="rw" name="rows" class="a-field !min-h-[130px] font-mono text-[14px]" placeholder={'Uma bica, por favor.\tAn espresso, please.\tBom dia! *Uma bica, por favor.*\tMorning! An espresso, please.\tLisbon word. In Porto people say “um cimbalino”.\nMais alguma coisa?\tAnything else?'}></textarea></div>
           <label class="flex items-start gap-3 text-[15px]"><input type="checkbox" name="replace" class="mt-1 h-5 w-5 accent-[#1A4734]" />Replace the cards already in this deck</label>
           <button class="btn btn-green">Add cards</button>
         </form>
@@ -173,13 +173,15 @@ const withAudio = cards.filter((c) => c.audio_file_id).length;
         <ol class="divide-y divide-green-900/12 border-t border-green-900/12">
           {cards.map((c, i) => (
             <li id={`c${c.id}`} class="scroll-mt-24 px-4 py-3 sm:px-6">
-              <form method="post" class="grid items-center gap-2 md:grid-cols-[28px_1fr_1fr_1fr_auto]">
+              <form method="post" class="grid items-center gap-2 md:grid-cols-[28px_1fr_1fr_auto]">
                 <input type="hidden" name="action" value="card" /><input type="hidden" name="card" value={c.id} />
                 <span class="text-[13px] text-ink-muted">{i + 1}</span>
                 <input name="pt" value={c.pt} required maxlength="500" class="a-field !min-h-[42px] !py-2" aria-label={`Card ${i + 1} Portuguese`} />
                 <input name="en" value={c.en} required maxlength="500" class="a-field !min-h-[42px] !py-2" aria-label={`Card ${i + 1} English`} />
-                <input name="example" value={c.example ?? ''} maxlength="500" placeholder="Example (optional)" class="a-field !min-h-[42px] !py-2" aria-label={`Card ${i + 1} example`} />
                 <button class="btn a-btn-line !min-h-[42px] !px-4 text-[14px]">Save</button>
+                <input name="example" value={c.example ?? ''} maxlength="500" placeholder="Example (optional)" class="a-field !min-h-[42px] !py-2 md:col-start-2" aria-label={`Card ${i + 1} example`} />
+                <input name="example_en" value={c.example_en ?? ''} maxlength="500" placeholder="Example translation (optional)" class="a-field !min-h-[42px] !py-2" aria-label={`Card ${i + 1} example translation`} />
+                <input name="note" value={c.note ?? ''} maxlength="500" placeholder="How locals use it (optional tip)" class="a-field !min-h-[42px] !py-2 md:col-span-2 md:col-start-2" aria-label={`Card ${i + 1} how locals use it`} />
               </form>
               <div class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 pl-0 text-[13px] md:pl-[36px]">
                 {c.audio_file_id ? (
@@ -195,13 +197,15 @@ const withAudio = cards.filter((c) => c.audio_file_id).length;
             </li>
           ))}
         </ol>
-        <form id="add" method="post" class="grid items-center gap-2 border-t border-green-900/12 bg-white/30 px-4 py-4 sm:px-6 md:grid-cols-[28px_1fr_1fr_1fr_auto]">
+        <form id="add" method="post" class="grid items-center gap-2 border-t border-green-900/12 bg-white/30 px-4 py-4 sm:px-6 md:grid-cols-[28px_1fr_1fr_auto]">
           <input type="hidden" name="action" value="add_card" />
           <span class="text-[18px] text-ink-muted">+</span>
           <input name="pt" required maxlength="500" placeholder="Portuguese" class="a-field !min-h-[42px] !py-2" />
           <input name="en" required maxlength="500" placeholder="English" class="a-field !min-h-[42px] !py-2" />
-          <input name="example" maxlength="500" placeholder="Example (optional)" class="a-field !min-h-[42px] !py-2" />
           <button class="btn btn-green !min-h-[42px] !px-4 text-[14px]">Add</button>
+          <input name="example" maxlength="500" placeholder="Example (optional)" class="a-field !min-h-[42px] !py-2 md:col-start-2" />
+          <input name="example_en" maxlength="500" placeholder="Example translation (optional)" class="a-field !min-h-[42px] !py-2" />
+          <input name="note" maxlength="500" placeholder="How locals use it (optional tip)" class="a-field !min-h-[42px] !py-2 md:col-span-2 md:col-start-2" />
         </form>
       </section>
     </div>

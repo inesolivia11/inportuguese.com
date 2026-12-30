@@ -24,7 +24,7 @@
   --color-transparent: transparent;
 
   --font-display: "Unbounded", sans-serif;
-  --font-sans: "acumin-variable", "acumin-pro", "Inter Variable", "Inter", system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Inter", system-ui, sans-serif;
 
   --radius-thumb: 14px;
   --radius-card: 28px;

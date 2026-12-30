@@ -4,7 +4,7 @@ import { E } from './server';
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 const HEAD = `'Unbounded',Verdana,Arial,sans-serif`;
-const BODY = `'acumin-pro',Inter,'Helvetica Neue',Arial,sans-serif`;
+const BODY = `Inter,'Helvetica Neue',Arial,sans-serif`;
 
 /**
  * "A1 Faixa" layout from Inês's email designs: green band with the logo, a small yellow label,
@@ -14,8 +14,8 @@ const BODY = `'acumin-pro',Inter,'Helvetica Neue',Arial,sans-serif`;
 // Gmail and Outlook ignore web fonts, so the headlines, the signature and the code digits are
 // pictures drawn in Unbounded (public/img/email). The words stay as alt text if pictures are off.
 const TITLES: Record<string, number> = { 'a-new-file-from-ines': 366, 'new-review': 212, 'no-student-area-yet': 371, 'your-free-pdf-is-here': 377, 'your-pack-is-ready': 334, 'your-sign-in-code': 316, 'your-lesson-page-is-ready': 473, 'ines-replied': 213, 'homework-handed-in': 388, 'a-new-question': 282, 'a-new-post': 202, 'a-new-reply': 215 };
-const LABELS: Record<string, number> = { 'reviews': 62, 'courses': 65, 'free-pdf': 66, 'group-classes': 114, 'order-confirmed': 132, 'shared-with-me': 119, 'sign-in': 54, 'student-area': 104, 'lessons': 64, 'community': 85 };
-const BUTTONS: Record<string, number> = { 'browse-the-classroom': 208, 'download-the-pdf': 182, 'go-to-my-student-area': 206, 'open-my-student-area': 206, 'open-my-files': 150, 'see-lessons-and-prices': 211, 'review-and-approve': 193, 'sign-me-in': 130, 'open-my-lesson': 165, 'open-the-lesson': 167, 'open-the-post': 153, 'see-the-page': 146 };
+const LABELS: Record<string, number> = { 'reviews': 63, 'courses': 66, 'free-pdf': 66, 'group-classes': 114, 'order-confirmed': 132, 'shared-with-me': 121, 'sign-in': 54, 'student-area': 106, 'lessons': 64, 'community': 88 };
+const BUTTONS: Record<string, number> = { 'browse-the-classroom': 213, 'download-the-pdf': 186, 'go-to-my-student-area': 211, 'open-my-student-area': 212, 'open-my-files': 154, 'see-lessons-and-prices': 217, 'review-and-approve': 198, 'sign-me-in': 132, 'open-my-lesson': 170, 'open-the-lesson': 171, 'open-the-post': 157, 'see-the-page': 150 };
 const slug = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export function layout(o: { label: string; title: string; intro: string; body: string; signoff?: boolean }) {

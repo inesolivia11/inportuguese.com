@@ -25,7 +25,7 @@ const mine = p.user_id === user.id;
   <div class="mx-auto mt-6 max-w-[760px]" data-post={p.id}>
     <article class:list={['rounded-[26px] bg-paper p-6 shadow-[0_18px_40px_-28px_rgb(26_71_52/.55)] sm:p-8', p.hidden && 'opacity-60']}>
       <div class="flex items-center gap-3">
-        <Avatar u={p} size={48} />
+        <Avatar u={{ ...p, id: p.user_id }} size={48} coloured />
         <div class="min-w-0 text-[14px]">
           <p><b class:list={[p.is_admin ? 'text-red-800' : '']}>{displayName(p)}</b>{p.is_admin ? <span class="ml-2 rounded-full bg-red-800 px-2 py-0.5 text-[11px] font-semibold text-white">Teacher</span> : null}</p>
           <p class="text-ink-muted">{ago(p.created_at)} · {topicName(p.topic)}{p.pinned ? ' · 📌 Pinned' : ''}{p.hidden ? ' · Hidden from students' : ''}</p>
@@ -35,9 +35,9 @@ const mine = p.user_id === user.id;
       <div class="mt-3 whitespace-pre-line break-words text-[16px] leading-relaxed">{p.body}</div>
       <div class="mt-5 flex flex-wrap items-center gap-4 border-t border-green-900/12 pt-4 text-[14px]">
         <button type="button" class:list={['like inline-flex items-center gap-1.5 rounded-full border-[1.5px] px-4 py-2 font-semibold', p.liked ? 'border-red-600 bg-red-600 text-white' : 'border-green-900/30 hover:border-green-900']} aria-pressed={p.liked ? 'true' : 'false'}>♥ <span class="n">{p.likes}</span></button>
-        {(mine || user.is_admin) && <button type="button" class="act text-ink-muted underline" data-action="delete" data-confirm="Delete this post and its replies?">Delete</button>}
-        {user.is_admin && <button type="button" class="act text-ink-muted underline" data-action="pin">{p.pinned ? 'Unpin' : 'Pin to the top'}</button>}
-        {user.is_admin && <button type="button" class="act text-ink-muted underline" data-action="hide">{p.hidden ? 'Show to students' : 'Hide'}</button>}
+        {(mine || user.is_admin === 1) && <button type="button" class="act text-ink-muted underline" data-action="delete" data-confirm="Delete this post and its replies?">Delete</button>}
+        {user.is_admin === 1 && <button type="button" class="act text-ink-muted underline" data-action="pin">{p.pinned ? 'Unpin' : 'Pin to the top'}</button>}
+        {user.is_admin === 1 && <button type="button" class="act text-ink-muted underline" data-action="hide">{p.hidden ? 'Show to students' : 'Hide'}</button>}
       </div>
     </article>
 
@@ -45,14 +45,14 @@ const mine = p.user_id === user.id;
     <ul class="mt-3 space-y-3">
       {replies.map((r) => (
         <li class:list={['flex gap-3 rounded-[20px] p-4', r.is_admin ? 'bg-green-900 text-cream-50' : 'bg-paper', r.hidden && 'opacity-50']}>
-          <Avatar u={r} size={38} />
+          <Avatar u={{ ...r, id: r.user_id }} size={40} coloured />
           <div class="min-w-0 flex-1">
             <p class="text-[14px]"><b class:list={[r.is_admin && 'text-yellow-300']}>{displayName(r)}</b>{r.is_admin ? ' · Teacher' : ''} <span class:list={[r.is_admin ? 'text-cream-50/70' : 'text-ink-muted']}>· {ago(r.created_at)}</span></p>
             <p class="mt-1 whitespace-pre-line break-words text-[15px]">{r.body}</p>
-            {(r.user_id === user.id || user.is_admin) && (
+            {(r.user_id === user.id || user.is_admin === 1) && (
               <p class="mt-1.5 flex gap-4 text-[13px]">
                 <button type="button" class="act underline opacity-70" data-action="delete_reply" data-reply={r.id} data-confirm="Delete this reply?">Delete</button>
-                {user.is_admin && <button type="button" class="act underline opacity-70" data-action="hide_reply" data-reply={r.id}>{r.hidden ? 'Show' : 'Hide'}</button>}
+                {user.is_admin === 1 && <button type="button" class="act underline opacity-70" data-action="hide_reply" data-reply={r.id}>{r.hidden ? 'Show' : 'Hide'}</button>}
               </p>
             )}
           </div>
@@ -60,7 +60,7 @@ const mine = p.user_id === user.id;
       ))}
     </ul>
     <form class="reply mt-5 flex gap-3">
-      <Avatar u={user} size={38} class="mt-1" />
+      <Avatar u={user} size={40} coloured class="mt-1" />
       <div class="min-w-0 flex-1">
         <label for="rp" class="sr-only">Write a reply</label>
         <textarea id="rp" required maxlength="3000" rows="3" placeholder="Write a reply…" class="w-full rounded-[20px] border-[1.5px] border-green-900 bg-paper p-4 text-[16px]"></textarea>

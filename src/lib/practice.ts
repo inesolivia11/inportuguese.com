@@ -3,7 +3,7 @@ import { E, type User } from './server';
 import { unzipSync, strFromU8 } from 'fflate';
 
 export type Deck = { id: number; slug: string; title: string; subtitle: string | null; level: string | null; product_slug: string | null; owner_user_id: number | null; published: number; position: number };
-export type Card = { id: number; deck_id: number; pt: string; en: string; example: string | null; audio_file_id: number | null; position: number };
+export type Card = { id: number; deck_id: number; pt: string; en: string; example: string | null; example_en: string | null; note: string | null; audio_file_id: number | null; position: number };
 export type Due = Card & { due_at: number | null; interval_days: number | null; ease: number | null; reps: number | null };
 
 const DAY = 86400;
@@ -44,13 +44,13 @@ export async function canPractise(user: User, d: Deck) {
   return !!(await E.DB.prepare('SELECT 1 FROM owned WHERE user_id = ? AND product_slug = ? LIMIT 1').bind(user.id, d.product_slug).first());
 }
 export async function cardsOf(deckId: number) {
-  return (await E.DB.prepare('SELECT id, deck_id, pt, en, example, audio_file_id, position FROM cards WHERE deck_id = ? ORDER BY position, id').bind(deckId).all<Card>()).results;
+  return (await E.DB.prepare('SELECT id, deck_id, pt, en, example, example_en, note, audio_file_id, position FROM cards WHERE deck_id = ? ORDER BY position, id').bind(deckId).all<Card>()).results;
 }
 /** Today's session: due cards first (oldest first), then new cards up to today's limit. */
 export async function session(user: User, deckId: number, all = false) {
   const t = nowS();
   const due = (await E.DB.prepare(
-    `SELECT c.id, c.deck_id, c.pt, c.en, c.example, c.audio_file_id, c.position, r.due_at, r.interval_days, r.ease, r.reps
+    `SELECT c.id, c.deck_id, c.pt, c.en, c.example, c.example_en, c.note, c.audio_file_id, c.position, r.due_at, r.interval_days, r.ease, r.reps
      FROM cards c JOIN card_reviews r ON r.card_id = c.id AND r.user_id = ? WHERE c.deck_id = ? ${all ? '' : 'AND r.due_at <= ?'} ORDER BY r.due_at LIMIT 200`
   ).bind(...(all ? [user.id, deckId] : [user.id, deckId, t])).all<Due>()).results;
   const startOfDay = t - (t % DAY);
@@ -59,7 +59,7 @@ export async function session(user: User, deckId: number, all = false) {
      WHERE l.user_id = ? AND c.deck_id = ? AND l.at >= ? AND l.card_id NOT IN (SELECT card_id FROM review_log WHERE user_id = ? AND at < ?)`
   ).bind(user.id, deckId, startOfDay, user.id, startOfDay).first<{ n: number }>())?.n ?? 0;
   const fresh = (await E.DB.prepare(
-    `SELECT c.id, c.deck_id, c.pt, c.en, c.example, c.audio_file_id, c.position, NULL AS due_at, NULL AS interval_days, NULL AS ease, NULL AS reps
+    `SELECT c.id, c.deck_id, c.pt, c.en, c.example, c.example_en, c.note, c.audio_file_id, c.position, NULL AS due_at, NULL AS interval_days, NULL AS ease, NULL AS reps
      FROM cards c WHERE c.deck_id = ? AND c.id NOT IN (SELECT card_id FROM card_reviews WHERE user_id = ?) ORDER BY c.position, c.id LIMIT ?`
   ).bind(deckId, user.id, all ? 500 : Math.max(0, NEW_PER_DAY - newToday)).all<Due>()).results;
   return [...due, ...fresh];
@@ -82,6 +82,19 @@ export function schedule(prev: { interval_days: number; ease: number; reps: numb
   return { interval_days: Math.round(iv * 100) / 100, ease: Math.round(ease * 100) / 100, reps, lapses, wait };
 }
 /** "10 min", "1 day", "3 days", "2 mo" for the buttons */
+/** Cards that come back between now and the end of tomorrow (UTC days, like the streak). */
+export async function dueSoon(userId: number) {
+  const t = nowS(), until = (Math.floor(t / DAY) + 2) * DAY;
+  const n = (await E.DB.prepare('SELECT COUNT(*) AS n FROM card_reviews WHERE user_id = ? AND due_at > ? AND due_at <= ?').bind(userId, t, until).first<{ n: number }>())?.n ?? 0;
+  return { n, until };
+}
+/** A card as the review screen needs it. */
+export const toSessionCard = (c: Due, deck: string) => ({
+  id: c.id, pt: c.pt, en: c.en, ex: c.example ?? '', exEn: c.example_en ?? '', note: c.note ?? '', deck,
+  audio: c.audio_file_id ? `/api/files/${c.audio_file_id}?view` : '',
+  st: c.reps == null ? null : { interval_days: c.interval_days ?? 0, ease: c.ease ?? 2.5, reps: c.reps, lapses: 0 },
+  dueAt: c.due_at,
+});
 export function waitLabel(sec: number) {
   if (sec < 3600) return `${Math.max(1, Math.round(sec / 60))} min`;
   if (sec < DAY) return `${Math.round(sec / 3600)} h`;
@@ -142,8 +155,9 @@ export const rankOf = (points: number) => {
 };
 
 // ---- Imports for Inês: pasted rows, CSV or an Excel sheet --------------------------------------------------
-export type Row = { pt: string; en: string; example: string };
-/** Rows from pasted text or CSV: Portuguese, English, optional example. Tab, ; or , separated. A header row is skipped. */
+export type Row = { pt: string; en: string; example: string; example_en: string; note: string };
+/** Rows from pasted text or CSV. Columns: Portuguese, English, then optional Example, Example translation, Note
+ *  ("How locals use it"). With a header row the columns can come in any order. Tab, ; or , separated. */
 export function parseRows(text: string): Row[] {
   const lines = text.replace(/\r/g, '').split('\n').filter((l) => l.trim());
   const split = (l: string) => {
@@ -158,10 +172,24 @@ export function parseRows(text: string): Row[] {
 function toRows(table: string[][]): Row[] {
   const clean = (v: string | undefined) => (v ?? '').trim().replace(/^"|"$/g, '').slice(0, 500);
   let rows = table.map((r) => r.map(clean)).filter((r) => r.some(Boolean));
-  if (rows.length && /^(pt|portugu|frente|front|palavra|word|frase|phrase)/i.test(rows[0][0]) && /^(en|ingl|english|back|verso|tradu|meaning)/i.test(rows[0][1] ?? '')) rows = rows.slice(1);
+  // Default order: Portuguese, English, Example, Example translation, Note
+  let col = { pt: 0, en: 1, example: 2, example_en: 3, note: 4 };
+  const isHead = (r: string[]) => /^(pt|portugu|frente|front|palavra|word|frase|phrase|#|n\.?º?|no\.?)$|^(portugu|frente|front|palavra|frase|phrase)/i.test(r[0] ?? '') && r.slice(1).some((h) => /^(en|ingl|english|back|verso|tradu|meaning|portugu)/i.test(h));
+  if (rows.length && isHead(rows[0])) {
+    const h = rows[0].map((x) => x.toLowerCase());
+    const find = (re: RegExp, not?: RegExp) => h.findIndex((x) => re.test(x) && !(not && not.test(x)));
+    const pt = find(/portugu|frente|front|palavra|frase|phrase|^pt$|^word$/, /exemplo|example|tradu|translation/);
+    const en = find(/^en$|ingl|english|back|verso|meaning|significado|^tradu|^translation$/, /exempl|example/);
+    const ex = find(/exempl|example|sentence|frase de/, /tradu|translation|english|ingl/);
+    const exEn = find(/(exempl|example).*(tradu|translation|english|ingl)|(tradu|translation).*(exempl|example)/);
+    const note = find(/note|nota|tip|dica|local|how|uso|usage|context/);
+    if (pt >= 0 && en >= 0) col = { pt, en, example: ex, example_en: exEn, note };
+    rows = rows.slice(1);
+  }
   // a first column of numbers (1, 2, 3...) is a card number, not Portuguese
-  if (rows.length && rows.every((r) => /^\d+$/.test(r[0]))) rows = rows.map((r) => r.slice(1));
-  return rows.filter((r) => r[0] && r[1]).map((r) => ({ pt: r[0], en: r[1], example: r[2] ?? '' }));
+  if (col.pt === 0 && rows.length && rows.every((r) => /^\d+$/.test(r[0]))) rows = rows.map((r) => r.slice(1));
+  const at = (r: string[], i: number) => (i >= 0 ? r[i] ?? '' : '');
+  return rows.filter((r) => at(r, col.pt) && at(r, col.en)).map((r) => ({ pt: at(r, col.pt), en: at(r, col.en), example: at(r, col.example), example_en: at(r, col.example_en), note: at(r, col.note) }));
 }
 /** First sheet of an .xlsx file → rows. */
 export function parseXlsx(buf: Uint8Array): Row[] {
@@ -214,4 +242,13 @@ export function badgesOf(s: Awaited<ReturnType<typeof pointsOf>>, act: { best: n
     { id: 'helper', icon: '🤝', name: 'Helping hand', how: 'Reply 5 times in the community', got: s.replies >= 5 },
   ];
   return list;
+}
+
+/** An example sentence as HTML, with the card's phrase highlighted: *between stars*, or found in the sentence. */
+export function markExample(ex: string, pt: string) {
+  const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  if (/\*[^*]+\*/.test(ex)) return esc(ex).replace(/\*([^*]+)\*/g, '<mark>$1</mark>');
+  const key = pt.trim().replace(/[.!?…]+$/, '');
+  const i = key.length > 1 ? ex.toLowerCase().indexOf(key.toLowerCase()) : -1;
+  return i < 0 ? esc(ex) : `${esc(ex.slice(0, i))}<mark>${esc(ex.slice(i, i + key.length))}</mark>${esc(ex.slice(i + key.length))}`;
 }

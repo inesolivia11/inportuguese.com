@@ -1,15 +1,18 @@
 ---
-// A student's profile picture, or their initial on a coloured circle. Inês shows her own photo.
-interface Props { u: { id: number; name: string | null; email: string; is_admin?: number; avatar_key?: string | null }; size?: number; class?: string }
-const { u, size = 36, class: cls = '' } = Astro.props;
+// Profile picture (Inês's "Profile pictures" design): the photo if there is one, otherwise the first letter.
+// Your own avatar is yellow; where several people appear (community, questions), each person gets their
+// own colour from the palette, always the same one for the same person.
+import { avatarColour } from '../lib/avatar';
+interface Props { u: { id: number; name: string | null; email: string; is_admin?: number; avatar_key?: string | null }; size?: number; coloured?: boolean; class?: string }
+const { u, size = 40, coloured = false, class: cls = '' } = Astro.props;
 const label = (u.name || u.email.split('@')[0]).trim();
 const initial = label.charAt(0).toUpperCase() || '?';
-const tones = ['#1A4734', '#6D874B', '#C1272D', '#7EA357', '#9C2A2F', '#2F5E48'];
-const bg = tones[u.id % tones.length];
-const src = u.avatar_key ? `/api/avatar/${u.id}?v=${encodeURIComponent(u.avatar_key.slice(-8))}` : u.is_admin ? '/img/ines-avatar.jpg' : '';
+// The small 128 px file for small spots, the 512 px one for the Account page.
+const src = u.avatar_key ? `/api/avatar/${u.id}?v=${encodeURIComponent(u.avatar_key.slice(-12))}${size * 2 <= 128 ? '&s=128' : ''}` : u.is_admin ? '/img/ines-avatar.jpg' : '';
+const c = coloured ? avatarColour(u.id) : { bg: '#f7e89c', fg: '#1a4734' };
 ---
 {src ? (
-  <img src={src} alt="" width={size} height={size} loading="lazy" class:list={['shrink-0 rounded-full object-cover', cls]} style={`width:${size}px;height:${size}px`} />
+  <span class:list={['sa-av photo', cls]} style={`width:${size}px;height:${size}px`} aria-hidden="true"><img src={src} alt="" width={size} height={size} loading="lazy" /></span>
 ) : (
-  <span class:list={['grid shrink-0 place-items-center rounded-full font-semibold text-white', cls]} style={`width:${size}px;height:${size}px;background:${bg};font-size:${Math.round(size * 0.42)}px`} aria-hidden="true">{initial}</span>
+  <span class:list={['sa-av', cls]} style={`width:${size}px;height:${size}px;background:${c.bg};color:${c.fg};font-size:${Math.round(size * 0.4)}px`} aria-hidden="true">{initial}</span>
 )}

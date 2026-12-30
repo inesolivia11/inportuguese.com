@@ -13,7 +13,7 @@ export const GET: APIRoute = async ({ request, params }) => {
   // A download that can't start sends the student back to the page they were on, with a retry message.
   const back = () => {
     const ref = request.headers.get('referer');
-    let path = '/student/purchases/';
+    let path = '/student/library/';
     try { const r = new URL(ref ?? ''); if (r.origin === url.origin && r.pathname.startsWith('/student/')) path = r.pathname; } catch {}
     return Response.redirect(new URL(`${path}?failed=${encodeURIComponent(params.id ?? '')}`, url), 303);
   };

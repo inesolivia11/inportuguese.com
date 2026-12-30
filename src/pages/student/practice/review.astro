@@ -1,0 +1,17 @@
+---
+// Today's review: every due card and today's new cards from all the student's decks, in one session.
+import ReviewSession, { type SessionCard } from '../../../components/ReviewSession.astro';
+import { currentUser } from '../../../lib/server';
+import { decksFor, session, activity, NEW_PER_DAY, dueSoon, toSessionCard } from '../../../lib/practice';
+export const prerender = false;
+const user = await currentUser(Astro.request);
+if (!user) return Astro.redirect('/sign-in/?next=/student/practice/review/');
+const decks = (await decksFor(user)).filter((d) => d.due > 0 || Math.min(NEW_PER_DAY, d.total - d.seen) > 0);
+const lists = await Promise.all(decks.map((d) => session(user, d.id).then((cs) => cs.map((c) => toSessionCard(c, d.title)))));
+// Due cards first (oldest first), then the new ones, deck by deck.
+const due = lists.flatMap((l) => l.filter((c) => c.st)).sort((a, b) => (a.dueAt ?? 0) - (b.dueAt ?? 0));
+const fresh = lists.flatMap((l) => l.filter((c) => !c.st));
+const cards: SessionCard[] = [...due, ...fresh].slice(0, 300).map(({ dueAt, ...c }) => c);
+const [act, soon] = await Promise.all([activity(user.id), dueSoon(user.id)]);
+---
+<ReviewSession title="Today’s review" cards={cards} back="/student/practice/" decks={new Set(cards.map((c) => c.deck)).size} streak={act.streak} practisedToday={act.today} dueSoon={soon.n} endOfTomorrow={soon.until} />

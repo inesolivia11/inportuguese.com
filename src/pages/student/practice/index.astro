@@ -1,94 +1,163 @@
 ---
-// Practice: flashcard decks with spaced repetition (like Anki), "My phrases" saved from lessons, and the streak.
+// Practice, from Inês's "Practice · mockup v6": today's review on a green card, your flashcards as tiles
+// (rows on phones), this week's days and the streak, and the help card.
 import Student from '../../../layouts/Student.astro';
-import { currentUser } from '../../../lib/server';
+import Ic from '../../../components/Ic.astro';
+import HelpCard from '../../../components/HelpCard.astro';
+import { E, currentUser } from '../../../lib/server';
 import { decksFor, lockedDecks, activity, myPhrasesDeck, NEW_PER_DAY } from '../../../lib/practice';
 export const prerender = false;
 const user = await currentUser(Astro.request);
 if (!user) return Astro.redirect('/sign-in/?next=/student/practice/');
 await myPhrasesDeck(user);
-const [decks, locked, act] = await Promise.all([decksFor(user), lockedDecks(user), activity(user.id)]);
-const shared = decks.filter((d) => !d.owner_user_id), mine = decks.find((d) => d.owner_user_id === user.id)!;
+const [all, locked, act] = await Promise.all([decksFor(user), lockedDecks(user), activity(user.id)]);
+// "My phrases" only shows once something is saved in it.
+const decks = all.filter((d) => !d.owner_user_id || d.total > 0);
+const ids = decks.map((d) => d.id);
+const monday = (() => { const t = Math.floor(Date.now() / 1000); const day = Math.floor(t / 86400); return (day - ((new Date().getUTCDay() + 6) % 7)) * 86400; })();
+const [tops, packs, week] = await Promise.all([
+  ids.length ? E.DB.prepare(`SELECT deck_id, pt FROM (SELECT deck_id, pt, ROW_NUMBER() OVER (PARTITION BY deck_id ORDER BY position, id) AS n FROM cards WHERE deck_id IN (${ids.map(() => '?').join(',')})) WHERE n = 1`).bind(...ids).all<{ deck_id: number; pt: string }>().then((r) => r.results) : [],
+  E.DB.prepare('SELECT slug, title FROM products').all<{ slug: string; title: string }>().then((r) => r.results),
+  E.DB.prepare('SELECT COUNT(*) AS n FROM review_log WHERE user_id = ? AND at >= ?').bind(user.id, monday).first<{ n: number }>().then((r) => r?.n ?? 0),
+]);
+const top = (id: number) => tops.find((t) => t.deck_id === id)?.pt ?? '';
+const packTitle = (slug: string | null) => (slug ? packs.find((p) => p.slug === slug)?.title ?? '' : '');
+const newOf = (d: (typeof decks)[number]) => Math.max(0, Math.min(NEW_PER_DAY, d.total - d.seen));
 const dueAll = decks.reduce((a, d) => a + d.due, 0);
-const learned = decks.reduce((a, d) => a + d.seen, 0), mastered = decks.reduce((a, d) => a + d.mastered, 0);
-const newOf = (d: (typeof decks)[number]) => Math.min(NEW_PER_DAY, d.total - d.seen);
-const first = [...decks].sort((a, b) => b.due - a.due || newOf(b) - newOf(a)).find((d) => d.due > 0 || newOf(d) > 0);
-const dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const newAll = decks.reduce((a, d) => a + newOf(d), 0);
+const today = dueAll + newAll;
+const busy = decks.filter((d) => d.due + newOf(d) > 0);
+const lead = [...busy].sort((a, b) => b.due - a.due || newOf(b) - newOf(a))[0];
+const mins = Math.max(1, Math.round((today * 25) / 60));
+const from = (d: (typeof decks)[number]) => (d.owner_user_id ? 'Saved from your lessons' : [packTitle(d.product_slug) || d.subtitle || 'Free', d.level].filter(Boolean).join(' · '));
+const weekLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const todayIdx = (new Date().getUTCDay() + 6) % 7;
+const parts = [dueAll ? `${dueAll} to review` : '', newAll ? `${newAll} new` : ''].filter(Boolean).join(' and ');
 ---
 <Student title="Practice" tab="Practice" user={user}>
-  <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-    <section class="pr-hero relative flex flex-col justify-center overflow-hidden rounded-[28px] bg-green-900 p-6 text-cream-50 sm:p-8">
-      <div class="relative z-10">
-        <p class="kicker text-yellow-300">Today</p>
-        <h2 class="h-display mt-2 text-[26px] text-yellow-300 sm:text-[34px]">{dueAll > 0 ? `${dueAll} ${dueAll === 1 ? 'card' : 'cards'} to review` : first ? 'New cards waiting' : decks.some((d) => d.total) ? 'All done for today' : 'Your practice space'}</h2>
-        <p class="mt-2 max-w-[520px] text-[16px] text-cream-50/85">{decks.some((d) => d.total) ? 'Each card comes back right before you forget it. A few minutes a day is all it takes.' : 'Flashcards come with your packs and courses. Save phrases from any lesson and they appear here too.'}</p>
-        {first && <a href={`/student/practice/${first.slug}/`} class="btn btn-yellow mt-6">{dueAll > 0 ? 'Start reviewing' : `Learn ${newOf(first)} new cards`} →</a>}
-      </div>
-    </section>
-    <aside class="rounded-[28px] bg-paper p-6 shadow-[0_14px_32px_-24px_rgb(26_71_52/.45)]">
-      <div class="flex items-end justify-between gap-3">
-        <div><p class="kicker text-[11px] text-ink-muted">Streak</p><p class="mt-1 font-display text-[40px] leading-none">{act.streak}<span class="ml-2 text-[16px]">{act.streak === 1 ? 'day' : 'days'}</span></p></div>
-        <p class="pb-1 text-right text-[13px] text-ink-muted">Best: {act.best} {act.best === 1 ? 'day' : 'days'}{!act.today && act.streak > 0 && <span class="block font-semibold text-red-600">Practise today to keep it</span>}</p>
-      </div>
-      <div class="mt-4 grid grid-cols-7 gap-1.5" aria-label="Last 4 weeks">
-        {act.last28.map((on, i) => <span class:list={['aspect-square rounded-[6px]', on ? 'bg-sage-600' : 'bg-green-900/10', i === 27 && 'ring-2 ring-green-900 ring-offset-1']} title={on ? 'Practised' : ''}></span>)}
-      </div>
-      <div class="mt-1.5 grid grid-cols-7 gap-1.5 text-center text-[11px] text-ink-muted">{Array.from({ length: 7 }, (_, i) => <span>{dayLetters[(todayIdx + 1 + i) % 7]}</span>)}</div>
-      <dl class="mt-5 grid grid-cols-2 gap-3 border-t border-green-900/12 pt-4 text-[14px]">
-        <div><dt class="text-ink-muted">Words learned</dt><dd class="font-display text-[22px]">{learned}</dd></div>
-        <div><dt class="text-ink-muted">Mastered</dt><dd class="font-display text-[22px]">{mastered}</dd></div>
-      </dl>
+  <div class="cols">
+    <div class="main">
+      <section class="card-green pr-hero">
+        <div class="min-w-0">
+          <span class="kick inline-flex items-center gap-2 text-yellow-300"><Ic n="flash" /> Today · Flashcards</span>
+          {today > 0 ? (
+            <>
+              <div class="pr-hero-title">{today} {today === 1 ? 'card' : 'cards'} {dueAll ? 'to review' : 'to learn'}</div>
+              <p>{parts.charAt(0).toUpperCase() + parts.slice(1)}, from {busy.length} {busy.length === 1 ? 'deck' : 'decks'}. About {mins} {mins === 1 ? 'minute' : 'minutes'}.</p>
+              <a href="/student/practice/review/" class="b b-yellow">Start review <Ic n="arrow" class="arrow" /></a>
+            </>
+          ) : decks.some((d) => d.total) ? (
+            <>
+              <div class="pr-hero-title">All done for today</div>
+              <p>Every card is up to date. The next ones come back tomorrow, right before you’d forget them.</p>
+              <a href={`/student/practice/${decks.find((d) => d.total)!.slug}/?more`} class="b b-yellow">Review again anyway <Ic n="arrow" class="arrow" /></a>
+            </>
+          ) : (
+            <>
+              <div class="pr-hero-title">Your flashcards</div>
+              <p>Flashcards come with your packs and courses. Save phrases from any lesson and they appear here too.</p>
+              <a href="/classroom/" class="b b-yellow">Browse the Classroom <Ic n="arrow" class="arrow" /></a>
+            </>
+          )}
+        </div>
+        <div class="pr-stack" aria-hidden="true"><span class="c c1"></span><span class="c c2"></span><span class="c c3">{(lead && top(lead.id)) || top(decks[0]?.id ?? 0) || 'Bom dia!'}</span></div>
+      </section>
+
+      {decks.length > 0 && (
+        <section class="grid gap-4">
+          <h2 class="h2">Your flashcards</h2>
+          <div class="pr-tiles">
+            {decks.map((d) => {
+              const pct = d.total ? Math.round((d.seen / d.total) * 100) : 0;
+              const n = newOf(d);
+              return (
+                <a href={`/student/practice/${d.slug}/`} class="card-paper pr-deck">
+                  <span class="pr-mini" aria-hidden="true"><span class="c c1"></span><span class="c c2"></span><span class="c c3">{top(d.id) || d.title}</span></span>
+                  <span class="pr-tile-ic tile"><Ic n="flash" /></span>
+                  <span class="pr-name min-w-0"><b class="block text-[17px] leading-snug">{d.title}</b><span class="meta block">{from(d)}<span class="pr-count"> · {d.total} {d.total === 1 ? 'card' : 'cards'}</span></span></span>
+                  <span class="pr-prog"><span class="pbar"><i style={`width:${pct}%`}></i></span><span class="mt-1.5 block text-[13px] text-ink-muted">{d.total ? `${d.seen} of ${d.total} learned` : 'No cards yet'}</span></span>
+                  <span class="pr-chips">
+                    {d.total === 0 ? null : d.due + n === 0 ? <span class="chip chip-done"><Ic n="check" /> Done for today</span> : <>{d.due > 0 && <span class="chip chip-due">{d.due} to review</span>}{n > 0 && <span class="chip chip-new">{n} new</span>}</>}
+                  </span>
+                  <Ic n="chev" class="pr-chev chev" />
+                </a>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {locked.length > 0 && (
+        <section class="grid gap-4">
+          <h2 class="h2-sm">More flashcards</h2>
+          <ul class="grid gap-3 sm:grid-cols-2">
+            {locked.map((d) => (
+              <li><a href={`/classroom/${d.product_slug}/`} class="pr-locked">
+                <span class="tile"><Ic n="lock" /></span>
+                <span class="min-w-0"><b class="block text-[16px] leading-snug">{d.title}</b><span class="meta block">{d.total} cards · comes with {d.pack_title}</span></span>
+                <Ic n="chev" class="chev ml-auto" />
+              </a></li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <p class="meta !text-[14px]">How it works: after each card, tap Again, Hard, Good or Easy. Cards you know come back less often, the tricky ones sooner. Up to {NEW_PER_DAY} new cards a day per deck.</p>
+    </div>
+
+    <aside class="aside">
+      <section class="card-paper pad grid gap-[18px]">
+        <h3 class="h2-sm">This week</h3>
+        <div class="week" aria-label="This week">
+          {weekLetters.map((d, i) => { const on = i <= todayIdx && act.last28[27 - (todayIdx - i)]; return <span class:list={['d', on && 'done', i === todayIdx && 'today']}><span class="dot">{on && <Ic n="check" />}</span>{d}</span>; })}
+        </div>
+        <div class="grid gap-2.5">
+          <div class="stat"><Ic n="flame" />{act.streak} {act.streak === 1 ? 'day' : 'days'} in a row</div>
+          <div class="stat"><Ic n="flash" />{week} {week === 1 ? 'card' : 'cards'} reviewed this week</div>
+        </div>
+      </section>
+      <HelpCard />
     </aside>
   </div>
-
-  <h2 class="h-display mt-10 text-[24px]">Your decks</h2>
-  <ul class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-    {[...shared, mine].map((d) => {
-      const pct = d.total ? Math.round((d.seen / d.total) * 100) : 0;
-      const isMine = d.owner_user_id === user.id;
-      return (
-        <li>
-          <a href={`/student/practice/${d.slug}/`} class:list={['deck group flex h-full flex-col rounded-[24px] p-5 transition', isMine ? 'bg-yellow-300' : 'border border-green-900/20 bg-paper hover:border-green-900']}>
-            <div class="flex items-start justify-between gap-3">
-              <span class="deck-stack" aria-hidden="true"><span></span><span></span><span>{isMine ? '★' : d.level || 'PT'}</span></span>
-              {d.due > 0 ? <span class="rounded-full bg-green-900 px-2.5 py-1 text-[12px] font-bold text-yellow-300">{d.due} due</span> : newOf(d) > 0 && d.seen < d.total ? <span class="rounded-full border border-green-900 px-2.5 py-1 text-[12px] font-semibold">{newOf(d)} new</span> : d.total > 0 ? <span class="text-[13px] font-semibold">✓ Done today</span> : null}
-            </div>
-            <h3 class="h-display mt-4 break-words text-[19px]">{d.title}</h3>
-            <p class="text-[14px] text-ink-muted">{d.subtitle || (d.level ? `Level ${d.level}` : '')}</p>
-            <div class="mt-auto pt-5">
-              <div class="flex justify-between text-[13px]"><span>{d.total ? `${d.seen} of ${d.total} cards` : isMine ? 'Save phrases from your lessons' : 'No cards yet'}</span>{d.total > 0 && <span class="font-semibold">{pct}%</span>}</div>
-              <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-green-900/12"><div class="h-full rounded-full bg-green-900" style={`width:${pct}%`}></div></div>
-            </div>
-          </a>
-        </li>
-      );
-    })}
-  </ul>
-
-  {locked.length > 0 && (
-    <>
-      <h2 class="h-display mt-12 text-[22px]">More decks</h2>
-      <ul class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {locked.map((d) => (
-          <li><a href={`/classroom/${d.product_slug}/`} class="flex h-full items-center gap-4 rounded-[24px] border border-dashed border-green-900/30 p-5 hover:border-green-900">
-            <span class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-green-900/8" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
-            <span class="min-w-0"><b class="block break-words">{d.title}</b><span class="text-[13px] text-ink-muted">{d.total} cards · comes with {d.pack_title} →</span></span>
-          </a></li>
-        ))}
-      </ul>
-    </>
-  )}
-  <p class="mt-10 text-[14px] text-ink-muted">How it works: answer honestly with Again, Hard, Good or Easy. Cards you know come back less often, the tricky ones come back sooner. Up to {NEW_PER_DAY} new cards a day per deck.</p>
 </Student>
 <style>
-  .pr-hero::before { content: ""; position: absolute; right: -90px; bottom: -120px; width: 420px; height: 300px; border-radius: 50%; background: radial-gradient(closest-side, rgb(126 163 87 / .5), transparent); }
-  .pr-hero::after { content: ""; position: absolute; right: 40px; top: 28px; width: 92px; height: 120px; border-radius: 14px; border: 1.5px solid rgb(254 245 203 / .25); transform: rotate(8deg); box-shadow: -18px 8px 0 -1.5px rgb(254 245 203 / .08); }
-  @media (max-width: 639px) { .pr-hero::after { display: none; } }
-  .deck-stack { position: relative; width: 46px; height: 54px; }
-  .deck-stack span { position: absolute; inset: 0; border-radius: 10px; border: 1.5px solid var(--color-green-900); background: var(--color-cream-50); }
-  .deck-stack span:nth-child(1) { transform: rotate(-9deg) translate(-3px, 2px); opacity: .35; }
-  .deck-stack span:nth-child(2) { transform: rotate(-4deg); opacity: .6; }
-  .deck-stack span:nth-child(3) { display: grid; place-items: center; font-family: var(--font-display); font-size: 13px; background: var(--color-green-900); color: var(--color-yellow-300); }
-  .deck:hover .deck-stack span:nth-child(1) { transform: rotate(-14deg) translate(-6px, 3px); }
+  .pr-hero { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 24px; align-items: center; padding: 32px; }
+  .pr-hero-title { font-family: var(--font-display); font-weight: 300; text-transform: uppercase; font-size: 40px; line-height: 1.1; color: var(--yellow-300); margin: 10px 0 8px; overflow-wrap: anywhere; }
+  .pr-hero p { margin: 0 0 22px; color: var(--cream-25); font-size: 17px; }
+  .pr-stack { position: relative; height: 170px; }
+  .pr-stack .c { position: absolute; inset: 18px 10px; border-radius: 18px; background: var(--paper); box-shadow: 0 14px 30px -16px rgb(0 0 0 / 0.5); }
+  .pr-stack .c1 { transform: rotate(-8deg) translate(-12px, 6px); background: color-mix(in oklab, var(--leaf-500) 35%, var(--paper)); }
+  .pr-stack .c2 { transform: rotate(5deg) translate(10px, 0); background: var(--yellow-300); }
+  .pr-stack .c3 { display: grid; place-items: center; padding: 16px; text-align: center; color: var(--green-900); font-family: var(--font-display); font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
+  @media (max-width: 719px) {
+    .pr-hero { grid-template-columns: minmax(0, 1fr); padding: 24px 20px; }
+    .pr-hero-title { font-size: 26px; }
+    .pr-stack { display: none; }
+  }
+  /* Tiles on desktop, rows on phones (Inês's pick) */
+  .pr-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .pr-deck { display: grid; gap: 12px; padding: 18px; align-content: start; transition: transform 180ms var(--ease); }
+  .pr-deck:hover { transform: translateY(-3px); }
+  .pr-mini { position: relative; height: 112px; margin-bottom: 6px; }
+  .pr-mini .c { position: absolute; inset: 8px 14px; border-radius: 14px; background: var(--paper); box-shadow: 0 10px 22px -14px rgb(26 71 52 / 0.5), inset 0 0 0 1px rgb(26 71 52 / 0.06); }
+  .pr-mini .c1 { transform: rotate(-5deg); background: var(--leaf-tint); }
+  .pr-mini .c2 { transform: rotate(3deg); background: color-mix(in oklab, var(--yellow-300) 70%, var(--paper)); }
+  .pr-mini .c3 { display: grid; place-items: center; padding: 10px; text-align: center; font-family: var(--font-display); font-size: 14.5px; line-height: 1.3; overflow: hidden; overflow-wrap: anywhere; }
+  .pr-tile-ic, .pr-deck :global(.pr-chev), .pr-count { display: none; }
+  .pr-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pr-chips:empty { display: none; }
+  @media (max-width: 1023px) { .pr-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 719px) {
+    .pr-tiles { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .pr-deck { grid-template-columns: 48px minmax(0, 1fr) 16px; gap: 6px 14px; padding: 18px; align-items: center; }
+    .pr-mini { display: none; }
+    .pr-tile-ic { display: grid; grid-row: 1 / span 2; align-self: start; }
+    .pr-name { grid-column: 2; }
+    .pr-count { display: inline; }
+    .pr-prog { grid-column: 2; margin-top: 4px; }
+    .pr-chips { grid-column: 2; }
+    .pr-deck :global(.pr-chev) { display: block; grid-column: 3; grid-row: 1 / span 2; }
+  }
+  .pr-locked { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 22px; border: 1.5px dashed rgb(26 71 52 / 0.25); }
+  .pr-locked:hover { border-color: var(--green-900); }
+  .pr-locked .tile { background: rgb(26 71 52 / 0.06); width: 42px; height: 42px; border-radius: 12px; }
 </style>

@@ -1,78 +1,90 @@
 ---
+// Student area shell, from Inês's "Student app layout" (A · Top bar): the sections sit in the green bar,
+// with "Classroom ↗" and the account menu on the right; on phones and tablets they move to tabs at the bottom.
+// A section only shows once the student has something in it (1-1 lessons, a course, flashcards).
 import Base from './Base.astro';
 import Avatar from '../components/Avatar.astro';
+import Logo from '../components/Logo.astro';
+import Ic from '../components/Ic.astro';
+import '../styles/student.css';
 import { E, type User } from '../lib/server';
 export type Tab = 'Home' | 'Lessons' | 'Courses' | 'Practice' | 'Library' | 'Community' | 'Account';
-interface Props { title: string; tab?: Tab; user: User; compact?: boolean }
-const { title, tab, user, compact = false } = Astro.props;
-const [{ n: bought }, { n: fresh }, { n: lessons1 }, { n: replies }, { n: due }] = await Promise.all([
-  E.DB.prepare('SELECT COUNT(DISTINCT product_slug) AS n FROM owned WHERE user_id = ?').bind(user.id).first<{ n: number }>().then((r) => r ?? { n: 0 }),
-  E.DB.prepare('SELECT COUNT(*) AS n FROM shares WHERE user_id = ? AND downloaded_at IS NULL').bind(user.id).first<{ n: number }>().then((r) => r ?? { n: 0 }),
-  E.DB.prepare('SELECT COUNT(*) AS n FROM private_lessons WHERE user_id = ?').bind(user.id).first<{ n: number }>().then((r) => r ?? { n: 0 }),
-  E.DB.prepare('SELECT COUNT(*) AS n FROM private_lesson_messages m JOIN private_lessons l ON l.id = m.lesson_id JOIN users u ON u.id = m.user_id WHERE l.user_id = ? AND u.is_admin = 1 AND m.seen_at IS NULL').bind(user.id).first<{ n: number }>().then((r) => r ?? { n: 0 }),
-  E.DB.prepare('SELECT COUNT(*) AS n FROM card_reviews WHERE user_id = ? AND due_at <= unixepoch()').bind(user.id).first<{ n: number }>().then((r) => r ?? { n: 0 }),
+interface Props { title: string; tab?: Tab; user: User; compact?: boolean; heading?: string | false }
+const { title, tab, user, compact = false, heading } = Astro.props;
+const admin = user.is_admin === 1;
+const one = (sql: string, ...b: unknown[]) => E.DB.prepare(sql).bind(...b).first<{ n: number }>().then((r) => r?.n ?? 0);
+const [fresh, lessons1, replies, due, courses, decks] = await Promise.all([
+  one('SELECT COUNT(*) AS n FROM shares WHERE user_id = ? AND downloaded_at IS NULL', user.id),
+  one('SELECT COUNT(*) AS n FROM private_lessons WHERE user_id = ?', user.id),
+  one('SELECT COUNT(*) AS n FROM private_lesson_messages m JOIN private_lessons l ON l.id = m.lesson_id JOIN users u ON u.id = m.user_id WHERE l.user_id = ? AND u.is_admin = 1 AND m.seen_at IS NULL', user.id),
+  one('SELECT COUNT(*) AS n FROM card_reviews WHERE user_id = ? AND due_at <= unixepoch()', user.id),
+  admin ? one('SELECT COUNT(*) AS n FROM courses') : one('SELECT COUNT(*) AS n FROM courses WHERE published = 1 AND product_slug IN (SELECT product_slug FROM owned WHERE user_id = ?)', user.id),
+  admin ? one('SELECT COUNT(*) AS n FROM decks WHERE owner_user_id IS NULL OR owner_user_id = ?', user.id)
+    : one(`SELECT COUNT(*) AS n FROM decks d WHERE (d.owner_user_id = ?1 AND EXISTS (SELECT 1 FROM cards c WHERE c.deck_id = d.id))
+           OR (d.owner_user_id IS NULL AND d.published = 1 AND (d.product_slug IS NULL OR d.product_slug IN (SELECT product_slug FROM owned WHERE user_id = ?1)))`, user.id),
 ]);
-const first = (user.name || '').trim().split(/\s+/)[0];
-// "Lessons" (1-1 lesson pages) only shows for Inês's private students.
-const tabs: { label: Tab; href: string; badge?: number }[] = [
-  { label: 'Home', href: '/student/' },
-  ...(lessons1 ? [{ label: 'Lessons' as Tab, href: '/student/lessons/', badge: replies }] : []),
-  { label: 'Courses', href: '/student/courses/' },
-  { label: 'Practice', href: '/student/practice/', badge: due },
-  { label: 'Library', href: '/student/library/', badge: fresh },
-  { label: 'Community', href: '/student/community/' },
-  { label: 'Account', href: '/student/account/' },
+const tabs: { id: Tab; label: string; short: string; href: string; icon: string; dot?: boolean }[] = [
+  { id: 'Home', label: 'Home', short: 'Home', href: '/student/', icon: 'home' },
+  ...(lessons1 || tab === 'Lessons' ? [{ id: 'Lessons' as Tab, label: 'Lessons', short: 'Lessons', href: '/student/lessons/', icon: 'lessons', dot: replies > 0 }] : []),
+  ...(courses || tab === 'Courses' ? [{ id: 'Courses' as Tab, label: 'Courses', short: 'Courses', href: '/student/courses/', icon: 'courses' }] : []),
+  ...(decks || due || tab === 'Practice' ? [{ id: 'Practice' as Tab, label: 'Flashcards', short: 'Flashcards', href: '/student/practice/', icon: 'flash', dot: due > 0 }] : []),
+  { id: 'Library', label: 'Library', short: 'Library', href: '/student/library/', icon: 'library', dot: fresh > 0 },
 ];
+const h1 = heading === false || compact ? '' : heading ?? title;
 ---
-<Base title={`${title} · Student area · in.portuguese`}>
-  <section class="on-green bg-green-900 text-cream-50">
-    <div class:list={['wrap', compact ? 'pt-3 lg:pt-4' : 'pt-8 lg:pt-12']}>
-      {!compact && <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div class="flex items-center gap-4 sm:gap-5">
-          <a href="/student/account/" class="hidden rounded-full ring-2 ring-yellow-300/60 ring-offset-2 ring-offset-green-900 sm:block" aria-label="Your profile picture"><Avatar u={user} size={68} /></a>
-          <div>
-          <p class="kicker text-yellow-300">Student area</p>
-          <h1 class="h-display mt-2 text-[32px] text-yellow-300 sm:text-[44px] lg:text-[54px]">Olá{first ? `, ${first}` : ''}!</h1>
-          </div>
+<Base title={`${title} · Student area · in.portuguese`} bare>
+  <div class="sa">
+    <header class="sa-header on-green">
+      <div class="sa-wrap">
+        <a href="/student/" class="sa-logo" aria-label="in.portuguese · Student area home"><Logo /></a>
+        <nav class="sa-nav" aria-label="Student area">
+          {tabs.map((t) => (
+            <a href={t.href} aria-current={tab === t.id ? 'page' : undefined}>
+              <Ic n={t.icon} />{t.label}{t.dot && tab !== t.id && <span class="sa-dot" aria-label={t.id === 'Practice' ? `${due} due` : 'new'}></span>}
+            </a>
+          ))}
+        </nav>
+        <div class="sa-right">
+          <a href="/classroom/" class="sa-classroom">Classroom <Ic n="up" /></a>
+          <details class="sa-acct">
+            <summary aria-label={`Account menu, signed in as ${user.name || user.email}`}><Avatar u={user} size={38} /><Ic n="down" /></summary>
+            <div class="sa-menu">
+              <div class="who"><b>{user.name || 'Your account'}</b><span>{user.email}</span></div>
+              <a href="/student/account/"><Ic n="user" />Account and profile picture</a>
+              <a href="/student/community/"><Ic n="community" />Community</a>
+              <a href="/classroom/"><Ic n="up" />Classroom</a>
+              <a href="/student/review/"><Ic n="star" />Write a review</a>
+              {admin && <a href="/admin/"><Ic n="back" />Back to dashboard</a>}
+              <form method="post" action="/api/auth/sign-out"><button><Ic n="logout" />Sign out</button></form>
+            </div>
+          </details>
         </div>
-        <form method="post" action="/api/auth/sign-out" class="hidden pb-2 text-[15px] lg:block">
-          Signed in as {user.email} · <button class="font-semibold underline underline-offset-4 hover:text-yellow-300">Sign out</button>
-        </form>
-      </div>}
-      <!-- Desktop: folder tabs sitting on the cream page -->
-      <nav class:list={[compact ? 'mt-0' : 'mt-8', 'hidden gap-1 lg:flex']} aria-label="Student area">
+      </div>
+    </header>
+    <main class="sa-page">
+      <div class="sa-wrap">
+        {h1 && <h1 class="h1">{h1}</h1>}
+        <slot />
+      </div>
+    </main>
+    <div class="sa-tabs-wrap">
+      <nav class="sa-tabs" aria-label="Student area">
         {tabs.map((t) => (
-          <a href={t.href} aria-current={tab === t.label ? 'page' : undefined}
-            class:list={['flex items-center gap-2 rounded-t-[22px] px-6 py-3.5 text-[16px] font-semibold', tab === t.label ? 'bg-cream-50 text-green-900' : 'text-cream-50 hover:text-yellow-300']}>
-            {t.label}
-            {t.badge ? <span class:list={['rounded-full px-2 py-0.5 text-[12px] font-bold', t.label === 'Practice' ? 'bg-yellow-300 text-green-900' : 'bg-red-600 text-white']}>{t.badge} {t.label === 'Practice' ? 'due' : 'new'}</span> : null}
-          </a>
+          <a href={t.href} aria-current={tab === t.id ? 'page' : undefined}><Ic n={t.icon} />{t.short}{t.dot && tab !== t.id && <span class="sa-dot" aria-hidden="true"></span>}</a>
         ))}
       </nav>
-      <div class:list={[compact ? 'h-2' : 'h-6', 'lg:hidden']}></div>
     </div>
-  </section>
-  <!-- Mobile: pills that scroll sideways -->
-  <nav class="student-pills -mb-2 flex gap-2 overflow-x-auto px-5 pb-2 pt-5 lg:hidden" aria-label="Student area">
-    {tabs.map((t) => (
-      <a href={t.href} aria-current={tab === t.label ? 'page' : undefined}
-        class:list={['flex shrink-0 items-center gap-2 rounded-full border-[1.5px] px-4 py-2.5 text-[15px] font-semibold', tab === t.label ? 'border-green-900 bg-green-900 text-yellow-300' : 'border-green-900/40']}>
-        {t.label}{t.badge ? <span class:list={['grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[12px] font-bold', t.label === 'Practice' ? 'bg-yellow-300 text-green-900' : 'bg-red-600 text-white']}>{t.badge}</span> : null}
-      </a>
-    ))}
-  </nav>
-  <section class:list={['pb-16 lg:pb-24', compact ? 'pt-6 lg:pt-8' : 'pt-8 lg:pt-12']}>
-    <div class="wrap"><slot /></div>
-  </section>
-  <div class="toast pointer-events-none fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 translate-y-24 items-center gap-2 rounded-full bg-green-900 px-5 py-3 text-[15px] font-medium text-cream-50 opacity-0 transition-all duration-200" role="status" aria-live="polite">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-    <span>Download started</span>
+    <div class="toast pointer-events-none fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 translate-y-24 items-center gap-2 rounded-full bg-green-900 px-5 py-3 text-[15px] font-medium text-cream-50 opacity-0 transition-all duration-200 lg:bottom-5" role="status" aria-live="polite">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+      <span>Download started</span>
+    </div>
   </div>
 </Base>
 <script>
-  // Keep the active pill visible on phones
-  const cur = document.querySelector<HTMLElement>('.student-pills [aria-current="page"]');
-  if (cur) { const nav = cur.parentElement!; nav.scrollLeft = cur.offsetLeft - 20; }
+  // Account menu: close on outside click or Escape.
+  const acct = document.querySelector<HTMLDetailsElement>('.sa-acct');
+  document.addEventListener('click', (e) => { if (acct?.open && !acct.contains(e.target as Node)) acct.open = false; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && acct?.open) { acct.open = false; acct.querySelector('summary')?.focus(); } });
   // "Download started" toast and instant "New" badge removal (the server also records the download).
   const toast = document.querySelector<HTMLElement>('.toast')!;
   let t = 0;

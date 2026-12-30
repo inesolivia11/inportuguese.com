@@ -1,8 +1,10 @@
 ---
-// One deck: Study (spaced repetition, like Anki), Test (multiple choice, like Quizlet) and All cards.
+// One deck: the review screen (spaced repetition, like Anki), Test (multiple choice, like Quizlet) and All cards.
 import Student from '../../../layouts/Student.astro';
+import ReviewSession from '../../../components/ReviewSession.astro';
+import Ic from '../../../components/Ic.astro';
 import { currentUser } from '../../../lib/server';
-import { getDeck, canPractise, session, cardsOf, NEW_PER_DAY } from '../../../lib/practice';
+import { getDeck, canPractise, session, cardsOf, activity, dueSoon, toSessionCard, markExample } from '../../../lib/practice';
 export const prerender = false;
 const slug = String(Astro.params.deck);
 const user = await currentUser(Astro.request);
@@ -14,68 +16,35 @@ const extra = Astro.url.searchParams.has('more');
 const [queue, all] = await Promise.all([session(user, deck.id, extra), cardsOf(deck.id)]);
 const mine = deck.owner_user_id === user.id;
 const pack = (c: { id: number; pt: string; en: string; example: string | null; audio_file_id: number | null }) => ({ id: c.id, pt: c.pt, en: c.en, ex: c.example ?? '', audio: c.audio_file_id ? `/api/files/${c.audio_file_id}?view` : '' });
-const data = {
-  deck: deck.slug, mine,
-  queue: queue.map((c) => ({ ...pack(c), st: c.reps == null ? null : { interval_days: c.interval_days, ease: c.ease, reps: c.reps, lapses: 0 } })),
-  all: all.map(pack),
-};
-const fresh = queue.filter((c) => c.reps == null).length, due = queue.length - fresh;
-const modes = [['study', 'Study'], ['test', 'Test'], ['cards', `All cards · ${all.length}`]] as const;
+const data = { deck: deck.slug, mine, all: all.map(pack) };
+const study = mode === 'study' ? queue.map((c) => { const { dueAt, ...x } = toSessionCard(c, deck.title); return x; }) : [];
+const [act, soon] = mode === 'study' ? await Promise.all([activity(user.id), dueSoon(user.id)]) : [null, null];
+const modes = [['cards', `All cards · ${all.length}`], ['test', 'Test']] as const;
 ---
+{mode === 'study' ? (
+  <ReviewSession title={deck.title} cards={study} back="/student/practice/" decks={1} streak={act!.streak} practisedToday={act!.today} dueSoon={soon!.n} endOfTomorrow={soon!.until} deckSlug={deck.slug} total={all.length} />
+) : (
 <Student title={deck.title} tab="Practice" user={user} compact>
-  <a href="/student/practice/" class="inline-flex items-center gap-1.5 text-[15px] font-semibold underline underline-offset-4">← Practice</a>
+  <a href="/student/practice/" class="lnk inline-flex items-center gap-1.5"><Ic n="back" /> Practice</a>
   <div class="mt-4 flex flex-wrap items-end justify-between gap-4">
     <div class="min-w-0">
-      <p class="kicker text-ink-muted">{deck.level ? `Level ${deck.level} · ` : ''}{all.length} {all.length === 1 ? 'card' : 'cards'}</p>
-      <h1 class="h-display mt-1 break-words text-[28px] lg:text-[36px]">{deck.title}</h1>
+      <p class="kick text-ink-muted">{deck.level ? `Level ${deck.level} · ` : ''}{all.length} {all.length === 1 ? 'card' : 'cards'}</p>
+      <h1 class="h1 !mb-0 !mt-1">{deck.title}</h1>
     </div>
-    <nav class="seg flex rounded-full bg-paper p-1 shadow-[0_8px_20px_-16px_rgb(26_71_52/.6)]" aria-label="Mode">
-      {modes.map(([k, label]) => <a href={k === 'study' ? '?' : `?mode=${k}`} aria-current={mode === k ? 'page' : undefined} class:list={['whitespace-nowrap rounded-full px-4 py-2 text-[14px] font-semibold', mode === k ? 'bg-green-900 text-yellow-300' : 'hover:bg-green-900/8']}>{label}</a>)}
-    </nav>
+    <div class="flex flex-wrap items-center gap-2">
+      <nav class="seg flex rounded-full bg-paper p-1 shadow-[0_8px_20px_-16px_rgb(26_71_52/.6)]" aria-label="Mode">
+        {modes.map(([k, label]) => <a href={`?mode=${k}`} aria-current={mode === k ? 'page' : undefined} class:list={['whitespace-nowrap rounded-full px-4 py-2 text-[14px] font-semibold', mode === k ? 'bg-green-900 text-yellow-300' : 'hover:bg-green-900/8']}>{label}</a>)}
+      </nav>
+      {all.length > 0 && <a href={`/student/practice/${deck.slug}/`} class="b b-primary b-sm">Review <Ic n="arrow" class="arrow" /></a>}
+    </div>
   </div>
 
   {all.length === 0 ? (
     <div class="mt-8 grid place-items-center rounded-[var(--radius-card)] border border-dashed border-green-900/30 px-6 py-16 text-center">
-      <h2 class="h-display text-[22px]">{mine ? 'No phrases yet' : 'No cards yet'}</h2>
-      <p class="mt-2 max-w-[400px] text-[15px] text-ink-muted">{mine ? 'In any course lesson, open the Phrases tab and tap "Save to Practice". They appear here, ready to learn.' : 'Cards for this deck are on their way.'}</p>
-      {mine && <a href="/student/courses/" class="btn btn-green mt-6">Go to my courses</a>}
+      <h2 class="h2-sm">{mine ? 'No phrases yet' : 'No cards yet'}</h2>
+      <p class="meta mt-2 max-w-[400px]">{mine ? 'In any course lesson, open the Phrases tab and tap "Save to Practice". They appear here, ready to learn.' : 'Cards for this deck are on their way.'}</p>
+      {mine && <a href="/student/courses/" class="b b-primary mt-6">Go to my courses</a>}
     </div>
-  ) : mode === 'study' ? (
-    <section id="study" class="mx-auto mt-8 max-w-[640px]">
-      <div class="flex items-center justify-between gap-3 text-[14px]">
-        <span class="sess-count"><b class="left">{queue.length}</b> left · {due} to review · {fresh} new</span>
-        <label class="flex cursor-pointer items-center gap-2"><input type="checkbox" class="rev h-4 w-4 accent-[#1A4734]" />English first</label>
-      </div>
-      <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-green-900/12"><div class="bar h-full w-0 rounded-full bg-sage-600 transition-all"></div></div>
-
-      <div class="stage mt-6" hidden={queue.length === 0}>
-        <button type="button" class="flip-card" aria-label="Show the answer">
-          <span class="face front"><span class="kick">Portuguese</span><span class="q"></span><span class="hint">Tap or press space to turn</span></span>
-          <span class="face back"><span class="qq"></span><span class="kick">English</span><span class="a"></span><span class="ex"></span></span>
-        </button>
-        <div class="mt-4 flex items-center justify-center gap-3">
-          <button type="button" class="listen btn border-[1.5px] border-green-900 !min-h-[44px] gap-2 !px-5 text-[15px]" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>Listen</button>
-          <button type="button" class="show btn btn-green !min-h-[48px] !px-8">Show answer</button>
-        </div>
-        <div class="rates mt-4 grid grid-cols-4 gap-2" hidden>
-          {[[1, 'Again', 'r1'], [2, 'Hard', 'r2'], [3, 'Good', 'r3'], [4, 'Easy', 'r4']].map(([n, l, c]) => (
-            <button type="button" data-r={n} class:list={['rate', c]}><b>{l}</b><span class="when"></span></button>
-          ))}
-        </div>
-        <p class="mt-4 hidden text-center text-[12px] text-ink-muted lg:block">Keys: space to turn · 1 2 3 4 to answer · L to listen</p>
-      </div>
-
-      <div class="done mt-8 rounded-[28px] bg-green-900 p-8 text-center text-cream-50" hidden={queue.length > 0}>
-        <p class="text-[40px]" aria-hidden="true">🎉</p>
-        <h2 class="h-display mt-2 text-[26px] text-yellow-300">All done for now</h2>
-        <p class="done-msg mx-auto mt-2 max-w-[420px] text-cream-50/85">{queue.length === 0 ? 'Nothing is due in this deck. Come back tomorrow, or keep going if you like.' : ''}</p>
-        <div class="mt-6 flex flex-wrap justify-center gap-3">
-          <a href="/student/practice/" class="btn btn-yellow">Back to Practice</a>
-          {all.length >= 4 && <a href="?mode=test" class="btn border-[1.5px] border-cream-50/40 text-cream-50">Test yourself</a>}
-          <a href="?more" class="btn border-[1.5px] border-cream-50/40 text-cream-50">Review all again</a>
-        </div>
-      </div>
-    </section>
   ) : mode === 'test' ? (
     <section id="test" class="mx-auto mt-8 max-w-[640px]">
       {all.length < 4 ? <p class="rounded-[20px] bg-paper p-6 text-center">A test needs at least 4 cards. This deck has {all.length}.</p> : (
@@ -104,7 +73,7 @@ const modes = [['study', 'Study'], ['test', 'Test'], ['cards', `All cards · ${a
         {all.map((c, i) => (
           <li class="card-row flex items-start gap-4 rounded-[20px] bg-paper p-4 shadow-[0_10px_24px_-20px_rgb(26_71_52/.5)]" data-id={c.id}>
             <span class="mt-0.5 w-7 shrink-0 text-right text-[13px] text-ink-muted">{i + 1}</span>
-            <span class="min-w-0 flex-1"><b class="block break-words font-display text-[16px] font-normal">{c.pt}</b><span class="block break-words text-[15px]">{c.en}</span>{c.example && <span class="mt-1 block break-words text-[13px] italic text-ink-muted">{c.example}</span>}</span>
+            <span class="min-w-0 flex-1"><b class="block break-words font-display text-[16px] font-normal">{c.pt}</b><span class="block break-words text-[15px]">{c.en}</span>{c.example && <span class="mt-1.5 block break-words text-[14px]" set:html={markExample(c.example, c.pt)} />}{c.example_en && <span class="block break-words text-[13.5px] text-ink-muted">{c.example_en}</span>}{c.note && <span class="mt-2 block rounded-[14px] bg-[#e5ecd6] px-3 py-2 text-[13.5px]"><b class="block text-[11px] uppercase tracking-[.12em] text-sage-600">How locals use it</b>{c.note}</span>}</span>
             <button type="button" class="say grid h-10 w-10 shrink-0 place-items-center rounded-full border-[1.5px] border-green-900 hover:bg-green-900 hover:text-cream-50" data-pt={c.pt} data-audio={c.audio_file_id ? `/api/files/${c.audio_file_id}?view` : ''} aria-label={`Listen: ${c.pt}`}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
             {mine && <button type="button" class="del grid h-10 w-10 shrink-0 place-items-center rounded-full border-[1.5px] border-green-900/30 text-ink-muted hover:border-red-600 hover:text-red-600" aria-label={`Remove ${c.pt}`}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>}
           </li>
@@ -114,6 +83,7 @@ const modes = [['study', 'Study'], ['test', 'Test'], ['cards', `All cards · ${a
   )}
   <script type="application/json" id="pr-data" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
 </Student>
+)}
 <style>
   .seg { max-width: 100%; overflow-x: auto; }
   .kick { display: block; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--color-ink-muted); }
@@ -144,8 +114,8 @@ const modes = [['study', 'Study'], ['test', 'Test'], ['cards', `All cards · ${a
   .opt.no { border-color: var(--color-red-600); background: rgb(193 39 45 / .08); color: var(--color-red-600); }
 </style>
 <script>
-  type C = { id: number; pt: string; en: string; ex: string; audio: string; st: { interval_days: number; ease: number; reps: number; lapses: number } | null };
-  const D = JSON.parse(document.getElementById('pr-data')!.textContent!) as { deck: string; mine: boolean; queue: C[]; all: Omit<C, 'st'>[] };
+  type C = { id: number; pt: string; en: string; ex: string; audio: string };
+  const D = JSON.parse(document.getElementById('pr-data')?.textContent || '{"all":[]}') as { deck: string; mine: boolean; all: C[] };
   const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector<T>(s);
   const LS = (k: string, v?: string) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} return null; };
 
@@ -163,70 +133,6 @@ const modes = [['study', 'Study'], ['test', 'Test'], ['cards', `All cards · ${a
   }
   document.querySelectorAll<HTMLButtonElement>('.say').forEach((b) => b.addEventListener('click', () => say(b.dataset.pt!, b.dataset.audio!)));
   let refreshListen = () => {};
-
-  // ---- Same schedule as the server, to show "1 day", "4 days" on the buttons
-  const DAY = 86400;
-  function next(prev: C['st'], r: number) {
-    let { interval_days: iv, ease, reps } = prev ?? { interval_days: 0, ease: 2.5, reps: 0 };
-    if (r === 1) return 60;
-    if (reps === 0) iv = r === 2 ? 0.5 : r === 3 ? 1 : 4;
-    else if (reps === 1) iv = r === 2 ? 2 : r === 3 ? 3 : 6;
-    else iv = Math.max(iv + 1, iv * (r === 2 ? 1.2 : r === 3 ? ease : ease * 1.3));
-    return Math.round(Math.min(iv, 365) * DAY);
-  }
-  const label = (s: number) => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : s < DAY ? `${Math.round(s / 3600)} h` : (d => d < 31 ? (d === 1 ? '1 day' : `${d} days`) : (m => m < 12 ? `${m} mo` : '1 year')(Math.round(d / 30)))(Math.round(s / DAY));
-
-  // ---- Study
-  const study = $('#study');
-  if (study && D.queue.length) {
-    const q = [...D.queue], total = q.length;
-    const card = $<HTMLButtonElement>('.flip-card', study)!, show = $<HTMLButtonElement>('.show', study)!, rates = $('.rates', study)!, listen = $<HTMLButtonElement>('.listen', study)!;
-    const rev = $<HTMLInputElement>('.rev', study)!; rev.checked = LS('pr-rev') === '1';
-    let cur: C | null = null, flipped = false, busy = false, done = 0, again = 0;
-    refreshListen = () => { listen.hidden = !cur || !canSay(cur); };
-    const render = () => {
-      cur = q[0] ?? null;
-      $('.left', study)!.textContent = String(q.length);
-      $('.bar', study)!.style.width = `${Math.round((done / Math.max(total, 1)) * 100)}%`;
-      if (!cur) { $('.stage', study)!.hidden = true; const d = $('.done', study)!; d.hidden = false; $('.done-msg', d)!.textContent = `You answered ${done} ${done === 1 ? 'card' : 'cards'}${again ? `, ${again} to see again soon` : ''}. See you tomorrow!`; return; }
-      flipped = false; card.classList.remove('on'); rates.hidden = true; show.hidden = false;
-      const en = rev.checked;
-      $('.front .kick', card)!.textContent = en ? 'English' : 'Portuguese';
-      $('.back .kick', card)!.textContent = en ? 'Portuguese' : 'English';
-      $('.q', card)!.textContent = en ? cur.en : cur.pt;
-      $('.a', card)!.textContent = en ? cur.pt : cur.en;
-      $('.qq', card)!.textContent = en ? cur.en : cur.pt;
-      $('.ex', card)!.textContent = cur.ex;
-      rates.querySelectorAll<HTMLElement>('.rate').forEach((b) => { $('.when', b)!.textContent = label(next(cur!.st, Number(b.dataset.r))); });
-      refreshListen();
-      card.setAttribute('aria-label', 'Show the answer');
-    };
-    const flip = () => {
-      if (!cur || flipped) return;
-      flipped = true; card.classList.add('on'); rates.hidden = false; show.hidden = true; card.setAttribute('aria-label', 'Answer shown');
-      if (rev.checked) say(cur.pt, cur.audio);
-    };
-    const rate = async (r: number) => {
-      if (!cur || !flipped || busy) return;
-      busy = true;
-      const c = q.shift()!;
-      fetch('/api/practice/review', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ card: c.id, rating: r }) })
-        .then((res) => res.ok ? res.json() : null).then((j) => { if (j) c.st = { interval_days: j.interval, ease: j.ease, reps: j.reps, lapses: j.lapses }; }).catch(() => {});
-      if (r === 1) { again++; c.st = { interval_days: 0, ease: Math.max(1.3, (c.st?.ease ?? 2.5) - 0.2), reps: 0, lapses: 0 }; q.splice(Math.min(q.length, 3), 0, c); } else done++;
-      busy = false; render();
-    };
-    card.addEventListener('click', flip); show.addEventListener('click', flip);
-    listen.addEventListener('click', () => cur && say(cur.pt, cur.audio));
-    rates.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('.rate'); if (b) rate(Number(b.dataset.r)); });
-    rev.addEventListener('change', () => { LS('pr-rev', rev.checked ? '1' : '0'); render(); });
-    document.addEventListener('keydown', (e) => {
-      if ((e.target as HTMLElement).matches('input, textarea')) return;
-      if (e.key === ' ' || e.key === 'Enter') { if (!flipped) { e.preventDefault(); flip(); } }
-      else if (/^[1-4]$/.test(e.key)) rate(Number(e.key));
-      else if (e.key.toLowerCase() === 'l' && cur) say(cur.pt, cur.audio);
-    });
-    render();
-  }
 
   // ---- Test: 10 questions, 4 choices
   const test = $('#test');
