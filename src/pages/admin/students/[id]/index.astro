@@ -6,6 +6,7 @@ import { E } from '../../../../lib/server';
 import { requireAdmin, adminPost, ptDate, COUNTRIES, sendWelcome, sendShared } from '../../../../lib/admin';
 import { fmtSize } from '../../../../lib/student';
 import { myLessons, dayParts } from '../../../../lib/private';
+import { upcoming, lisbonToUnix, lisbonParts, durationLabel, platformOf, cleanMeetUrl } from '../../../../lib/schedule';
 export const prerender = false;
 const id = Number(Astro.params.id);
 if (!(await requireAdmin(Astro.request))) return Astro.redirect(`/sign-in/?next=/admin/students/${id}/`);
@@ -59,6 +60,32 @@ if (await adminPost(Astro.request)) {
       await E.DB.prepare('INSERT INTO purchases (user_id, product_slug, stripe_session_id, amount_cents, currency) VALUES (?, ?, ?, 0, ?)').bind(id, slug, `manual:${crypto.randomUUID()}`, 'eur').run();
     return back('Pack access given');
   }
+  if (action === 'schedule') {
+    const start = lisbonToUnix(String(fd.get('day') ?? ''), String(fd.get('time') ?? ''));
+    const dur = Math.min(240, Math.max(15, Number(fd.get('duration')) || 60));
+    const raw = String(fd.get('meet') ?? '').trim();
+    const meet = raw ? cleanMeetUrl(raw) : null;
+    if (raw && !meet) return back('That link doesn’t look right. Copy the whole Google Meet link, starting with https://');
+    if (!Number.isFinite(start)) return back('Choose a date and time');
+    const weeks = Math.min(12, Math.max(1, Number(fd.get('repeat')) || 1));
+    // Weekly repeats keep the same Lisbon time, also across the summer/winter time change.
+    const [y, m, d] = String(fd.get('day')).split('-').map(Number);
+    for (let i = 0; i < weeks; i++) {
+      const day = new Date(Date.UTC(y, m - 1, d + i * 7)).toISOString().slice(0, 10);
+      await E.DB.prepare('INSERT INTO scheduled_lessons (user_id, starts_at, duration_min, meet_url) VALUES (?, ?, ?, ?)').bind(id, lisbonToUnix(day, String(fd.get('time'))), dur, meet).run();
+    }
+    return back(weeks === 1 ? 'Lesson booked' : `${weeks} weekly lessons booked`);
+  }
+  if (action === 'unschedule') {
+    await E.DB.prepare('DELETE FROM scheduled_lessons WHERE id = ? AND user_id = ?').bind(Number(fd.get('slot')), id).run();
+    return back('Lesson removed');
+  }
+  if (action === 'meet_all') {
+    const meet = cleanMeetUrl(String(fd.get('meet') ?? ''));
+    if (!meet) return back('That link doesn’t look right. Copy the whole Google Meet link, starting with https://');
+    await E.DB.prepare('UPDATE scheduled_lessons SET meet_url = ? WHERE user_id = ? AND starts_at + duration_min * 60 > unixepoch()').bind(meet, id).run();
+    return back('Link updated on all upcoming lessons');
+  }
   if (action === 'revoke') {
     await E.DB.prepare("DELETE FROM purchases WHERE id = ? AND user_id = ? AND stripe_session_id LIKE 'manual:%'").bind(Number(fd.get('purchase')), id).run();
     return back('Access removed');
@@ -77,6 +104,7 @@ if (await adminPost(Astro.request)) {
       E.DB.prepare('DELETE FROM homework_submissions WHERE lesson_id IN (SELECT id FROM private_lessons WHERE user_id = ?)').bind(id),
       E.DB.prepare('DELETE FROM private_lesson_files WHERE lesson_id IN (SELECT id FROM private_lessons WHERE user_id = ?)').bind(id),
       E.DB.prepare('DELETE FROM private_lessons WHERE user_id = ?').bind(id),
+      E.DB.prepare('DELETE FROM scheduled_lessons WHERE user_id = ?').bind(id),
       E.DB.prepare('DELETE FROM lesson_progress WHERE user_id = ?').bind(id),
       E.DB.prepare('DELETE FROM lesson_notes WHERE user_id = ?').bind(id),
       E.DB.prepare('DELETE FROM purchases WHERE user_id = ?').bind(id),
@@ -95,7 +123,9 @@ const shares = (await E.DB.prepare(
 const purchases = (await E.DB.prepare(
   'SELECT p.id, p.product_slug, p.created_at, p.amount_cents, p.stripe_session_id, pr.title FROM purchases p JOIN products pr ON pr.slug = p.product_slug WHERE p.user_id = ? ORDER BY p.created_at DESC'
 ).bind(id).all<{ id: number; product_slug: string; created_at: number; amount_cents: number | null; stripe_session_id: string; title: string }>()).results;
-const lessons1 = await myLessons(id);
+const [lessons1, booked] = await Promise.all([myLessons(id), upcoming(id, 50)]);
+const lastMeet = booked.find((b) => b.meet_url)?.meet_url ?? (await E.DB.prepare('SELECT meet_url FROM scheduled_lessons WHERE user_id = ? AND meet_url IS NOT NULL ORDER BY starts_at DESC LIMIT 1').bind(id).first<{ meet_url: string }>())?.meet_url ?? '';
+const todayLisbon = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Lisbon' });
 const packs = (await E.DB.prepare('SELECT slug, title FROM products ORDER BY position').all<{ slug: string; title: string }>()).results.filter((p) => !purchases.some((x) => x.product_slug === p.slug));
 ---
 <Admin title={u.name || u.email} active="Students">
@@ -106,6 +136,41 @@ const packs = (await E.DB.prepare('SELECT slug, title FROM products ORDER BY pos
 
   <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
     <div class="min-w-0 space-y-6">
+    <section class="a-card min-w-0 overflow-hidden" aria-labelledby="up">
+      <div class="p-6 sm:p-7">
+        <h2 id="up" class="font-display text-[22px]">Upcoming lessons <span class="a-count">{booked.length} booked</span></h2>
+        <p class="mt-1 text-[14px] text-ink-muted">The next one shows on the student's Home and Lessons pages, with a "Join on Google Meet" button. Times are Lisbon time.</p>
+        <form method="post" class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[170px_130px_130px_minmax(0,1fr)]">
+          <input type="hidden" name="action" value="schedule" />
+          <label class="grid gap-1 text-[13px] font-semibold">Date<input type="date" name="day" required min={todayLisbon} class="a-field !min-h-[44px] w-full min-w-0" /></label>
+          <label class="grid gap-1 text-[13px] font-semibold">Time<input type="time" name="time" required class="a-field !min-h-[44px] w-full min-w-0" /></label>
+          <label class="grid gap-1 text-[13px] font-semibold">Length<select name="duration" class="a-field !min-h-[44px]"><option value="30">30 min</option><option value="45">45 min</option><option value="60" selected>1 hour</option><option value="90">1h 30</option><option value="120">2 hours</option></select></label>
+          <label class="grid gap-1 text-[13px] font-semibold">Google Meet link<input type="url" name="meet" value={lastMeet} placeholder="https://meet.google.com/abc-defg-hij" class="a-field !min-h-[44px] w-full min-w-0" /></label>
+          <div class="flex flex-wrap items-end gap-3 sm:col-span-2 lg:col-span-4">
+            <label class="grid gap-1 text-[13px] font-semibold">Repeat<select name="repeat" class="a-field !min-h-[44px]"><option value="1">Just once</option>{[2,3,4,6,8,10,12].map((n) => <option value={n}>Every week, {n} lessons</option>)}</select></label>
+            <button class="btn btn-green">Book lesson</button>
+          </div>
+        </form>
+      </div>
+      {booked.length > 0 && (
+        <ul class="divide-y divide-green-900/12 border-t border-green-900/12">
+          {booked.map((b, i) => { const p = lisbonParts(b.starts_at); return (
+            <li class="flex flex-wrap items-center gap-3 px-6 py-3.5 sm:px-7">
+              <span class="grid h-12 w-12 shrink-0 place-items-center rounded-[14px] bg-[#e1e8f3] text-center leading-none text-[#1f2f52]"><b class="font-display text-[18px]">{p.day}</b><span class="text-[11px] font-semibold">{p.mon}</span></span>
+              <span class="min-w-0 flex-1 basis-[200px]"><b>{p.weekday} at {p.time}</b>{i === 0 && <span class="a-tag ml-2 bg-yellow-300">Next</span>}<span class="block break-all text-[13px] text-ink-muted">{durationLabel(b.duration_min)} · {b.meet_url ? <a href={b.meet_url} target="_blank" rel="noopener" class="underline">{platformOf(b.meet_url)} link</a> : 'no link yet'}</span></span>
+              <form method="post"><input type="hidden" name="action" value="unschedule" /><input type="hidden" name="slot" value={b.id} /><button class="btn a-btn-line !min-h-[38px] !px-3.5 text-[13px]">Remove</button></form>
+            </li>
+          ); })}
+        </ul>
+      )}
+      {booked.length > 1 && (
+        <form method="post" class="flex flex-wrap items-end gap-3 border-t border-green-900/12 px-6 py-4 sm:px-7">
+          <input type="hidden" name="action" value="meet_all" />
+          <label class="grid min-w-0 flex-1 basis-[240px] gap-1 text-[13px] font-semibold">New Meet link for all upcoming lessons<input type="url" name="meet" required placeholder="https://meet.google.com/…" class="a-field !min-h-[42px]" /></label>
+          <button class="btn a-btn-line !min-h-[42px]">Update all</button>
+        </form>
+      )}
+    </section>
     <section class="a-card min-w-0 overflow-hidden" aria-labelledby="pl">
       <div class="flex flex-wrap items-start justify-between gap-3 p-6 sm:p-7">
         <div>
@@ -137,7 +202,7 @@ const packs = (await E.DB.prepare('SELECT slug, title FROM products ORDER BY pos
     <section class="a-card min-w-0 overflow-hidden" aria-labelledby="fx">
       <div class="p-6 sm:p-7">
         <h2 id="fx" class="font-display text-[22px]">Shared files <span class="a-count">{shares.length} {shares.length === 1 ? 'file' : 'files'}</span></h2>
-        <p class="mt-1 text-[14px] text-ink-muted">Notes, homework, corrections, audio and recordings. Only this student sees them, in "Shared with me".</p>
+        <p class="mt-1 text-[14px] text-ink-muted">Notes, homework, corrections, audio and recordings. Only this student sees them, in their Library.</p>
         <form method="post" class="mt-5 space-y-4">
           <input type="hidden" name="action" value="share" />
           <Uploader to="private" name="files" multiple label="Choose files" />

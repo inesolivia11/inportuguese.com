@@ -17,7 +17,7 @@ const one = (sql: string, ...b: unknown[]) => E.DB.prepare(sql).bind(...b).first
 const [spaces, fresh, lessons1, replies, due, courses, decks] = await Promise.all([
   spacesFor(user),
   one('SELECT COUNT(*) AS n FROM shares WHERE user_id = ? AND downloaded_at IS NULL', user.id),
-  one('SELECT COUNT(*) AS n FROM private_lessons WHERE user_id = ?', user.id),
+  one('SELECT (SELECT COUNT(*) FROM private_lessons WHERE user_id = ?1) + (SELECT COUNT(*) FROM scheduled_lessons WHERE user_id = ?1 AND starts_at + duration_min * 60 > unixepoch()) AS n', user.id),
   one('SELECT COUNT(*) AS n FROM private_lesson_messages m JOIN private_lessons l ON l.id = m.lesson_id JOIN users u ON u.id = m.user_id WHERE l.user_id = ? AND u.is_admin = 1 AND m.seen_at IS NULL', user.id),
   one('SELECT COUNT(*) AS n FROM card_reviews WHERE user_id = ? AND due_at <= unixepoch()', user.id),
   admin ? one('SELECT COUNT(*) AS n FROM courses') : one('SELECT COUNT(*) AS n FROM courses WHERE published = 1 AND product_slug IN (SELECT product_slug FROM owned WHERE user_id = ?)', user.id),

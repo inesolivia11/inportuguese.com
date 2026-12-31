@@ -1,0 +1,81 @@
+---
+// "Next lesson" card from Inês's design: azulejo tiles with a calendar date, the day and time in Lisbon,
+// when it is ("in 2 days") and a button straight into the Google Meet.
+import Ic from './Ic.astro';
+import { lisbonParts, durationLabel, platformOf, type Slot } from '../lib/schedule';
+interface Props { slot: Slot; extra?: number }
+const { slot, extra = 0 } = Astro.props;
+const p = lisbonParts(slot.starts_at);
+const via = platformOf(slot.meet_url);
+const end = slot.starts_at + slot.duration_min * 60;
+---
+<section class="card-paper nl" data-start={slot.starts_at} data-end={end}>
+  <div class="nl-tiles" aria-hidden="true">
+    <div class="nl-cal"><span class="nl-wd">{p.wd}</span><span class="nl-day">{p.day}</span><span class="nl-mon">{p.mon}</span><span class="nl-len">{durationLabel(slot.duration_min)}</span></div>
+  </div>
+  <div class="nl-body">
+    <div class="nl-top">
+      <span class="nl-kick">Next lesson</span>
+      <span class="nl-when"><Ic n="clock" /><span class="nl-when-t">soon</span></span>
+    </div>
+    <h2 class="nl-title">{p.weekday} at {p.time}</h2>
+    <p class="nl-sub">{p.weekday} {p.day} {p.month}{via ? ` on ${via}` : ''}, Lisbon time<span class="nl-local"></span></p>
+    {slot.meet_url ? (
+      <a href={slot.meet_url} target="_blank" rel="noopener" class="nl-join"><Ic n="video" /><span>Join on {via}</span><span class="nl-arrow"><Ic n="arrow" /></span></a>
+    ) : <p class="nl-sub !mt-4">Inês will send you the link before the lesson.</p>}
+    {extra > 0 && <a href="/student/lessons/#upcoming" class="lnk mt-4 block w-fit !text-[14px]">{extra} more {extra === 1 ? 'lesson' : 'lessons'} booked</a>}
+  </div>
+</section>
+<style>
+  .nl { position: relative; display: grid; grid-template-columns: 200px minmax(0, 1fr); overflow: hidden; }
+  .nl-tiles { background: url('/img/azulejo.svg') 0 0 / 64px 64px repeat; display: grid; place-items: center; min-height: 100%; }
+  .nl-cal { width: 116px; border-radius: 18px; overflow: hidden; display: grid; justify-items: center; background: var(--paper); border: 3px solid #3a5683; box-shadow: 0 14px 26px -14px rgb(26 41 80 / .6); padding-top: 12px; color: #1f2f52; }
+  .nl-wd { font-size: 12px; font-weight: 700; letter-spacing: .14em; }
+  .nl-day { font-family: var(--font-display); font-weight: 300; font-size: 44px; line-height: 1.05; }
+  .nl-mon { font-size: 12px; font-weight: 700; letter-spacing: .16em; margin-bottom: 10px; }
+  .nl-len { width: 100%; text-align: center; background: #3a5683; color: #fff; font-size: 13px; font-weight: 700; padding: 5px 0; }
+  .nl-body { padding: 30px 32px 32px; min-width: 0; }
+  .nl-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .nl-kick { font-size: 13px; letter-spacing: .2em; text-transform: uppercase; color: var(--ink-muted); }
+  .nl-when { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 999px; background: color-mix(in oklab, var(--leaf-500) 14%, var(--paper)); box-shadow: inset 0 0 0 1px rgb(26 71 52 / .12); font-size: 14.5px; font-weight: 600; white-space: nowrap; }
+  .nl-when.live { background: var(--yellow-300); }
+  .nl-title { font-family: var(--font-display); font-weight: 300; text-transform: uppercase; font-size: 40px; line-height: 1.1; margin: 14px 0 6px; overflow-wrap: anywhere; }
+  .nl-sub { font-size: 15.5px; color: var(--ink-muted); }
+  .nl-local { display: block; font-size: 14px; }
+  .nl-join { margin-top: 20px; display: inline-flex; align-items: center; gap: 12px; height: 56px; padding: 0 8px 0 24px; border-radius: 999px; color: var(--cream-25); font-size: 17px; font-weight: 600; background: linear-gradient(135deg, #1f5a3f, var(--green-900)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 14px 26px -14px rgb(26 71 52 / .7); max-width: 100%; }
+  .nl-join:hover { background: var(--green-950); }
+  .nl-join > span:first-of-type { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nl-arrow { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .12); margin-left: 8px; flex: none; transition: transform .18s var(--ease); }
+  .nl-join:hover .nl-arrow { transform: translateX(3px); }
+  @media (max-width: 719px) {
+    .nl { grid-template-columns: minmax(0, 1fr); }
+    .nl-tiles { height: 36px; min-height: 0; display: block; position: relative; }
+    .nl-cal { position: absolute; left: 16px; top: 8px; width: 74px; padding-top: 8px; border-radius: 14px; z-index: 1; }
+    .nl-wd { font-size: 10px; } .nl-day { font-size: 30px; } .nl-mon { font-size: 10px; margin-bottom: 6px; } .nl-len { font-size: 11px; padding: 3px 0; }
+    .nl-body { padding: 20px 20px 22px; }
+    .nl-top { padding-left: 86px; flex-direction: column; align-items: flex-start; min-height: 92px; justify-content: flex-start; margin-top: -10px; }
+    .nl-title { font-size: 26px; margin-top: 16px; }
+    .nl-join { width: 100%; justify-content: flex-start; height: 54px; font-size: 16px; }
+    .nl-join .nl-arrow { margin-left: auto; }
+  }
+</style>
+<script>
+  // "in 2 days", "tomorrow", "in 3 h", "Happening now", plus the student's own time if they're not on Lisbon time.
+  const label = (start: number, end: number) => {
+    const now = Date.now() / 1000;
+    if (now >= start - 600 && now < end) return [now < start ? 'Starting soon' : 'Happening now', true] as const;
+    const dayNo = (t: number) => Math.floor(Date.parse(`${new Date(t * 1000).toLocaleDateString('en-CA')}T00:00:00Z`) / 86400000);
+    const days = dayNo(start) - dayNo(now), mins = Math.round((start - now) / 60);
+    if (days === 0) return [mins < 60 ? `in ${mins} min` : `today, in ${Math.round(mins / 60)} h`, false] as const;
+    return [days === 1 ? 'tomorrow' : `in ${days} days`, false] as const;
+  };
+  document.querySelectorAll<HTMLElement>('.nl').forEach((card) => {
+    const s = Number(card.dataset.start), e = Number(card.dataset.end);
+    const paint = () => { const [t, live] = label(s, e); card.querySelector('.nl-when-t')!.textContent = t; card.querySelector('.nl-when')!.classList.toggle('live', live); };
+    paint(); setInterval(paint, 30000);
+    const mine = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const d = new Date(s * 1000), opt = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const;
+    if (mine && d.toLocaleTimeString('en-GB', { ...opt, timeZone: 'Europe/Lisbon' }) !== d.toLocaleTimeString('en-GB', opt))
+      card.querySelector('.nl-local')!.textContent = `That’s ${d.toLocaleString('en-GB', { weekday: 'long', ...opt })} where you are.`;
+  });
+</script>
