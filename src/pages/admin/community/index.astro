@@ -3,11 +3,11 @@
 import Admin from '../../../layouts/Admin.astro';
 import { E } from '../../../lib/server';
 import { requireAdmin } from '../../../lib/admin';
-import { listPosts, topicName, displayName, ago } from '../../../lib/community';
+import { listPosts, topicName, displayName, ago, SPACES } from '../../../lib/community';
 export const prerender = false;
 const me = await requireAdmin(Astro.request);
 if (!me) return Astro.redirect('/sign-in/?next=/admin/community/');
-const posts = await listPosts(me, '', '', 100);
+const posts = await listPosts(me, null, '', '', 100);
 const replies = (await E.DB.prepare(
   `SELECT r.id, r.post_id, r.body, r.hidden, r.created_at, u.name, u.email, u.is_admin, p.title FROM post_replies r JOIN users u ON u.id = r.user_id JOIN posts p ON p.id = r.post_id ORDER BY r.created_at DESC LIMIT 30`
 ).all<{ id: number; post_id: number; body: string; hidden: number; created_at: number; name: string | null; email: string; is_admin: number; title: string }>()).results;
@@ -30,7 +30,7 @@ const unanswered = posts.filter((p) => !p.hidden && !p.is_admin && p.replies ===
             <li class="flex flex-wrap items-center gap-3 px-6 py-3.5">
               <a href={`/student/community/${p.id}/`} target="_blank" rel="noopener" class="min-w-0 flex-1 basis-[240px]">
                 <b class="block break-words">{p.title}</b>
-                <span class="text-[13px] text-ink-muted">{displayName(p)} · {ago(p.created_at)} · {topicName(p.topic)} · {p.replies} {p.replies === 1 ? 'reply' : 'replies'} · ♥ {p.likes}</span>
+                <span class="text-[13px] text-ink-muted">{displayName(p)} · {SPACES[p.space as keyof typeof SPACES] ?? ''} · {ago(p.created_at)} · {topicName(p.topic)} · {p.replies} {p.replies === 1 ? 'reply' : 'replies'} · ♥ {p.likes}</span>
               </a>
               <span class="flex flex-wrap gap-2">
                 {p.pinned ? <span class="a-tag bg-green-900 text-white">Pinned</span> : null}

@@ -1,8 +1,9 @@
-// Community actions. Every signed-in student can post, reply and like; authors can delete their own; Inês can pin and hide.
+// Community actions. Students post, reply and like in the communities they belong to (course or 1-1);
+// authors can delete their own; Inês can pin and hide.
 import type { APIRoute } from 'astro';
 import { E, json, currentUser, sameOrigin, rateLimit } from '../../lib/server';
 import { sendMail, layout, button, p } from '../../lib/mail';
-import { TOPICS } from '../../lib/community';
+import { TOPICS, SPACES, spacesFor, isSpace } from '../../lib/community';
 
 export const prerender = false;
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
@@ -15,19 +16,22 @@ export const POST: APIRoute = async ({ request }) => {
   const id = Number(b.id);
   const text = (k: string, max: number) => String(b[k] ?? '').trim().slice(0, max);
 
+  const mySpaces = await spacesFor(user);
   if (act === 'post') {
     const title = text('title', 140), body = text('body', 5000);
+    const space = isSpace(b.space) ? b.space : mySpaces[0];
+    if (!space || !mySpaces.includes(space)) return json({ error: 'forbidden' }, 403);
     const topic = TOPICS.some(([k]) => k === b.topic) ? String(b.topic) : 'general';
     if (!title || !body) return json({ error: 'empty' }, 400);
     if (!(await rateLimit(`post:${user.id}`, 8, 3600))) return json({ error: 'slow_down' }, 429);
-    const r = await E.DB.prepare('INSERT INTO posts (user_id, topic, title, body) VALUES (?, ?, ?, ?) RETURNING id').bind(user.id, topic, title, body).first<{ id: number }>();
+    const r = await E.DB.prepare('INSERT INTO posts (user_id, space, topic, title, body) VALUES (?, ?, ?, ?, ?) RETURNING id').bind(user.id, space, topic, title, body).first<{ id: number }>();
     if (!user.is_admin) await sendMail(E.REPLY_TO, `New community post: ${title}`,
-      layout({ label: 'Community', title: 'A new post', intro: `${esc(user.name || user.email)} posted in the community.`, body: p(`<b>${esc(title)}</b><br>${esc(body.slice(0, 300))}`) + button(`${E.SITE_URL}/sign-in/?next=/student/community/${r!.id}/`, 'Open the post'), signoff: false }),
+      layout({ label: 'Community', title: 'A new post', intro: `${esc(user.name || user.email)} posted in the community (${SPACES[space].toLowerCase()}).`, body: p(`<b>${esc(title)}</b><br>${esc(body.slice(0, 300))}`) + button(`${E.SITE_URL}/sign-in/?next=/student/community/${r!.id}/`, 'Open the post'), signoff: false }),
       `${user.name || user.email} posted "${title}": ${E.SITE_URL}/student/community/${r!.id}/`).catch(() => {});
     return json({ ok: true, id: r!.id });
   }
-  const post = await E.DB.prepare('SELECT id, user_id, title, hidden FROM posts WHERE id = ?').bind(id).first<{ id: number; user_id: number; title: string; hidden: number }>();
-  if (!post || (post.hidden && !user.is_admin)) return json({ error: 'not_found' }, 404);
+  const post = await E.DB.prepare('SELECT id, user_id, title, hidden, space FROM posts WHERE id = ?').bind(id).first<{ id: number; user_id: number; title: string; hidden: number; space: string }>();
+  if (!post || (post.hidden && !user.is_admin) || !mySpaces.includes(post.space as never)) return json({ error: 'not_found' }, 404);
 
   if (act === 'reply') {
     const body = text('body', 3000);

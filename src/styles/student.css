@@ -62,6 +62,10 @@
 .sa-menu form { margin: 0; }
 .sa-menu .i { color: var(--sage-600); }
 @media (max-width: 1279px) { .sa-header .sa-wrap { gap: 24px; } .sa-nav a { padding: 0 13px; } .sa-right { gap: 18px; } }
+/* Narrower screens: tighter menu, and "Classroom" moves into the account menu until there's room for it */
+@media (max-width: 1279px) { .sa-header .sa-nav a { padding: 0 11px; gap: 7px; } .sa-header .sa-wrap { padding-inline: 28px; } }
+@media (max-width: 1199px) { .sa-classroom { display: none; } }
+.sa-header.many .sa-classroom { display: none; }
 @media (max-width: 1099px) {
   .sa-nav, .sa-classroom { display: none; }
 }

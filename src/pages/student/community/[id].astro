@@ -3,17 +3,18 @@
 import Student from '../../../layouts/Student.astro';
 import Avatar from '../../../components/Avatar.astro';
 import { E, currentUser } from '../../../lib/server';
-import { topicName, displayName, ago } from '../../../lib/community';
+import { topicName, displayName, ago, spacesFor, SPACES, type Space } from '../../../lib/community';
 export const prerender = false;
 const id = Number(Astro.params.id);
 const user = await currentUser(Astro.request);
 if (!user) return Astro.redirect(`/sign-in/?next=/student/community/${id}/`);
 const p = await E.DB.prepare(
-  `SELECT p.id, p.user_id, p.topic, p.title, p.body, p.pinned, p.hidden, p.created_at, u.name, u.email, u.is_admin, u.avatar_key,
+  `SELECT p.id, p.user_id, p.space, p.topic, p.title, p.body, p.pinned, p.hidden, p.created_at, u.name, u.email, u.is_admin, u.avatar_key,
      (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id) AS likes, (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id AND l.user_id = ?2) AS liked
    FROM posts p JOIN users u ON u.id = p.user_id WHERE p.id = ?1`
-).bind(id, user.id).first<{ id: number; user_id: number; topic: string; title: string; body: string; pinned: number; hidden: number; created_at: number; name: string | null; email: string; is_admin: number; avatar_key: string | null; likes: number; liked: number }>();
-if (!p || (p.hidden && !user.is_admin)) return Astro.redirect('/student/community/');
+).bind(id, user.id).first<{ id: number; user_id: number; space: Space; topic: string; title: string; body: string; pinned: number; hidden: number; created_at: number; name: string | null; email: string; is_admin: number; avatar_key: string | null; likes: number; liked: number }>();
+const spaces = await spacesFor(user);
+if (!p || (p.hidden && !user.is_admin) || !spaces.includes(p.space)) return Astro.redirect('/student/community/');
 const replies = (await E.DB.prepare(
   `SELECT r.id, r.user_id, r.body, r.hidden, r.created_at, u.name, u.email, u.is_admin, u.avatar_key FROM post_replies r JOIN users u ON u.id = r.user_id
    WHERE r.post_id = ? ${user.is_admin ? '' : 'AND r.hidden = 0'} ORDER BY r.created_at`
@@ -21,7 +22,7 @@ const replies = (await E.DB.prepare(
 const mine = p.user_id === user.id;
 ---
 <Student title={p.title} tab="Community" user={user} compact>
-  <a href="/student/community/" class="inline-flex items-center gap-1.5 text-[15px] font-semibold underline underline-offset-4">← Community</a>
+  <a href={`/student/community/?s=${p.space}`} class="inline-flex items-center gap-1.5 text-[15px] font-semibold underline underline-offset-4">← {spaces.length > 1 ? `Community · ${SPACES[p.space]}` : 'Community'}</a>
   <div class="mx-auto mt-6 max-w-[760px]" data-post={p.id}>
     <article class:list={['rounded-[26px] bg-paper p-6 shadow-[0_18px_40px_-28px_rgb(26_71_52/.55)] sm:p-8', p.hidden && 'opacity-60']}>
       <div class="flex items-center gap-3">

@@ -1,25 +1,43 @@
 ---
-// Community: a simple space where students ask, share and help each other, with Inês joining in.
+// Community: where students ask, share and help each other, with Inês joining in. Two separate communities,
+// each only for its own students: the video course students and the 1-1 lesson students.
 import Student from '../../../layouts/Student.astro';
 import Avatar from '../../../components/Avatar.astro';
 import { currentUser } from '../../../lib/server';
-import { listPosts, TOPICS, topicName, displayName, ago } from '../../../lib/community';
+import Ic from '../../../components/Ic.astro';
+import { listPosts, TOPICS, topicName, displayName, ago, spacesFor, isSpace, SPACES } from '../../../lib/community';
 export const prerender = false;
 const user = await currentUser(Astro.request);
 if (!user) return Astro.redirect('/sign-in/?next=/student/community/');
 const topic = TOPICS.some(([k]) => k === Astro.url.searchParams.get('topic')) ? Astro.url.searchParams.get('topic')! : '';
 const q = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 80);
-const posts = await listPosts(user, topic, q);
+const spaces = await spacesFor(user);
+const asked = Astro.url.searchParams.get('s');
+const space = isSpace(asked) && spaces.includes(asked) ? asked : spaces[0];
+const posts = space ? await listPosts(user, [space], topic, q) : [];
+const link = (o: { topic?: string; q?: string }) => { const u = new URLSearchParams(); if (spaces.length > 1 && space) u.set('s', space); if (o.topic) u.set('topic', o.topic); if (o.q) u.set('q', o.q); const t = u.toString(); return `/student/community/${t ? `?${t}` : ''}`; };
+const who = space === 'private' ? '1-1 students' : 'course students';
 const excerpt = (t: string) => t.replace(/\s+/g, ' ').slice(0, 180) + (t.length > 180 ? '…' : '');
 ---
 <Student title="Community" tab="Community" user={user}>
+  {!space ? (
+    <div class="cols"><div class="main">
+      <section class="card-paper pad grid justify-items-start gap-3">
+        <h2 class="h2-sm">For course and 1-1 students</h2>
+        <p class="meta max-w-[560px]">The community is where students of my video courses, and my 1-1 students, ask questions and help each other. It opens here as soon as you join a course or start 1-1 lessons.</p>
+        <div class="mt-1 flex flex-wrap gap-2.5"><a href="/classroom/" class="b b-primary b-sm">See the courses</a><a href="/lessons/" class="b b-outline b-sm">1-1 lessons</a></div>
+      </section>
+    </div></div>
+  ) : (
   <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_330px] lg:gap-10">
     <div class="min-w-0">
+      {spaces.length > 1 && (
+        <nav class="cm-spaces mb-5" aria-label="Community">
+          {spaces.map((k) => <a href={`/student/community/?s=${k}`} aria-current={space === k ? 'page' : undefined}><Ic n={k === 'private' ? 'lessons' : 'courses'} />{SPACES[k]}</a>)}
+        </nav>
+      )}
       <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 class="h-display text-[26px] lg:text-[30px]">Community</h2>
-          <p class="mt-1 max-w-[520px] text-[15px] text-ink-muted">Ask, share and help each other. Inês reads everything and joins in.</p>
-        </div>
+        <p class="max-w-[520px] text-[16px] text-ink-muted">{space === 'private' ? 'For my 1-1 students: ask, share and help each other.' : 'For students of my video courses: ask, share and help each other.'} Inês reads everything and joins in.</p>
         <button type="button" class="new-btn btn btn-green">+ New post</button>
       </div>
 
@@ -31,14 +49,15 @@ const excerpt = (t: string) => t.replace(/\s+/g, ' ').slice(0, 180) + (t.length 
           <div class="mt-2 flex flex-wrap gap-2">{TOPICS.map(([k, l], i) => <label class="topic-pick"><input type="radio" name="topic" value={k} checked={topic ? topic === k : i === 0} class="sr-only" /><span>{l}</span></label>)}</div>
         </fieldset>
         <div class="flex flex-wrap items-center gap-3"><button class="btn btn-green">Post</button><button type="button" class="np-cancel font-semibold underline underline-offset-4">Cancel</button><span class="np-msg text-[14px] font-semibold text-red-600" role="status"></span></div>
-        <p class="text-[13px] text-ink-muted">Everyone in the Student area can see your post and your first name. Please be kind.</p>
+        <p class="text-[13px] text-ink-muted">Only {who} and Inês can see your post and your first name. Please be kind.</p>
+        <input type="hidden" name="space" value={space} />
       </form>
 
       <nav class="mt-6 flex gap-2 overflow-x-auto pb-1" aria-label="Topics">
-        <a href="/student/community/" aria-current={!topic ? 'page' : undefined} class:list={['chip-t', !topic && 'on']}>All</a>
-        {TOPICS.map(([k, l]) => <a href={`?topic=${k}`} aria-current={topic === k ? 'page' : undefined} class:list={['chip-t', topic === k && 'on']}>{l}</a>)}
+        <a href={link({})} aria-current={!topic ? 'page' : undefined} class:list={['chip-t', !topic && 'on']}>All</a>
+        {TOPICS.map(([k, l]) => <a href={link({ topic: k })} aria-current={topic === k ? 'page' : undefined} class:list={['chip-t', topic === k && 'on']}>{l}</a>)}
       </nav>
-      {q && <p class="mt-4 text-[15px]">Results for “{q}” · <a href="/student/community/" class="font-semibold underline">Clear</a></p>}
+      {q && <p class="mt-4 text-[15px]">Results for “{q}” · <a href={link({})} class="font-semibold underline">Clear</a></p>}
 
       {posts.length === 0 ? (
         <div class="mt-6 grid place-items-center rounded-[var(--radius-card)] border border-dashed border-green-900/30 px-6 py-14 text-center">
@@ -70,6 +89,7 @@ const excerpt = (t: string) => t.replace(/\s+/g, ' ').slice(0, 180) + (t.length 
 
     <aside class="space-y-5">
       <form method="get" class="flex items-center gap-2 rounded-full border-[1.5px] border-green-900 bg-paper py-1.5 pl-5 pr-1.5" role="search">
+        {spaces.length > 1 && <input type="hidden" name="s" value={space} />}
         <input name="q" value={q} type="search" placeholder="Search posts" aria-label="Search posts" class="min-w-0 flex-1 bg-transparent py-2 outline-none" />
         <button class="btn btn-green !min-h-[40px] !px-4 text-[14px]">Search</button>
       </form>
@@ -82,9 +102,10 @@ const excerpt = (t: string) => t.replace(/\s+/g, ' ').slice(0, 180) + (t.length 
           <li>Celebrate a small win: your first order in Portuguese!</li>
         </ul>
       </div>
-      <p class="px-1 text-[13px] text-ink-muted">Questions about one class? Ask them under that lesson, so the whole course sees the answer.</p>
+      <p class="px-1 text-[13px] text-ink-muted">{space === 'private' ? 'Something about one of your lessons? Ask it on that lesson’s page, only you and Inês see it there.' : 'Questions about one class? Ask them under that lesson, so the whole course sees the answer.'}</p>
     </aside>
   </div>
+  )}
 </Student>
 <style>
   .chip-t { flex-shrink: 0; border-radius: 999px; border: 1.5px solid rgb(26 71 52 / .3); padding: .45rem 1rem; font-size: 14px; font-weight: 600; white-space: nowrap; }
@@ -92,20 +113,25 @@ const excerpt = (t: string) => t.replace(/\s+/g, ' ').slice(0, 180) + (t.length 
   .topic-pick span { display: inline-block; cursor: pointer; border-radius: 999px; border: 1.5px solid rgb(26 71 52 / .3); padding: .4rem .9rem; font-size: 14px; font-weight: 600; }
   .topic-pick input:checked + span { border-color: var(--color-green-900); background: var(--color-green-900); color: var(--color-yellow-300); }
   .topic-pick input:focus-visible + span { outline: 3px solid var(--color-sage-600); outline-offset: 2px; }
+  .cm-spaces { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 999px; background: rgb(26 71 52 / .07); }
+  .cm-spaces a { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 18px; border-radius: 999px; font-size: 15px; font-weight: 600; color: var(--color-ink-muted, #4a5f55); }
+  .cm-spaces a[aria-current='page'] { background: var(--color-green-900); color: var(--color-yellow-300); }
   .post { transition: transform .15s; }
   .post:hover { transform: translateY(-2px); }
 </style>
 <script>
-  const f = document.querySelector<HTMLFormElement>('.new-post')!, btn = document.querySelector<HTMLButtonElement>('.new-btn')!;
+  const f = document.querySelector<HTMLFormElement>('.new-post'), btn = document.querySelector<HTMLButtonElement>('.new-btn');
+  if (f && btn) {
   btn.addEventListener('click', () => { f.hidden = false; btn.hidden = true; f.querySelector<HTMLInputElement>('#np-t')!.focus(); });
   f.querySelector('.np-cancel')!.addEventListener('click', () => { f.hidden = true; btn.hidden = false; });
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(f), msg = f.querySelector<HTMLElement>('.np-msg')!, b = f.querySelector<HTMLButtonElement>('button')!;
     b.disabled = true; msg.textContent = '';
-    const r = await fetch('/api/community', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'post', title: fd.get('title'), body: fd.get('body'), topic: fd.get('topic') }) }).catch(() => null);
+    const r = await fetch('/api/community', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'post', title: fd.get('title'), body: fd.get('body'), topic: fd.get('topic'), space: fd.get('space') }) }).catch(() => null);
     const j = r?.ok ? await r.json() : null;
     if (j?.id) location.href = `/student/community/${j.id}/`;
     else { b.disabled = false; msg.textContent = r?.status === 429 ? 'You’ve posted a lot today. Please try again later.' : 'Your post wasn’t sent. Please try again.'; }
   });
+  }
 </script>

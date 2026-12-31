@@ -8,13 +8,14 @@ import { E, currentUser } from '../../lib/server';
 import { myCourses, lastLesson } from '../../lib/courses';
 import { decksFor, activity, pointsOf, rankOf, badgesOf, NEW_PER_DAY } from '../../lib/practice';
 import { myLessons } from '../../lib/private';
-import { listPosts, displayName, ago } from '../../lib/community';
+import { listPosts, displayName, ago, spacesFor, SPACES, type Space } from '../../lib/community';
 import { fmtDate } from '../../lib/student';
 export const prerender = false;
 const user = await currentUser(Astro.request);
 if (!user) return Astro.redirect('/sign-in/?next=/student/');
+const spaces = await spacesFor(user);
 const [courses, last, decks, act, pts, lessons1, posts, owned, fresh, unopened] = await Promise.all([
-  myCourses(user), lastLesson(user), decksFor(user), activity(user.id), pointsOf(user.id), myLessons(user.id), listPosts(user, '', '', 3),
+  myCourses(user), lastLesson(user), decksFor(user), activity(user.id), pointsOf(user.id), myLessons(user.id), listPosts(user, spaces, '', '', 3),
   E.DB.prepare('SELECT COUNT(DISTINCT product_slug) AS n FROM owned WHERE user_id = ?').bind(user.id).first<{ n: number }>(),
   E.DB.prepare('SELECT f.name, s.created_at FROM shares s JOIN files f ON f.id = s.file_id WHERE s.user_id = ? AND s.downloaded_at IS NULL ORDER BY s.created_at DESC').bind(user.id).all<{ name: string; created_at: number }>().then((r) => r.results),
   E.DB.prepare(`SELECT f.lesson_id, COUNT(*) AS n FROM private_lesson_files f JOIN private_lessons l ON l.id = f.lesson_id
@@ -144,20 +145,20 @@ const todayIdx = (new Date().getUTCDay() + 6) % 7;
         </ul>
       </section>
 
-      <section class="card-paper pad grid gap-4">
+      {spaces.length > 0 && <section class="card-paper pad grid gap-4">
         <div class="flex flex-wrap items-baseline justify-between gap-3"><h2 class="h2-sm">From the community</h2><a href="/student/community/" class="lnk">Open the community</a></div>
         {posts.length === 0 ? <p class="meta">Nobody has posted yet. <a href="/student/community/" class="lnk">Say olá to everyone</a></p> : (
           <ul class="grid gap-2">
             {posts.map((p) => (
               <li><a href={`/student/community/${p.id}/`} class="hm-post">
                 <Avatar u={{ ...p, id: p.user_id }} size={40} coloured />
-                <span class="min-w-0 flex-1"><b class="block truncate text-[15px]">{p.title}</b><span class="meta block !text-[13.5px]">{displayName(p)} · {ago(p.last_at)} · {p.replies} {p.replies === 1 ? 'reply' : 'replies'}</span></span>
+                <span class="min-w-0 flex-1"><b class="block truncate text-[15px]">{p.title}</b><span class="meta block !text-[13.5px]">{displayName(p)}{spaces.length > 1 ? ` · ${SPACES[p.space as Space]}` : ''} · {ago(p.last_at)} · {p.replies} {p.replies === 1 ? 'reply' : 'replies'}</span></span>
                 <Ic n="chev" class="chev" />
               </a></li>
             ))}
           </ul>
         )}
-      </section>
+      </section>}
     </div>
 
     <aside class="aside">

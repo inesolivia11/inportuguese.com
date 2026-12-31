@@ -8,12 +8,14 @@ import Logo from '../components/Logo.astro';
 import Ic from '../components/Ic.astro';
 import '../styles/student.css';
 import { E, type User } from '../lib/server';
+import { spacesFor } from '../lib/community';
 export type Tab = 'Home' | 'Lessons' | 'Courses' | 'Practice' | 'Library' | 'Community' | 'Account';
 interface Props { title: string; tab?: Tab; user: User; compact?: boolean; heading?: string | false }
 const { title, tab, user, compact = false, heading } = Astro.props;
 const admin = user.is_admin === 1;
 const one = (sql: string, ...b: unknown[]) => E.DB.prepare(sql).bind(...b).first<{ n: number }>().then((r) => r?.n ?? 0);
-const [fresh, lessons1, replies, due, courses, decks] = await Promise.all([
+const [spaces, fresh, lessons1, replies, due, courses, decks] = await Promise.all([
+  spacesFor(user),
   one('SELECT COUNT(*) AS n FROM shares WHERE user_id = ? AND downloaded_at IS NULL', user.id),
   one('SELECT COUNT(*) AS n FROM private_lessons WHERE user_id = ?', user.id),
   one('SELECT COUNT(*) AS n FROM private_lesson_messages m JOIN private_lessons l ON l.id = m.lesson_id JOIN users u ON u.id = m.user_id WHERE l.user_id = ? AND u.is_admin = 1 AND m.seen_at IS NULL', user.id),
@@ -29,12 +31,15 @@ const tabs: { id: Tab; label: string; short: string; href: string; icon: string;
   ...(courses || tab === 'Courses' ? [{ id: 'Courses' as Tab, label: 'Courses', short: 'Courses', href: '/student/courses/', icon: 'courses' }] : []),
   ...(decks || due || tab === 'Practice' ? [{ id: 'Practice' as Tab, label: 'Flashcards', short: 'Flashcards', href: '/student/practice/', icon: 'flash', dot: due > 0 }] : []),
   { id: 'Library', label: 'Library', short: 'Library', href: '/student/library/', icon: 'library', dot: fresh > 0 },
+  ...(spaces.length ? [{ id: 'Community' as Tab, label: 'Community', short: 'Community', href: '/student/community/', icon: 'community' }] : []),
 ];
+// The phone tab bar fits five; with six, Community stays in the account menu there.
+const phoneTabs = tabs.length > 5 ? tabs.filter((t) => t.id !== 'Community') : tabs;
 const h1 = heading === false || compact ? '' : heading ?? title;
 ---
 <Base title={`${title} · Student area · in.portuguese`} bare>
   <div class="sa">
-    <header class="sa-header on-green">
+    <header class:list={['sa-header on-green', tabs.length > 5 && 'many']}>
       <div class="sa-wrap">
         <a href="/student/" class="sa-logo" aria-label="in.portuguese · Student area home"><Logo /></a>
         <nav class="sa-nav" aria-label="Student area">
@@ -51,7 +56,7 @@ const h1 = heading === false || compact ? '' : heading ?? title;
             <div class="sa-menu">
               <div class="who"><b>{user.name || 'Your account'}</b><span>{user.email}</span></div>
               <a href="/student/account/"><Ic n="user" />Account and profile picture</a>
-              <a href="/student/community/"><Ic n="community" />Community</a>
+              {spaces.length > 0 && <a href="/student/community/"><Ic n="community" />Community</a>}
               <a href="/classroom/"><Ic n="up" />Classroom</a>
               <a href="/student/review/"><Ic n="star" />Write a review</a>
               {admin && <a href="/admin/"><Ic n="back" />Back to dashboard</a>}
@@ -69,7 +74,7 @@ const h1 = heading === false || compact ? '' : heading ?? title;
     </main>
     <div class="sa-tabs-wrap">
       <nav class="sa-tabs" aria-label="Student area">
-        {tabs.map((t) => (
+        {phoneTabs.map((t) => (
           <a href={t.href} aria-current={tab === t.id ? 'page' : undefined}><Ic n={t.icon} />{t.short}{t.dot && tab !== t.id && <span class="sa-dot" aria-hidden="true"></span>}</a>
         ))}
       </nav>
