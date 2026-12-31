@@ -76,3 +76,12 @@ export function sameOrigin(req: Request) {
   const o = req.headers.get('origin');
   return !o || o === new URL(req.url).origin;
 }
+
+/** Inês can look at a student's Home or Lessons page exactly as they see it: ?as=<student id> (admins only, read-only pages). */
+export async function viewerOrPreview(req: Request): Promise<{ user: User | null; preview: boolean }> {
+  const me = await currentUser(req);
+  const as = Number(new URL(req.url).searchParams.get('as'));
+  if (!me?.is_admin || !Number.isInteger(as) || as <= 0) return { user: me, preview: false };
+  const u = await E.DB.prepare('SELECT id, email, name, is_admin, avatar_key FROM users WHERE id = ? AND is_admin = 0').bind(as).first<User>();
+  return u ? { user: u, preview: true } : { user: me, preview: false };
+}

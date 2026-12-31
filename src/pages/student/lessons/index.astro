@@ -2,12 +2,12 @@
 // "Lessons" tab: one card per 1-1 lesson with Inês, newest first.
 import Student from '../../../layouts/Student.astro';
 import StudentAside from '../../../components/StudentAside.astro';
-import { currentUser } from '../../../lib/server';
+import { viewerOrPreview } from '../../../lib/server';
 import { myLessons, dayParts } from '../../../lib/private';
 import NextLessonCard from '../../../components/NextLessonCard.astro';
 import { upcoming, lisbonParts, durationLabel, platformOf } from '../../../lib/schedule';
 export const prerender = false;
-const user = await currentUser(Astro.request);
+const { user, preview } = await viewerOrPreview(Astro.request);
 if (!user) return Astro.redirect('/sign-in/?next=/student/lessons/');
 const [lessons, booked] = await Promise.all([myLessons(user.id), upcoming(user.id)]);
 const now = Math.floor(Date.now() / 1000);
@@ -15,6 +15,7 @@ const now = Math.floor(Date.now() / 1000);
 <Student title="Lessons" tab="Lessons" user={user}>
   <div class="cols">
     <div class="min-w-0">
+      {preview && <p class="mb-5 rounded-[18px] bg-yellow-300 px-5 py-3 text-[15px]" role="status"><b>Preview:</b> this is exactly what {user.name || user.email} sees on their Lessons page. <a href={`/student/?as=${user.id}`} class="font-semibold underline">Their Home page</a> · <a href={`/admin/students/${user.id}/`} class="font-semibold underline">Back to the student</a></p>}
       {booked[0] && (
         <div id="upcoming" class="mb-8 grid scroll-mt-24 gap-4">
           <NextLessonCard slot={booked[0]} />

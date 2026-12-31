@@ -140,6 +140,7 @@ const packs = (await E.DB.prepare('SELECT slug, title FROM products ORDER BY pos
       <div class="p-6 sm:p-7">
         <h2 id="up" class="font-display text-[22px]">Upcoming lessons <span class="a-count">{booked.length} booked</span></h2>
         <p class="mt-1 text-[14px] text-ink-muted">The next one shows on the student's Home and Lessons pages, with a "Join on Google Meet" button. Times are Lisbon time.</p>
+        <a href={`/student/?as=${id}`} target="_blank" rel="noopener" class="btn a-btn-line mt-4 !min-h-[42px] text-[14px]">See what the student sees ↗</a>
         <form method="post" class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[170px_130px_130px_minmax(0,1fr)]">
           <input type="hidden" name="action" value="schedule" />
           <label class="grid gap-1 text-[13px] font-semibold">Date<input type="date" name="day" required min={todayLisbon} class="a-field !min-h-[44px] w-full min-w-0" /></label>
